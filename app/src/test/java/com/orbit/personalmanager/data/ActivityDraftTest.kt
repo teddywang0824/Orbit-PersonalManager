@@ -27,6 +27,22 @@ class ActivityDraftTest {
     }
 
     @Test
+    fun freeTrackingLabelSpeaksOnlyAboutTheDay() {
+        val today = LocalDate.of(2026, 12, 14)
+        fun session(date: LocalDate) = ActivitySession(
+            id = date.toString(), intentionId = 7, title = "閱讀", localDate = date.toString(),
+            zoneId = zone.id, durationSeconds = 600, createdAt = 0,
+        )
+
+        val earlierOnly = dailyProgress(today, null, listOf(session(today.minusDays(1))))
+        val alsoToday = dailyProgress(today, null, listOf(session(today.minusDays(1)), session(today)))
+
+        assertEquals("今天尚無活動", earlierOnly.label)
+        assertEquals("今天已記錄活動", alsoToday.label)
+        assertFalse(earlierOnly.hasMetric)
+    }
+
+    @Test
     fun zeroDurationIsDistinctFromUnknownForGeneralActivity() {
         val general = draft.copy(intentionId = null, duration = "0")
         val activity = prepare(general).session!!

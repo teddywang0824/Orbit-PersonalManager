@@ -116,7 +116,8 @@ internal fun dailyProgress(
     val label = when {
         target != null -> "$prefix$actualLabel / ${target.stripTrailingZeros().toPlainString()}$unit"
         actual == null || (mode == TrackingMode.FREQUENCY && actual.signum() == 0) ->
-            if (hasRecordedToday) "已記錄活動" else "尚無活動紀錄"
+            // Scoped to the day: "尚無活動紀錄" elsewhere means never active, which earlier days may contradict.
+            if (hasRecordedToday) "今天已記錄活動" else "今天尚無活動"
         else -> "$prefix$actualLabel$unit"
     }
     val fraction = if (actual == null || target == null) null else

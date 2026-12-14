@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -252,48 +250,44 @@ private fun InsightBars(buckets: List<InsightBucket>, selected: InsightBucket?, 
     val scale = buckets.maxOf { it.totals.seconds ?: 0L }.coerceAtLeast(1)
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = maxWidth.coerceAtLeast((48 * buckets.size + 4 * (buckets.size - 1)).dp)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-            Row(Modifier.width(width).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                buckets.forEach { bucket ->
-                    val active = selected == bucket
-                    val totals = bucket.totals
-                    val description = stringResource(
-                        R.string.insights_chart_point, insightDateSpan(bucket.dates),
-                        insightDuration(totals),
-                        stringResource(R.string.activity_counts, totals.count, totals.unknown),
-                    )
-                    val bar = totals.seconds ?: 0L
-                    Column(
-                        Modifier.weight(1f)
-                            .selectable(active, role = Role.RadioButton, onClick = { onSelect(bucket) })
-                            .semantics { contentDescription = description }
-                            .padding(vertical = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(Modifier.fillMaxWidth().height(76.dp), contentAlignment = Alignment.BottomCenter) {
-                            if (bar > 0L) {
-                                Box(Modifier.fillMaxWidth(0.6f)
-                                    .height((64f * (bar.toDouble() / scale).toFloat()).coerceAtLeast(4f).dp)
-                                    .background(if (active) colors.primary else colors.primary.copy(alpha = .55f), shape))
-                            }
-                            if (totals.unknown > 0) {
-                                Box(Modifier.align(Alignment.TopCenter).size(4.dp)
-                                    .background(colors.onSurfaceVariant, CircleShape))
-                            }
-                            HorizontalDivider(color = if (active) colors.primary else colors.outlineVariant)
-                        }
-                        Text(
-                            bucket.dates.first.format(InsightShortDate),
-                            modifier = Modifier.clearAndSetSemantics { },
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            color = if (active) colors.primary else colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+    // insightBuckets yields at most 7 buckets, so every bar shares the card width and today is always visible.
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        buckets.forEach { bucket ->
+            val active = selected == bucket
+            val totals = bucket.totals
+            val description = stringResource(
+                R.string.insights_chart_point, insightDateSpan(bucket.dates),
+                insightDuration(totals),
+                stringResource(R.string.activity_counts, totals.count, totals.unknown),
+            )
+            val bar = totals.seconds ?: 0L
+            Column(
+                Modifier.weight(1f)
+                    .selectable(active, role = Role.RadioButton, onClick = { onSelect(bucket) })
+                    .semantics { contentDescription = description }
+                    .padding(vertical = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(Modifier.fillMaxWidth().height(76.dp), contentAlignment = Alignment.BottomCenter) {
+                    if (bar > 0L) {
+                        Box(Modifier.fillMaxWidth(0.6f)
+                            .height((64f * (bar.toDouble() / scale).toFloat()).coerceAtLeast(4f).dp)
+                            .background(if (active) colors.primary else colors.primary.copy(alpha = .55f), shape))
                     }
+                    if (totals.unknown > 0) {
+                        Box(Modifier.align(Alignment.TopCenter).size(4.dp)
+                            .background(colors.onSurfaceVariant, CircleShape))
+                    }
+                    HorizontalDivider(color = if (active) colors.primary else colors.outlineVariant)
                 }
+                Text(
+                    bucket.dates.first.format(InsightShortDate),
+                    modifier = Modifier.clearAndSetSemantics { },
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = if (active) colors.primary else colors.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }
