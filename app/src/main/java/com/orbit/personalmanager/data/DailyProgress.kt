@@ -1,0 +1,128 @@
+package com.orbit.personalmanager.data
+
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.TemporalAdjusters
+
+internal fun DailyPolicyVersion.matches(date: LocalDate): Boolean = when (scheduleMode) {
+    ScheduleMode.MANUAL_ONLY -> false
+    ScheduleMode.DAILY -> true
+    ScheduleMode.WEEKLY -> scheduleWeekdays and (1 shl (date.dayOfWeek.value - 1)) != 0
+}
+
+internal fun newDailySnapshot(
+    id: Long,
+    date: LocalDate,
+    zone: ZoneId,
+    policy: DailyPolicyVersion?,
+    scheduled: Boolean,
+) = DailySnapshot(
+    id, date.toString(), zone.id,
+    policy?.trackingMode ?: TrackingMode.FREE, policy?.trackingPeriod ?: TrackingPeriod.NONE,
+    policy?.trackingTarget, policy?.quantityUnit, policy?.quantityMode, scheduled,
+)
+
+internal fun canDecide(from: Disposition, to: Disposition): Boolean = when (from) {
+    Disposition.OPEN -> to != Disposition.OPEN
+    Disposition.SKIPPED, Disposition.CLOSED -> to == Disposition.OPEN
+}
+
+internal fun projectDailyItems(
+    date: LocalDate,
+    currentDay: Boolean,
+    intentions: List<Intention>,
+    snapshots: List<DailySnapshot>,
+    members: List<Long>,
+    activities: List<ActivitySession>,
+): List<DailyItem> {
+    val manual = members.toSet()
+    val byId = snapshots.associateBy { it.intentionId }
+    val byIntention = activities.groupBy { it.intentionId }
+    return intentions.mapNotNull { intention ->
+        val snapshot = byId[intention.id]
+        if (intention.id !in manual && snapshot?.scheduled != true) return@mapNotNull null
+        val disposition = snapshot?.disposition ?: Disposition.OPEN
+        val progress = dailyProgress(date, snapshot, byIntention[intention.id].orEmpty())
+        val inactive = intention.status != IntentionStatus.ACTIVE
+        if (currentDay && inactive && disposition == Disposition.OPEN && !progress.reached) return@mapNotNull null
+        DailyItem(
+            intention, disposition, progress.reached, progress.label, snapshot?.reason,
+            snapshot?.scheduled == true, progress.fraction,
+            inactive || disposition != Disposition.OPEN || progress.reached,
+        )
+    }
+}
+
+internal data class DailyProgress(val label: String, val reached: Boolean = false, val fraction: Float? = null, val hasMetric: Boolean = false)
+
+internal fun dailyProgress(
+    date: LocalDate,
+    snapshot: DailySnapshot?,
+    sessions: List<ActivitySession>,
+): DailyProgress {
+    val mode = snapshot?.trackingMode ?: TrackingMode.FREE
+    val period = snapshot?.trackingPeriod ?: TrackingPeriod.NONE
+    val start = when (period) {
+        TrackingPeriod.TOTAL -> null
+        TrackingPeriod.WEEKLY -> date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        else -> date
+    }
+    val inPeriod: (LocalDate) -> Boolean = { day -> day <= date && (start == null || day >= start) }
+    val dayRecords = sessions.flatMap { it.dailySeconds().entries }
+    val hasRecordedToday = dayRecords.any { it.key == date }
+    val durationRecords = dayRecords.filter { inPeriod(it.key) }
+    val amounts = when (mode) {
+        TrackingMode.DURATION -> durationRecords.mapNotNull { (_, seconds) -> seconds?.let(BigDecimal::valueOf) }
+        TrackingMode.QUANTITY -> sessions.filter { session ->
+            session.unit == snapshot?.quantityUnit && session.quantityMode == snapshot?.quantityMode &&
+                inPeriod(LocalDate.parse(session.localDate))
+        }.sortedWith(compareBy(ActivitySession::occurredAtMillis, ActivitySession::createdAt, ActivitySession::id))
+            .mapNotNull { it.progress?.toBigDecimalOrNull() }
+        TrackingMode.FREQUENCY -> listOf(BigDecimal.valueOf(
+            sessions.count { inPeriod(LocalDate.parse(it.localDate)) }.toLong(),
+        ))
+        TrackingMode.FREE, TrackingMode.COMPLETION -> emptyList()
+    }
+    val rawAmount = if (mode == TrackingMode.QUANTITY && snapshot?.quantityMode == QuantityMode.ABSOLUTE) {
+        amounts.lastOrNull()
+    } else {
+        amounts.takeIf { it.isNotEmpty() }?.fold(BigDecimal.ZERO, BigDecimal::add)
+    }
+    val actual = if (mode == TrackingMode.DURATION) {
+        rawAmount?.divide(BigDecimal.valueOf(60), 8, RoundingMode.HALF_UP)
+    } else rawAmount
+    val target = snapshot?.trackingTarget?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 }
+    val unit = when (mode) {
+        TrackingMode.DURATION -> " 分"
+        TrackingMode.FREQUENCY -> " 次"
+        TrackingMode.QUANTITY -> snapshot?.quantityUnit?.let { " $it" }.orEmpty()
+        else -> ""
+    }
+    val prefix = when (period) {
+        TrackingPeriod.WEEKLY -> "本週 "
+        TrackingPeriod.TOTAL -> "累計 "
+        else -> ""
+    }
+    val actualLabel = when {
+        mode == TrackingMode.DURATION && actual == null ->
+            if (durationRecords.isEmpty()) "0" else "時長未知"
+        actual != null -> (if (mode == TrackingMode.DURATION) actual.setScale(1, RoundingMode.DOWN) else actual)
+            .stripTrailingZeros().toPlainString()
+        else -> "—"
+    }
+    val label = when {
+        target != null -> "$prefix$actualLabel / ${target.stripTrailingZeros().toPlainString()}$unit"
+        actual == null || (mode == TrackingMode.FREQUENCY && actual.signum() == 0) ->
+            if (hasRecordedToday) "已記錄活動" else "尚無活動紀錄"
+        else -> "$prefix$actualLabel$unit"
+    }
+    val fraction = if (actual == null || target == null) null else
+        actual.divide(target, 6, RoundingMode.HALF_UP).toFloat().coerceIn(0f, 1f)
+    // Reaching a period target affects the daily view only, never the intention's long-term status.
+    val reached = period != TrackingPeriod.NONE && actual != null && target != null && actual >= target
+    val hasMetric = target != null || (actual != null && (mode != TrackingMode.FREQUENCY || actual.signum() > 0))
+    return DailyProgress(label, reached, fraction, hasMetric)
+}

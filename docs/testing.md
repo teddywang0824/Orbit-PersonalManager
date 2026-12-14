@@ -1,0 +1,226 @@
+# Android 測試紀錄
+
+## M3 本機事項提醒與 Widget｜2026-12-13～14
+
+對應 REM-01～07、REM-08 部分建議、WID-01～04。參見 [決策 0008](decisions/0008-intention-reminders.md)。本輪以同一版 Debug APK 整合驗收，實體手機仍待驗。
+
+- `.\gradlew.bat --offline --max-workers=2 assembleDebug testDebugUnitTest lintDebug` 成功。69/69 通過，含 6 項提醒規則、4 項設定與 2 項 Widget 測試。Lint 0 errors、13 warnings、6 hints。新增警告為 URI 的 KTX 寫法建議。
+- T19～T23、T26 部分條件以合成資料驗證，包括 25/60 與達標、無活動、閒置、安靜時段與冷卻、午夜及 DST、過期 Widget 操作。主機 SQLite 用 v5 唯一索引，兩個連線同步嘗試寫入同一提醒，10 輪均僅一筆成功。這項檢查不涵蓋 Android 在張貼與資料庫提交之間中斷。
+- New_Device_API_35，以下時間為裝置 GMT。以 `install -r` 保留升級，已安裝 APK SHA-256 為 `db48ced18bd7d65ec50bf18e2f93dc246c632b79216b70768d28a11790bf4b81`。升級時 Android 記錄一次 INITIALIZATION FAILURE（start timeout），重開後可操作。Room v4 → v5，原有八表逐表讀取並合併雜湊一致，含 11 筆事項、5 筆活動，完整性 ok、無外鍵錯誤。
+- 12/13 拒絕通知時可見權限與系統設定入口，從快速輸入建立 OrbitM3Case，讀回新 ID，無今日關聯或快照。管理策略設 15:55 固定提醒，Room 讀回 955。暫時授權並回前景後可見 REMINDER_ALARM，回桌面仍只列原本兩項。
+- 15:56:05.209 接受張貼，晚約 65 秒。通知欄出現延後與略過兩個動作。點通知本體開啟同一 ID 的詳情，從詳情延後 15 分鐘，讀回 snoozed_until。停止今天提醒後該欄清空，出現恢復入口。恢復後手動加入今日，Widget 2 → 3 項。按該列略過，Widget 回到 2 項，Room 留下一筆 OPEN → SKIPPED，詳情顯示已略過和停止提醒。停用測試規則、還原權限後，重開仍僅一筆 SENT。
+- 12/14 補驗 T20。確認 APK 雜湊相同、輸入服務就緒後，另建 OrbitM3Skip，加入今日並設定 02:26。02:23:59 可見對應鬧鐘、OPEN 及零投遞。02:24 在 Launcher 略過後變為 SKIPPED，下一次喚醒改到隔日 00:00。02:26:06 與回前景重算後的 02:26:13 均為零投遞，Android 無該標籤的通知。詳情顯示 02:24 略過。最後還原 POST_NOTIFICATION 至 ignore、停用合成規則，該事項啟用紀錄 0，完整性與外鍵檢查通過。兩筆合成事項和決策留在模擬器供查核。
+- 未驗證項目包括強制重播舊廣播、直接點通知的兩個動作、等待延後再次送達、實際改時區和重啟、省電模式、實體手機及 Launcher 自然跨午夜。12/14 回前景顯示正確日期僅證明當下讀取結果。M0 實機與 Launcher 跨午夜維持待驗。M4 推薦尚未啟用，未驗證推薦與今日混合的情境。
+
+## M2.6 找回進度與快速開始｜2026-12-13
+
+對應 [產品願景](PRODUCT_VISION.md) 情境 A～E，覆蓋 INT-01/02/04/06、DAY-03/04、ACT-01/03/04/05/06 與 NFR-01/02/07 的相關子情境。使用原有四分頁和 Room v4。本次做的是主動瀏覽與排序，情境 D 的自動帶回、情境 E 的真實趨勢留在 M4。
+
+### 建置和裝置
+
+- PowerShell 執行 `.\gradlew.bat --offline --max-workers=2 assembleDebug testDebugUnitTest lintDebug`。第一輪 56 項測試通過。最後一輪 5 分 18 秒，57 項全部通過，無略過，Lint 0 errors、11 warnings、4 hints。新增測試含最近與最久未活動排序、篩選組合、未載入與無紀錄區分、舊活動補登、同名 ID 隔離、頁數回退、週次數、跨午夜及未知時長。
+- `adb devices -l`、`emu avd name`、前景與輸入服務確認為 New_Device_API_35。兩輪均 `install -r`，比對本機 APK 與安裝的 base.apk 雜湊。最後一版 SHA-256 為 `5a0831ee4509f8d8b42c2b9cc0f7f908d4d450763d8ecb504be4d1f5f540b9a6`。第一輪啟動命令曾逾時，待實際出現 App 的操作節點才執行驗證，Launcher 的 Orbit Widget 不作為前景就緒判據。
+- 升級前 10 筆事項、3 筆活動。依 rowid 排序比對八張業務表的內容，升級、取消補登、切排序與篩選、檢視詳情後均相同。測試使用合成資料，沒有直接修改資料庫。
+
+### 使用者操作與資料
+
+| 情境 | 驗證結果 |
+|---|---|
+| 今日概覽 | 原測試資料有 2 筆今日事項、3 筆活動，同屏可見 11 分 9 秒及逐筆時長。點記錄圖示 → 15 分 → 展開及收起其他欄位，時長仍為 15。取消後資料不變。「⋯」可開啟今天先不做、結束今日與計時設定。 |
+| A、B 快速記下和直接開始 | 「＋」輸入 OrbitM26Book 並送出，只建事項。從詳情點一次「開始計時」，收起後再按開始，ID 不變。停止產生一筆 15 秒正向計時。未新增今日關聯或每日快照。 |
+| 快速補登 | 同一事項點「補登活動」、選 25 分鐘、輸入 OrbitPage84 並儲存。Room 讀回 1500 秒和筆記。已知時長合計 25 分 15 秒，仍未加入今日。 |
+| D 找回筆記 | 首輪發現同日先計時再補登無起訖的筆記時，筆記只在歷史出現。改為分別計算最近活動與最近一筆有文字的紀錄，保留筆記日期。 |
+| 最後一版複驗 | 升級前後均為 11 筆事項與 5 筆活動。Intentions 和詳情顯示 OrbitPage84 與最近活動，詳情列出筆記日期。選最近活動時 OrbitM26Book 在 OrbitM1Case 前，選最久未活動時順序對調，尚無紀錄篩出 9 筆。原有週期篩選複驗於首輪，僅顯示 1 筆。 |
+| C、E 今日選擇和活動 | 七日圖當天顯示 11 分 9 秒，點前一天顯示無紀錄。左滑後取消、快選 10 分後取消，八張表與升級前一致。合成項目 OrbitM26Book 保留給使用者檢視，沒有今日關聯和快照。 |
+
+### 啟動與待驗
+
+最後一版在建置工具與模擬器同時運行期間發生一次 Android 啟動無回應。事件記錄為 `failed to complete startup`，ActivityTaskManager 回報首次顯示耗時約 186 秒。另有其他應用程式出現逾時，原因仍未確定。強制停止後的一次重開指令亦逾時，隨後操作畫面恢復，可完成前述操作。
+
+建置完成後關閉模擬器 Wi-Fi 與行動數據，確認 `Active default network: none`。強制停止再啟動，`am start -W` 回報 `Status: ok`、`LaunchState: COLD`、`TotalTime: 10060` 毫秒。Today 讀回 5 筆活動，合計 36 分 24 秒。點播放鍵啟動、確認捨棄後沒有新增活動。離線開啟 OrbitM26Book 可讀回筆記與 25 分 15 秒，八張表內容一致。Wi-Fi 和行動數據均恢復到原本的開啟狀態。此次冷啟動成功，尚不能據此排除偶發啟動問題。
+
+這輪以 API 35 深色畫面操作。數量、次數、完成模式依單元測試和程式核對，未逐一驗證其裝置畫面。未針對所有螢幕、放大字級、實體手機或大量活動做效能驗收。M0 實體手機與 Launcher 自然跨午夜仍待驗。見[進度與截圖](progress.html)及 [ADR 0007](decisions/0007-daily-activity.md)。截圖位於 app/build/reports/m26，clean 後需重新擷取。
+
+
+## M2 每日清單、活動與計時｜2026-12-13
+
+涵蓋 INT-06、DAY-01～08、ACT-01～09 與 WID-01 的今日資料整合。事項通知的實際排程與取消、推薦清單入口、完整 Insights 分屬後續里程碑。以下均使用合成資料。
+
+### 建置與遷移
+
+- Windows PowerShell 執行 `.\gradlew.bat --offline --max-workers=2 assembleDebug testDebugUnitTest lintDebug` 成功，耗時 10 分 14 秒。47 項單元測試全部通過，沒有略過。Lint 0 errors、12 warnings、4 hints。相較前版多出倒數通知權限的 API 提示與日期格式範例的連字號提示。第一次在整合期間啟動的建置未編入最新重疊判斷函式，測試編譯失敗。所有檔案就緒後重跑成功。
+- 以記憶體 SQLite 執行 v3 → v4 的建表和策略回填 SQL。比對 Room 匯出的 v4 欄位、外鍵、索引名稱與唯一性相符，合成策略的目標仍是 60。
+- `adb devices -l`、`emu avd name`、API 與輸入服務確認為 New_Device_API_35。以 `install -r` 升級保留資料。安裝指令等候 100 秒逾時，隨後比對已安裝 base.apk 和本機 APK 的 SHA-256，兩者都是 `ca0c9770d164cbeaa4d4f623d160e6cc6d912c0e19fdd144e4cacb0898403b60`。部分 UI 樹讀取曾回空，等前景與輸入服務恢復再續測。
+- 直接從 debug App 沙盒讀取 orbit.db，升級前後 intentions、today_memberships、intention_policies 分別有 10、1、1 筆。三張舊表排序後的完整內容雜湊一致。user_version 從 3 變成 4，integrity_check 為 ok，foreign_key_check 沒有違規。保留 M0 實體手機與 Launcher 自然跨午夜兩項待驗。
+
+### 同一版 APK 的模擬器驗收
+
+| 操作 | 實際觀察 |
+|---|---|
+| T04、T06、T07、DAY-08 | 原有合成策略 OrbitM1Case 每日 30 分鐘。搭配另一筆既有手動加入的合成事項，反覆重開後仍只有兩筆今日快照。從 Today 新補登 10 分鐘，Room 存入 600 秒。填寫 OrbitM2Rest 後略過，Widget 待進行 2 → 1。展開歷史恢復後回到 2，Widget 顯示 10 / 30 分。資料庫保留 OPEN → SKIPPED → OPEN 兩筆決策及原活動。 |
+| ACT-03/05/06 | 從 Activity 新增 OrbitM2Unknown，無關聯且時長為 NULL，畫面顯示 1 筆時長未知。編輯成 7 分鐘後為 420 秒，確認刪除後為 0 筆。Insights 仍有預覽標記。 |
+| T16 | 從 Today 開始正向計時，暫停後回桌面、強制停止再開，讀回同一個暫停中的 ID。繼續後再回桌面、強制停止重開，讀回計時中。停止後原計時 ID 只有一筆 STOPWATCH，兩段有效時間合計 65 秒，排除暫停，active_timer 清空。 |
+| T17 縮時操作 | 開啟 25 分鐘倒數，Room 的本次設定為 1500 秒。提前停止後存為 COUNTDOWN 4 秒。原始每日策略及目標仍是 30 分鐘。 |
+| 離線重開 | 關閉 Wi-Fi 與行動數據，確認 Active default network 為 none。強制停止重開顯示 11.1 / 30 分，Room 有 3 筆活動、2 筆快照、0 筆進行中計時。恢復兩項網路設定至原值。 |
+| T05、T14 的達標重算 | 再補登 20 分鐘後，今日歷史顯示已達標 31.1 / 30 分，Widget 由 2 降至 1。從今日活動刪除剛新增的 20 分鐘，Widget 恢復 2 項並顯示 11.1 / 30 分。原來三筆活動均保留。 |
+| 取消、結束與恢復 | 左滑出現確認視窗，取消後決策數仍為 2。點結束今日再恢復，新增 OPEN → CLOSED → OPEN，當日共 4 筆決策。詳情可讀回略過原因及恢復時間。 |
+| 一分鐘前景倒數 | 設定 60 秒，經過 63 秒後顯示「倒數已到期」，active_timer 仍有一筆，未自動新增活動。確認捨棄後 active_timer 清空，原 3 筆活動未變，舊表雜湊仍相同。 |
+
+### 合成時間與待驗範圍
+
+- 單元測試覆蓋 20 + 15 + 25 分達標，25 / 60 分略過與恢復，隔日重新開始、手動加入不繼承、週目標重置、絕對進度 95 頁修改與刪除回退、單位隔離、未知時長、重疊警示、60 分鐘倒數在第 15 分鐘停止、到期繼續、重啟不確定狀態、23:50 起計時 20 分鐘分成兩日各 600 秒、跨日暫停與夏令時間。T27 有版本及快照計算測試，沒有改動模擬器系統日期。
+- 未做實體手機、實際鎖屏及裝置重啟、背景倒數通知實際送達、真實跨午夜與跨時區、所有裝置尺寸和字級的驗收。T13～T15 的頁數與重疊情境以單元測試為主。M3 需以正式提醒驗證抑制與恢復，M4 再驗證推薦及統計。次日生效已實作，未提供追溯套用到今日。
+- 測試畫面見[進度頁](progress.html)，截圖保存在本機 app/build/reports/m2，執行 clean 會移除。驗收未直接寫入裝置資料庫，原有三張表內容保留。M2 的三筆合成活動與當日決策保留供重看。技術選擇見 [ADR 0007](decisions/0007-daily-activity.md)。
+
+## 四分頁 UI 與預覽隔離｜2026-12-13
+
+依 [Orbit 原型](Orbit%20原型.html) 與使用者選定的預覽方式，涵蓋 INT-01/02、DAY-01 的手動加入、WID-01/02/03 與 T01、T24、T25 的相關子情境。Room 維持 v3。Activity 與 Insights 僅驗介面及範例互動，ACT、ANA 尚未驗收。
+
+在 Windows 執行 `.\gradlew.bat --offline assembleDebug testDebugUnitTest lintDebug` 成功。最終版建置 3 分 29 秒，24 個既有單元測試通過，無略過。Lint 0 errors、10 warnings、4 hints。兩輪皆使用 `install -r` 安裝至 New_Device_API_35，未清除資料。
+
+| 測試 | 實際觀察 |
+|---|---|
+| 首輪四分頁 | 浮動導覽可到達四頁。預覽固定顯示「預覽 · 範例資料」。外觀可切深色、返回和改為自動。 |
+| 首輪 Widget 與快速新增 | 桌面「＋」開啟記下想法。儲存 OrbitUXDemo，事項從 9 到 10，今日關聯仍 2。手動加入後桌面可點入同筆詳情，從今日移除後保留原事項，關聯由 3 回到 2。標題開啟今日，Intentions 右滑開啟策略。 |
+| 最終版 | 加入底部淡出、調整 Widget 列高和 App 圖示，修正活動篩選後的日總量。安裝後重驗四分頁、預覽與深色設定。初次啟動曾逾時，等前景及 UI 樹就緒後繼續。 |
+| 預覽隔離複驗 | 僅在兩個預覽頁切換。Insights 7 天為 7 小時 40 分、30 天為 9 小時 50 分、全部為 13 小時 5 分。Activity 範例日從全部 55 分鐘切至獨立活動 30 分鐘。每一步都比較排序後三張表查詢結果的 SHA-256，五次均相同，維持 10 筆事項、1 筆今日關聯、1 筆策略。 |
+
+最終版第一次整體操作在切換外觀後找不到設定入口而中斷，當時前景為 Insights。原先兩筆今日關聯中，ID 7 的 2026-12-13 關聯已不在，原事項仍在。無法據此判定是哪個操作造成，未自行還原。上表預覽隔離是此後獨立重測結果。最終版尚未重跑整段 Widget 新增、右滑管理與返回自動外觀，實體機、Launcher 實際跨午夜刷新、系統深色 Widget 也待驗。
+
+[今日](../app/build/reports/orbit-ui/today.png) · [列表](../app/build/reports/orbit-ui/list.png) · [活動](../app/build/reports/orbit-ui/activity.png) · [統計](../app/build/reports/orbit-ui/insights.png) · [深色統計](../app/build/reports/orbit-ui/insightsDark.png) · [快速新增](../app/build/reports/orbit-ui/capture.png) · [深色設定](../app/build/reports/orbit-ui/settingsDark.png) · [首輪 Widget](../app/build/reports/orbit-ui/widget.png) · [導覽決策](decisions/0006-orbit-navigation.md)
+
+### 與原型的功能差異
+
+- 今日的「最近記下」按新增順序取出未加入今日的進行中事項。推薦、活動進度、略過與恢復、今日歷史尚未接上。「從今日移除」只移除關聯。
+- 事項支援狀態、搜尋、標籤篩選與管理策略。近期活動、閒置、重要程度及智慧排序、完成心得、永久刪除均未提供。依 SPEC 保留封存及恢復。
+- 尚未提供真實的計時、補登、編輯活動、統計和略過分析。週期、正式提醒、推薦只保存設定。設定頁提供測試提醒和 Widget 使用說明，未提供原型內嵌的互動 Widget。桌面 Widget 可新增和開啟事項，尚無進度、計時、直接略過。
+
+## M1 核心資料與策略整合驗收｜2026-12-13
+
+對應 INT-01、INT-02、INT-03、INT-05、INT-07 的封存、DAT-01、NFR-01/02/08，以及 WID-02/03 的狀態更新。涵蓋 T01、T02、T03、T24、T25、T29、T30 的 M1 子情境。INT-06 與 T27 的生效日、歷史目標快照等到 M2 啟用每日策略再驗。
+
+執行 `.\gradlew.bat --offline assembleDebug testDebugUnitTest lintDebug` 成功。24 項單元測試全過，含事項 Repository 12 項、列表篩選 4 項、策略 6 項、今日 2 項。Lint 0 errors、16 warnings、3 hints。警告包含未使用的舊字串、Compose 標籤清單型別、日期範例排版及既有工具與平台提示。
+
+### 升級與離線操作
+
+1. 主機記憶體 SQLite 從 Room v1 匯出結構建立同名合成資料，依序執行程式中的 v1→v2、v2→v3 SQL，中途加入今日關聯。資料保留，三張表的欄位、外鍵與索引均與 v3 匯出結構一致。這一步不含 Android Room 開檔。
+2. New_Device_API_35 使用 `install -r` 覆蓋安裝同一份 APK。升級前確認 v2，兩筆既有合成事項 ID 7、8 都已加入 2026-12-13。離線開啟後確認 v3，兩筆 ID、標題、建立時間、狀態及兩筆關聯不變，integrity_check 回報 ok，foreign_key_check 無結果。
+3. 只輸入 OrbitM1Case 建立新事項，本次 ID 9。從「所有事項」進入「更多」→「編輯資料」，儲存描述 SyntheticM1、標籤 Study、關聯 Orbit11New（本次 ID 8）。SQLite 確認指向正確 ID。
+4. 設每日時長 30 分鐘，仍是手動加入、無提醒、允許推薦，未自行加入今日。手動加入後 Widget 顯示 3 項，點入新事項並暫停後降至 2 項。恢復後原當日關聯仍在，完成、重新開啟、封存均查到對應狀態。
+5. 強制停止確認程序已結束，離線冷啟動 COLD、Status ok。搜尋描述並選封存可找到該項，詳情與策略讀回描述、標籤、關聯和 30 分鐘。恢復後從今日移除，保留原事項。
+6. 再把加入方式改成每日、閒置提醒 7 天、關閉推薦。重開面板及 SQLite 確認 30 分鐘仍在、清單 DAILY、閒置 7、推薦 0。今日仍需手動加入。兩次自動操作未找到推薦開關，改為先切開關再輸入天數後成功。測試後 Wi-Fi 和行動數據已還原 1/1，保留合成測試事項。
+
+操作前舊版有觸控輸入逾時對話框，選擇等待後恢復。升級後也遇到啟動逾時，確認前景、UI 樹及資料庫就緒才繼續。尚未定位逾時原因。未在裝置直接從 v1 升級，未在裝置注入寫入故障。M0 實體機、Launcher 實際跨午夜刷新仍待驗。自動執行策略、正式通知和推薦不屬本輪。
+
+[列表](../app/build/reports/m1/list.png) · [補充資料](../app/build/reports/m1/details.png) · [策略](../app/build/reports/m1/policy.png) · [加入今日](../app/build/reports/m1/widgetActive.png) · [暫停](../app/build/reports/m1/widgetPaused.png) · [封存搜尋](../app/build/reports/m1/search.png) · [重開讀回](../app/build/reports/m1/readPolicy.png) · [策略選項](../app/build/reports/m1/options.png)
+
+## M1.1 詳情編輯標題｜2026-12-13
+
+涵蓋 INT-02 的同名編輯、DAT-01、NFR-01/02、WID-02/03，對應 T02、T24、T25、T29、T30 的相關子情境。Room 保持 v2，沿用 v1→v2 migration。本次為 v2 覆蓋安裝，未重跑 v1 遷移。
+
+執行 `.\gradlew.bat --offline assembleDebug testDebugUnitTest lintDebug` 成功。10 項單元測試通過（事項 8、今日 2），Lint 0 errors、11 warnings、1 hint。新增的 4 項測試驗證修剪與同名隔離、拒絕空白、更新失敗傳遞及找不到 ID。明確指定 Kotlin 註解位置後再跑相同指令成功，APK 封裝與測試為 UP-TO-DATE。
+
+在 New_Device_API_35 以舊版離線建立兩筆 Orbit11QA，只加入其中一筆至今日。以 `install -r` 安裝新版，確認前景與無預設網路後，從今日清單進入「更多」→「編輯標題」。以下 ID 為本次 SQLite 唯讀查詢結果，重測請使用新合成資料。
+
+| ID | 原標題 | 儲存後 | created_at（前後相同） | 今日關聯（前後相同） |
+|---|---|---|---|---|
+| 7 | Orbit11QA | Orbit11QA | 1797130469085 | 無 |
+| 8 | Orbit11QA | Orbit11New | 1797130477981 | 2026-12-13 一筆 |
+
+- 兩筆均維持 ACTIVE。輸入前後帶空格的新標題，儲存後已修剪。輸入草稿後取消、系統返回均保留原資料。只輸入空格時，UI 樹的可點擊容器為停用，實際點按後面板仍開啟且資料未變。
+- Pixel Launcher 顯示新標題及待進行 1 項，點擊該列開啟新標題詳情並可見「從今日移除」。強制停止並確認程序結束後離線冷啟動，今日及已儲存清單均顯示新標題，SQLite 讀回相同兩筆與關聯。已恢復 Wi-Fi／行動數據至 1/1。
+- 升級初次啟動遇到 Android 程序啟動逾時，回到 Launcher。重試時曾出現 am start 等候逾時，等前景與 UI 樹實際就緒後完成驗收，最後一次冷啟動回報 COLD、Status ok。未定位初次逾時原因。
+- 寫入失敗只以測試 DAO 驗證，未在裝置製造儲存故障。實體手機、Launcher 實際跨午夜刷新仍待驗。
+
+[編輯面板](../app/build/reports/m11/edit.png) · [改名後詳情](../app/build/reports/m11/detail.png) · [桌面 Widget](../app/build/reports/m11/widget.png) · [冷啟動](../app/build/reports/m11/reopen.png)
+
+## Today 原生介面移植
+
+已以 `gradlew.bat --offline assembleDebug testDebugUnitTest lintDebug` 建置。6 項單元測試通過；Lint 有 0 個錯誤、19 個警告與 1 個提示。新增的 3 個警告為改版後未使用的字串。
+
+以 `install -r` 安裝至 New_Device_API_35，保留既有資料。新版首頁可見週一至週日的日期列、金色當日標記、標題輸入及已儲存區；今日數量為 0。[原生首頁截圖](../app/build/reports/style-port/app-empty.png)
+
+重試驗收通過。模擬器輸入服務恢復後，以 install -r 安裝新版。透過首頁輸入 OrbitQA 並以鍵盤完成鍵儲存（Room ID 6）；Pixel Launcher Widget 維持 0 項。明確加入今日後，Widget 顯示 1 項及正確標題；點事項列開啟詳情，點標題返回今日畫面。於 App 移除後，Widget 回到 0 項，SQLite 仍保留 ID 6，今日關聯為 0。此前一次輸入操作未觸發儲存，已直接核對成功寫入的資料列再繼續測試。[新版今日畫面](../app/build/reports/style-port/app-one.png) · [新版桌面 Widget](../app/build/reports/style-port/widget-one.png)
+
+## M1 前的 Today 首頁設計確認
+
+[離線互動原型](today-prototype.html) · [實測畫面](today-prototype-preview.png)。使用 Edge 操作輸入框、儲存與加入／移除按鈕，結果如下。
+
+| 操作 | 已儲存事項 | 今日清單／Widget 預覽 |
+|---|---|---|
+| 開啟原型，嘗試全空白標題 | 無資料，儲存按鈕停用 | 0／0 |
+| 輸入「想學 Docker」並儲存 | 找得到該標題與「加入今日」按鈕 | 0／0 |
+| 明確加入今日，再儲存「想讀書」 | 保留兩筆 | 1／1，兩處都只顯示「想學 Docker」 |
+| 從今日移除「想學 Docker」 | 仍保留兩筆 | 0／0 |
+
+390 px 寬度下，各狀態皆無水平溢出。此測試驗證瀏覽器原型的互動行為；使用者是否能自在找到下一步，留待本人試用確認。Android 原生實作的既有驗收見 M0.4。
+
+## M0.4 基本桌面 Widget
+
+2026-12-12 在 New_Device_API_35 的 Pixel Launcher 透過小工具選擇器放置「今日清單」。以 install -r 升級後保留舊資料，離線操作正常。執行 gradlew.bat --offline assembleDebug testDebugUnitTest lintDebug 成功，6 個單元測試通過，Lint 0 個錯誤、16 個警告、1 個提示。
+
+| 操作 | 結果 |
+|---|---|
+| 首次放置；再只儲存 Orbit-M04-Excluded-1238 | 日期 2026-12-12，待進行 0 項，顯示「今天沒有待進行事項」。新事項未出現在 Widget。 |
+| App 明確加入資料 ID 3 和 1 | 桌面顯示 2 項，名稱與 Room 相符；未加入的 ID 4 仍被排除。 |
+| 點選桌面標題與兩個事項列 | 標題開啟今日清單；兩列分別開啟 Orbit-M03-20261212T0422Z 和 Orbit-M02-20261212T1119 的詳情。 |
+| App 依序移除 ID 1、3 | 桌面先只剩 ID 3，再回到空清單。SQLite 確認 intentions 的 ID 1–4 均保留，today_memberships 為 0 筆。已還原 Wi-Fi／行動數據為 1/1。 |
+
+[空清單](../app/build/reports/widget-launcher/03-widget-empty.png) · [兩個今日事項](../app/build/reports/widget-launcher/08-widget-two.png) · [點擊開啟詳情](../app/build/reports/widget-launcher/09-detail-second.png) · [移除後空清單](../app/build/reports/widget-launcher/11-widget-empty-again.png) · [設計決策](decisions/0004-basic-widget.md)
+
+涵蓋 WID-01–03 及 T24、T25 的基本顯示、手動變更、點擊子情境。跨日日期計算有單元測試，Launcher 實際跨午夜更新、實體裝置與後續時長進度、推薦去重、略過及補登仍待驗證。
+
+## M0.3 一次性本機提醒
+
+2026-12-12，New_Device_API_35（emulator-5554）。以 `gradlew.bat --offline assembleDebug lintDebug testDebugUnitTest` 建置成功。4 項既有 Room repository 測試通過；Lint 0 errors、12 個既有 warnings。提醒的允許／拒絕路徑另以 Android 系統實際操作驗收。
+
+| 條件 | 操作與觀察 |
+|---|---|
+| 離線、允許通知 | 飛航 1、Wi-Fi 0、行動數據 0、無預設網路。從 App 點「開啟通知權限」並在系統提示中允許，當時沒有測試排程或通知。點「排程一次測試提醒」後回到桌面，系統約 11.3 秒後出現一筆「本機測試提醒」（ID 1，頻道 test_reminders）。 |
+| 拒絕與再試 | 重設測試權限後，在系統提示兩次選擇拒絕。App 顯示權限說明，設定入口可開啟 Android 通知設定。查得待送測試提醒及目前張貼的 App 通知皆為 0。 |
+| 拒絕後仍可操作事項 | 透過 UI 離線儲存 Orbit-M03-20261212T0422Z；Room ID 3，created_at 1797049510965，ACTIVE。強制停止且 pidof 為空，從桌面冷啟動後，UI 與 SQLite 均讀回相同資料。M0.2 的 ID 1 仍在。 |
+
+已還原網路設定（飛航 0、Wi-Fi／行動數據 1/1）並確認預設網路重新連線；通知權限還原為尚未授權。模擬器啟動畫面曾延遲，已等畫面就緒後核對。涵蓋 REM-06、NFR-03 與 T22 的通知部分；實體手機、休眠下的延遲、各廠牌省電行為均待實測。
+
+[裝置紀錄](../app/build/reports/m03-device.txt) · [允許提示](../app/build/reports/m03-permission.png) · [通知欄](../app/build/reports/m03-notification.png) · [拒絕後畫面](../app/build/reports/m03-denied.png) · [離線讀回](../app/build/reports/m03-room-reopen.png)
+
+## M0.2 標題輸入、儲存與讀回
+
+需求範圍為 INT-01、DAT-01 的離線新增和保存，以及 T01、T29 對應情境。資料庫使用 [Room v1 schema](../app/schemas/com.orbit.personalmanager.data.IntentionDatabase/1.json)；設計理由見 [M0.2 儲存決策](decisions/0002-room-capture.md)。
+
+四個 repository 單元測試使用合成資料與測試用 DAO，覆蓋去除首尾空白、拒絕全空白、同名事項獨立，以及寫入失敗向上傳遞。真實 Room 檔案的資料保存以模擬器跨程序測試驗證。
+
+2026-12-12 驗收：`assembleDebug` 成功；`:app:testDebugUnitTest :app:lintDebug` 建置成功。單元測試報告 4 項通過，Lint 0 errors、12 warnings。重跑使用 Gradle 的既有測試結果。
+
+1. 以 ADB 安裝至 New_Device_API_35（emulator-5554）。Wi-Fi 與行動數據由 1/1 改為 0/0，確認沒有預設網路。
+2. 在畫面輸入並儲存合成標題 `Orbit-M02-20261212T1119`。以 run-as 和 sqlite3 唯讀查詢 orbit.db，取得 ID 1，符合標題的資料共 1 筆。
+3. 強制停止後 pidof 回傳空值（exit 1）。從桌面圖示重開，待清單完成載入後，UI 顯示同一標題；資料庫再次查得相同 ID 與筆數。首次擷取 UI 過早未取得畫面樹，已重跑完整冷啟動驗收。
+4. 已還原網路 1/1。[重開後截圖](../app/build/reports/m02-screen.png)。
+
+## M0.1
+
+## 建置與封裝
+
+Windows、JBR 21.0.5，在根目錄執行：
+
+```powershell
+.\gradlew.bat --no-daemon :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+- 結果為 BUILD SUCCESSFUL。首次執行耗時 12 分 16 秒，包含依賴取得與建置。
+- Debug APK 為 8,726,100 bytes，SHA-256 為 `5215C789A38002FDC39F210546F3588B90C16C25E0BF51DBB85C36C3036E19CE`。
+- 封裝內容驗證：applicationId 為 `com.orbit.personalmanager`，啟動入口為 `.MainActivity`，minSdk 26、targetSdk 36，沒有 INTERNET 權限。
+- 單元測試任務為 NO-SOURCE。目前唯一的使用流程以裝置測試驗證。
+- Lint 有 0 個錯誤及 8 個警告。其中 6 項為新版工具或套件提示，另有 1 項應用圖示、1 項 Android 12+ 備份規則提示。此版使用系統預設圖示；Manifest 設定 allowBackup=false。引入實際個人資料時應複查備份與裝置轉移行為。
+
+## API 35 離線冷啟動
+
+- ADB 辨識 `emulator-5554`，AVD 名稱 `New_Device_API_35`、API 35，安裝指令 `adb -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk` 回報 Success。
+- 關閉 Wi-Fi 與行動數據後讀回 wifi_on=0、mobile_data=0、Active default network: none。強制停止 com.orbit.personalmanager 後以 pidof 確認沒有程序。
+- 從 Pixel Launcher 應用程式清單點選「個人管理」，前景視窗為 com.orbit.personalmanager.MainActivity。截圖顯示「個人管理」及「M0.1 離線啟動測試」。結果通過。[本機驗收截圖](../app/build/reports/m01-screen.png) 位於建置產物目錄，可在重新驗收時擷取。
+- 還原 Wi-Fi 與行動數據，讀回值均為 1。測試準備期間模擬器的 input 系統服務曾暫時無法使用，恢復後完成上述測試。
+
+## 驗收範圍
+
+本切片覆蓋 NFR-01 的離線啟動前置條件。T29 的資料保存與業務功能，以及 M0 的通知、Widget、實體裝置驗收仍待後續切片。Android Studio IDE 同步、實體裝置效能與其他 Android 版本尚未測試。
+

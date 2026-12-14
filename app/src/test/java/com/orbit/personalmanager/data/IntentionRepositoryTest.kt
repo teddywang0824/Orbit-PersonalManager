@@ -1,0 +1,230 @@
+package com.orbit.personalmanager.data
+
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class IntentionRepositoryTest {
+    private val clock = Clock.fixed(Instant.parse("2026-12-11T12:00:00Z"), ZoneOffset.UTC)
+
+    @Test
+    fun titleIsTrimmedBeforeInsert() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+        val id = repository.create("　想學 Docker \t")
+
+        assertEquals(
+            listOf(Intention(id, "想學 Docker", clock.millis(), IntentionStatus.ACTIVE)),
+            repository.observeAll().first(),
+        )
+    }
+
+    @Test
+    fun blankTitleDoesNotWrite() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+
+        for (title in listOf("", " \t", "　")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { repository.create(title) }
+            }
+        }
+        assertEquals(emptyList<Intention>(), repository.observeAll().first())
+    }
+
+    @Test
+    fun separatelySubmittedSameTitlesRemainIndependent() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+        val firstId = repository.create("Reading")
+        val secondId = repository.create(" Reading ")
+
+        assertNotEquals(firstId, secondId)
+        assertEquals(
+            listOf(Intention(secondId, "Reading", clock.millis()), Intention(firstId, "Reading", clock.millis())),
+            repository.observeAll().first(),
+        )
+    }
+
+    @Test
+    fun insertFailureDoesNotBecomeASuccessfulReturn() = runBlocking {
+        val failure = IllegalStateException("Synthetic insert failure")
+        val repository = IntentionRepository(FakeIntentionDao(insertFailure = failure), clock)
+
+        assertSame(failure, assertThrows(IllegalStateException::class.java) {
+            runBlocking { repository.create("Reading") }
+        })
+        assertEquals(emptyList<Intention>(), repository.observeAll().first())
+    }
+
+    @Test
+    fun renameTrimsTitleAndUpdatesOnlyTheSelectedIntention() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+        val firstId = repository.create("Reading")
+        repository.create("Reading")
+        val original = repository.observeAll().first()
+
+        assertTrue(repository.rename(firstId, "　讀書 \t"))
+        assertEquals(
+            listOf(original[0], original[1].copy(title = "讀書")),
+            repository.observeAll().first(),
+        )
+    }
+
+    @Test
+    fun blankRenameDoesNotWrite() = runBlocking {
+        val dao = FakeIntentionDao(renameFailure = IllegalStateException("Unexpected write"))
+        val repository = IntentionRepository(dao, clock)
+        val id = repository.create("Reading")
+        val original = repository.observeAll().first()
+
+        for (title in listOf("", " \t", "　")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { repository.rename(id, title) }
+            }
+        }
+        assertEquals(original, repository.observeAll().first())
+    }
+
+    @Test
+    fun renameFailureDoesNotBecomeASuccessfulReturn() = runBlocking {
+        val failure = IllegalStateException("Synthetic update failure")
+        val repository = IntentionRepository(FakeIntentionDao(renameFailure = failure), clock)
+        val id = repository.create("Reading")
+        val original = repository.observeAll().first()
+
+        assertSame(failure, assertThrows(IllegalStateException::class.java) {
+            runBlocking { repository.rename(id, "Writing") }
+        })
+        assertEquals(original, repository.observeAll().first())
+    }
+
+    @Test
+    fun renameReturnsFalseWhenIntentionIsMissing() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+        val id = repository.create("Reading")
+        val original = repository.observeAll().first()
+
+        assertFalse(repository.rename(id + 1, "Writing"))
+        assertEquals(original, repository.observeAll().first())
+    }
+
+    @Test
+    fun statusTransitionsFollowTheLifecycle() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+        val allowed = mapOf(
+            IntentionStatus.ACTIVE to setOf(IntentionStatus.PAUSED, IntentionStatus.COMPLETED, IntentionStatus.ARCHIVED),
+            IntentionStatus.PAUSED to setOf(IntentionStatus.ACTIVE, IntentionStatus.ARCHIVED),
+            IntentionStatus.COMPLETED to setOf(IntentionStatus.ACTIVE, IntentionStatus.ARCHIVED),
+            IntentionStatus.ARCHIVED to setOf(IntentionStatus.ACTIVE),
+        )
+
+        for (from in IntentionStatus.entries) {
+            for (to in IntentionStatus.entries) {
+                val id = repository.create("Reading")
+                if (from != IntentionStatus.ACTIVE) {
+                    assertTrue(repository.changeStatus(id, IntentionStatus.ACTIVE, from))
+                }
+                val canChange = to in allowed.getValue(from)
+                assertEquals("Transition $from → $to", canChange, repository.changeStatus(id, from, to))
+                val expected = if (canChange) to else from
+                assertEquals(Intention(id, "Reading", clock.millis(), expected), repository.observeAll().first().first())
+            }
+        }
+    }
+
+    @Test
+    fun staleAndMissingStatusChangesReturnFalse() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+        val id = repository.create("Reading")
+
+        assertTrue(repository.changeStatus(id, IntentionStatus.ACTIVE, IntentionStatus.PAUSED))
+        assertFalse(repository.changeStatus(id, IntentionStatus.ACTIVE, IntentionStatus.COMPLETED))
+        assertFalse(repository.changeStatus(id + 1, IntentionStatus.ACTIVE, IntentionStatus.ARCHIVED))
+        assertEquals(IntentionStatus.PAUSED, repository.observeAll().first().single().status)
+    }
+
+    @Test
+    fun detailsSavePreservesOtherFieldsAndTagText() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+        val id = repository.create("Reading")
+        val relatedId = repository.create("Writing")
+        assertTrue(repository.changeStatus(id, IntentionStatus.ACTIVE, IntentionStatus.PAUSED))
+        val original = repository.observeAll().first()
+        val tags = listOf("語言,閱讀", "  \"雙引號\"\n", "📝")
+
+        assertTrue(repository.updateDetails(id, "New details", tags, listOf(relatedId, relatedId)))
+        assertEquals(
+            listOf(original[0], original[1].copy(description = "New details", tags = tags, relatedIds = listOf(relatedId))),
+            repository.observeAll().first(),
+        )
+    }
+
+    @Test
+    fun invalidDetailsUpdatesDoNotWrite() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+        val id = repository.create("Reading")
+        val original = repository.observeAll().first()
+        val missingId = id + 1
+
+        assertFalse(repository.updateDetails(id, "Self relation", emptyList(), listOf(id)))
+        assertFalse(repository.updateDetails(id, "Missing relation", emptyList(), listOf(missingId)))
+        assertFalse(repository.updateDetails(missingId, "Missing target", emptyList(), emptyList()))
+        assertEquals(original, repository.observeAll().first())
+    }
+
+    private class FakeIntentionDao(
+        private val insertFailure: IllegalStateException? = null,
+        private val renameFailure: IllegalStateException? = null,
+    ) : IntentionDao {
+        private val rows = MutableStateFlow<List<Intention>>(emptyList())
+        private var nextId = 1L
+
+        override suspend fun insert(intention: Intention): Long {
+            insertFailure?.let { throw it }
+            val saved = intention.copy(id = nextId++)
+            rows.value = listOf(saved) + rows.value
+            return saved.id
+        }
+
+        override suspend fun rename(id: Long, title: String): Int {
+            renameFailure?.let { throw it }
+            val current = rows.value
+            if (current.none { it.id == id }) return 0
+            rows.value = current.map { intention ->
+                if (intention.id == id) intention.copy(title = title) else intention
+            }
+            return 1
+        }
+
+        override suspend fun changeStatus(id: Long, from: IntentionStatus, to: IntentionStatus): Int {
+            val current = rows.value
+            val target = current.find { it.id == id && it.status == from } ?: return 0
+            rows.value = current.map { if (it.id == id) target.copy(status = to) else it }
+            return 1
+        }
+
+        override suspend fun countByIds(ids: List<Long>): Int = rows.value.count { it.id in ids }
+
+        override suspend fun updateDetailsColumns(details: IntentionDetails): Int {
+            val current = rows.value
+            val target = current.find { it.id == details.id } ?: return 0
+            val updated = target.copy(
+                description = details.description,
+                tags = details.tags,
+                relatedIds = details.relatedIds,
+            )
+            rows.value = current.map { if (it.id == details.id) updated else it }
+            return 1
+        }
+
+        override fun observeAll() = rows
+    }
+}

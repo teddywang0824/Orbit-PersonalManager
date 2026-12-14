@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="insights_seven_days">7 天</string>
+    <string name="insights_thirty_days">30 天</string>
+    <string name="insights_no_activity">尚無活動紀錄</string>
+    <string name="insights_distribution">投入時間</string>
+    <string name="insights_observations">觀察</string>
+    <string name="insights_recorded_days">這段期間有 %1$d 天留有活動紀錄。</string>
+    <string name="insights_totals_scope">合計只包含已知時長</string>
+    <string name="insights_entire_period">查看整段</string>
+    <string name="insights_chart_point">%1$s，%2$s，%3$s</string>
+    <string name="insights_selection_counts">%1$s · %2$s</string>
+    <string name="insights_recent_activity">最近活動 %1$s</string>
+    <string name="insights_daily_progress">每日清單紀錄</string>
+    <string name="insights_no_daily">這段期間沒有每日清單紀錄</string>
+    <string name="insights_daily_no_activity">當日無活動紀錄</string>
+    <string name="insights_activity_recorded">已記錄活動</string>
+    <string name="insights_partial">部分達成</string>
+    <string name="insights_reached">已達標</string>
+    <string name="insights_skipped">主動略過</string>
+    <string name="insights_closed">已結束</string>
+</resources>

@@ -1,0 +1,1024 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 6,
+    "identityHash": "161e6e9dcc1caeb8e240f5bdf21daa62",
+    "entities": [
+      {
+        "tableName": "intentions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `status` TEXT NOT NULL DEFAULT 'ACTIVE', `description` TEXT NOT NULL DEFAULT '', `tags` TEXT NOT NULL DEFAULT '[]', `related_ids` TEXT NOT NULL DEFAULT '[]')",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'ACTIVE'"
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "tags",
+            "columnName": "tags",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'[]'"
+          },
+          {
+            "fieldPath": "relatedIds",
+            "columnName": "related_ids",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'[]'"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "today_memberships",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`intention_id` INTEGER NOT NULL, `local_date` TEXT NOT NULL, PRIMARY KEY(`intention_id`, `local_date`), FOREIGN KEY(`intention_id`) REFERENCES `intentions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "intention_id",
+            "local_date"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_today_memberships_local_date",
+            "unique": false,
+            "columnNames": [
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_today_memberships_local_date` ON `${TABLE_NAME}` (`local_date`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intentions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "intention_policies",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`intention_id` INTEGER NOT NULL, `tracking_mode` TEXT NOT NULL, `tracking_period` TEXT NOT NULL, `tracking_target` TEXT, `quantity_unit` TEXT, `quantity_mode` TEXT, `schedule_mode` TEXT NOT NULL, `schedule_weekdays` INTEGER NOT NULL, `reminder_local_minute` INTEGER, `reminder_weekdays` INTEGER NOT NULL, `reminder_condition` TEXT NOT NULL, `reminder_idle_days` INTEGER, `recommendation_enabled` INTEGER NOT NULL, `recommendation_snoozed_through` TEXT, `recommendation_importance` INTEGER, PRIMARY KEY(`intention_id`), FOREIGN KEY(`intention_id`) REFERENCES `intentions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingMode",
+            "columnName": "tracking_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingPeriod",
+            "columnName": "tracking_period",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingTarget",
+            "columnName": "tracking_target",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "quantityUnit",
+            "columnName": "quantity_unit",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "quantityMode",
+            "columnName": "quantity_mode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "scheduleMode",
+            "columnName": "schedule_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduleWeekdays",
+            "columnName": "schedule_weekdays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reminderLocalMinute",
+            "columnName": "reminder_local_minute",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "reminderWeekdays",
+            "columnName": "reminder_weekdays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reminderCondition",
+            "columnName": "reminder_condition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reminderIdleDays",
+            "columnName": "reminder_idle_days",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "recommendationEnabled",
+            "columnName": "recommendation_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recommendationSnoozedThrough",
+            "columnName": "recommendation_snoozed_through",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "recommendationImportance",
+            "columnName": "recommendation_importance",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "intention_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "intentions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "activity_sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `intention_id` INTEGER, `title` TEXT NOT NULL, `local_date` TEXT NOT NULL, `zone_id` TEXT NOT NULL, `duration_seconds` INTEGER, `start_millis` INTEGER, `end_millis` INTEGER, `segments` TEXT NOT NULL, `progress` TEXT, `unit` TEXT, `quantity_mode` TEXT, `note` TEXT NOT NULL, `source` TEXT NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`intention_id`) REFERENCES `intentions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zoneId",
+            "columnName": "zone_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationSeconds",
+            "columnName": "duration_seconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "startMillis",
+            "columnName": "start_millis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "endMillis",
+            "columnName": "end_millis",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "segments",
+            "columnName": "segments",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "progress",
+            "columnName": "progress",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "unit",
+            "columnName": "unit",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "quantityMode",
+            "columnName": "quantity_mode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_activity_sessions_local_date",
+            "unique": false,
+            "columnNames": [
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_activity_sessions_local_date` ON `${TABLE_NAME}` (`local_date`)"
+          },
+          {
+            "name": "index_activity_sessions_intention_id_local_date",
+            "unique": false,
+            "columnNames": [
+              "intention_id",
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_activity_sessions_intention_id_local_date` ON `${TABLE_NAME}` (`intention_id`, `local_date`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intentions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "active_timer",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `intention_id` INTEGER, `title` TEXT NOT NULL, `planned_seconds` INTEGER, `started_at` INTEGER NOT NULL, `zone_id` TEXT NOT NULL, `running_wall` INTEGER, `running_elapsed` INTEGER, `running_boot` TEXT, `segments` TEXT NOT NULL, `interrupted` INTEGER NOT NULL, `expiry_notified` INTEGER NOT NULL, `slot` INTEGER NOT NULL, PRIMARY KEY(`slot`), FOREIGN KEY(`intention_id`) REFERENCES `intentions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plannedSeconds",
+            "columnName": "planned_seconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "startedAt",
+            "columnName": "started_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zoneId",
+            "columnName": "zone_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "runningWall",
+            "columnName": "running_wall",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "runningElapsed",
+            "columnName": "running_elapsed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "runningBoot",
+            "columnName": "running_boot",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "segments",
+            "columnName": "segments",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "interrupted",
+            "columnName": "interrupted",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expiryNotified",
+            "columnName": "expiry_notified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot",
+            "columnName": "slot",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "slot"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_active_timer_intention_id",
+            "unique": false,
+            "columnNames": [
+              "intention_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_active_timer_intention_id` ON `${TABLE_NAME}` (`intention_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intentions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "daily_snapshots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`intention_id` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `zone_id` TEXT NOT NULL, `tracking_mode` TEXT NOT NULL, `tracking_period` TEXT NOT NULL, `tracking_target` TEXT, `quantity_unit` TEXT, `quantity_mode` TEXT, `scheduled` INTEGER NOT NULL, `disposition` TEXT NOT NULL, `reason` TEXT, PRIMARY KEY(`intention_id`, `local_date`), FOREIGN KEY(`intention_id`) REFERENCES `intentions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "zoneId",
+            "columnName": "zone_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingMode",
+            "columnName": "tracking_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingPeriod",
+            "columnName": "tracking_period",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingTarget",
+            "columnName": "tracking_target",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "quantityUnit",
+            "columnName": "quantity_unit",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "quantityMode",
+            "columnName": "quantity_mode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "scheduled",
+            "columnName": "scheduled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "disposition",
+            "columnName": "disposition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "intention_id",
+            "local_date"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_daily_snapshots_local_date",
+            "unique": false,
+            "columnNames": [
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_snapshots_local_date` ON `${TABLE_NAME}` (`local_date`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intentions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "daily_decisions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `intention_id` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `from_disposition` TEXT NOT NULL, `to_disposition` TEXT NOT NULL, `reason` TEXT, `occurred_at` INTEGER NOT NULL, FOREIGN KEY(`intention_id`, `local_date`) REFERENCES `daily_snapshots`(`intention_id`, `local_date`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "from",
+            "columnName": "from_disposition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "to",
+            "columnName": "to_disposition",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "occurredAt",
+            "columnName": "occurred_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_daily_decisions_intention_id_local_date",
+            "unique": false,
+            "columnNames": [
+              "intention_id",
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_daily_decisions_intention_id_local_date` ON `${TABLE_NAME}` (`intention_id`, `local_date`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "daily_snapshots",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id",
+              "local_date"
+            ],
+            "referencedColumns": [
+              "intention_id",
+              "local_date"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "daily_policy_versions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`intention_id` INTEGER NOT NULL, `effective_date` TEXT NOT NULL, `tracking_mode` TEXT NOT NULL, `tracking_period` TEXT NOT NULL, `tracking_target` TEXT, `quantity_unit` TEXT, `quantity_mode` TEXT, `schedule_mode` TEXT NOT NULL, `schedule_weekdays` INTEGER NOT NULL, PRIMARY KEY(`intention_id`, `effective_date`), FOREIGN KEY(`intention_id`) REFERENCES `intentions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "effectiveDate",
+            "columnName": "effective_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingMode",
+            "columnName": "tracking_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingPeriod",
+            "columnName": "tracking_period",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trackingTarget",
+            "columnName": "tracking_target",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "quantityUnit",
+            "columnName": "quantity_unit",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "quantityMode",
+            "columnName": "quantity_mode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "scheduleMode",
+            "columnName": "schedule_mode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduleWeekdays",
+            "columnName": "schedule_weekdays",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "intention_id",
+            "effective_date"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "intentions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "reminder_activations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`intention_id` INTEGER NOT NULL, `kind` TEXT NOT NULL, `fingerprint` TEXT NOT NULL, `active_since` INTEGER NOT NULL, PRIMARY KEY(`intention_id`, `kind`), FOREIGN KEY(`intention_id`) REFERENCES `intentions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fingerprint",
+            "columnName": "fingerprint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeSince",
+            "columnName": "active_since",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "intention_id",
+            "kind"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "intentions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "reminder_day_states",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`intention_id` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `muted_at` INTEGER, `resumed_at` INTEGER, `snoozed_until` INTEGER, `snooze_source_id` INTEGER, PRIMARY KEY(`intention_id`, `local_date`), FOREIGN KEY(`intention_id`) REFERENCES `intentions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mutedAt",
+            "columnName": "muted_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "resumedAt",
+            "columnName": "resumed_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "snoozedUntil",
+            "columnName": "snoozed_until",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "snoozeSourceId",
+            "columnName": "snooze_source_id",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "intention_id",
+            "local_date"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_reminder_day_states_local_date",
+            "unique": false,
+            "columnNames": [
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_reminder_day_states_local_date` ON `${TABLE_NAME}` (`local_date`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intentions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "reminder_deliveries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `intention_id` INTEGER NOT NULL, `local_date` TEXT NOT NULL, `kind` TEXT NOT NULL, `fingerprint` TEXT NOT NULL, `occurrence_key` TEXT NOT NULL, `scheduled_at` INTEGER NOT NULL, `retry_at` INTEGER, `sent_at` INTEGER, `result` TEXT NOT NULL, `possibly_visible` INTEGER NOT NULL, FOREIGN KEY(`intention_id`) REFERENCES `intentions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDate",
+            "columnName": "local_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fingerprint",
+            "columnName": "fingerprint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "occurrenceKey",
+            "columnName": "occurrence_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scheduledAt",
+            "columnName": "scheduled_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "retryAt",
+            "columnName": "retry_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "sentAt",
+            "columnName": "sent_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "result",
+            "columnName": "result",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "possiblyVisible",
+            "columnName": "possibly_visible",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_reminder_deliveries_intention_id_kind_occurrence_key",
+            "unique": true,
+            "columnNames": [
+              "intention_id",
+              "kind",
+              "occurrence_key"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_reminder_deliveries_intention_id_kind_occurrence_key` ON `${TABLE_NAME}` (`intention_id`, `kind`, `occurrence_key`)"
+          },
+          {
+            "name": "index_reminder_deliveries_local_date",
+            "unique": false,
+            "columnNames": [
+              "local_date"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_reminder_deliveries_local_date` ON `${TABLE_NAME}` (`local_date`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intentions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "recommendation_feedback",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `intention_id` INTEGER NOT NULL, `action` TEXT NOT NULL, `occurred_at` INTEGER NOT NULL, `reason_codes` TEXT NOT NULL, `snoozed_through` TEXT, FOREIGN KEY(`intention_id`) REFERENCES `intentions`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "intentionId",
+            "columnName": "intention_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "action",
+            "columnName": "action",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "occurredAtMillis",
+            "columnName": "occurred_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reasonCodes",
+            "columnName": "reason_codes",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "snoozedThrough",
+            "columnName": "snoozed_through",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_recommendation_feedback_intention_id_occurred_at",
+            "unique": false,
+            "columnNames": [
+              "intention_id",
+              "occurred_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_recommendation_feedback_intention_id_occurred_at` ON `${TABLE_NAME}` (`intention_id`, `occurred_at`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "intentions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "intention_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '161e6e9dcc1caeb8e240f5bdf21daa62')"
+    ]
+  }
+}

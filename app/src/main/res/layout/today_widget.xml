@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/today_widget_background"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/today_widget_row_divider"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="4dp">
+
+        <LinearLayout
+            android:id="@+id/widget_header"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:importantForAccessibility="yes"
+            android:minHeight="48dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:importantForAccessibility="no"
+                android:text="@string/today_widget_title"
+                android:textColor="@color/today_widget_primary"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/widget_summary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:importantForAccessibility="no"
+                android:maxLines="1"
+                android:textColor="@color/today_widget_secondary"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/widget_capture"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/today_widget_capture_background"
+            android:contentDescription="@string/today_widget_capture"
+            android:padding="14dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/today_widget_plus" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_entries"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+    <TextView
+        android:id="@+id/widget_status"
+        style="@style/TodayWidgetStatus"
+        android:text="@string/intention_loading"
+        android:visibility="visible" />
+</LinearLayout>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminder_settings_title">意圖提醒</string>
+    <string name="reminder_settings_available">可以傳送意圖提醒</string>
+    <string name="reminder_settings_permission_required">請允許 Orbit 傳送通知</string>
+    <string name="reminder_settings_app_disabled">Android 已關閉 Orbit 的通知</string>
+    <string name="reminder_settings_channel_disabled">Android 已關閉意圖提醒類別</string>
+    <string name="reminder_settings_permission">允許通知</string>
+    <string name="reminder_settings_system">開啟系統通知設定</string>
+    <string name="reminder_settings_system_error">無法開啟設定。請從 Android 的設定中找到 Orbit。</string>
+    <string name="reminder_settings_delivery">提醒採近似排程。Android 可能因省電而延後送達。</string>
+    <string name="reminder_settings_quiet">安靜時段</string>
+    <string name="reminder_settings_quiet_hint">這段時間暫停傳送意圖提醒，可跨午夜。結束時若仍是同一天，且距原定時間未滿 2 小時，會再確認是否提醒。</string>
+    <string name="reminder_settings_quiet_start">開始時間　%1$s</string>
+    <string name="reminder_settings_quiet_end">結束時間　%1$s</string>
+    <string name="reminder_settings_quiet_error">請選擇不同的開始與結束時間</string>
+    <string name="reminder_settings_limit">每日提醒上限</string>
+    <string name="reminder_settings_limit_hint">所有意圖合計，0 代表不限</string>
+    <string name="reminder_settings_cooldown">閒置提醒間隔（小時）</string>
+    <string name="reminder_settings_cooldown_hint">同一意圖兩次閒置提醒的最短間隔，0 代表不限制</string>
+    <string name="reminder_settings_number_error">請輸入 0 或正整數</string>
+    <string name="reminder_settings_save">儲存提醒設定</string>
+    <string name="reminder_settings_save_error">無法儲存提醒設定，請再試一次。</string>
+</resources>

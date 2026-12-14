@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="today_widget_surface">#FFFFFF</color>
+    <color name="today_widget_primary">#161B22</color>
+    <color name="today_widget_secondary">#566170</color>
+    <color name="today_widget_line">#E1E5E9</color>
+    <color name="today_widget_accent">#2C6B72</color>
+    <color name="today_widget_accent_surface">#DCEAEC</color>
+</resources>

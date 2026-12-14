@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timer_heading">計時</string>
+    <string name="timer_loading">讀取計時中</string>
+    <string name="timer_read_failed">無法讀取計時，請再試一次。</string>
+    <string name="timer_operation_failed">無法更新計時，請再試一次。</string>
+    <string name="timer_activity_title">活動名稱</string>
+    <string name="timer_stopwatch">正向計時</string>
+    <string name="timer_countdown">倒數計時</string>
+    <string name="timer_countdown_minutes">本次倒數（分鐘）</string>
+    <string name="timer_invalid_minutes">請輸入大於 0 的整數分鐘</string>
+    <string name="timer_countdown_hint">你可以隨時停止，也可以在到期後繼續計時。</string>
+    <string name="timer_start">開始計時</string>
+    <string name="timer_close">收起</string>
+    <string name="timer_running">計時中</string>
+    <string name="timer_paused">已暫停</string>
+    <string name="timer_counting_down">倒數中</string>
+    <string name="timer_expired">倒數已到期</string>
+    <string name="timer_elapsed">已計時 %1$s</string>
+    <string name="timer_pause">暫停</string>
+    <string name="timer_resume">繼續計時</string>
+    <string name="timer_stop_save">停止並記錄</string>
+    <string name="timer_save_confirmed">記錄已確認時間</string>
+    <string name="timer_needs_recovery">上一段計時中斷</string>
+    <string name="timer_recover_hint">無法確認中斷前最後一段的時長。你可以繼續計時，或保存已確認的部分。</string>
+    <string name="timer_uncertain_hint">這次活動只會保存已確認的時長。</string>
+    <string name="timer_expired_hint">倒數已到期，計時仍持續記錄。</string>
+    <string name="timer_discard">捨棄計時</string>
+    <string name="timer_discard_title">捨棄本次計時？</string>
+    <string name="timer_discard_description">本次計時將清除。若要保留活動，請先取消，再點選「停止並記錄」。</string>
+    <string name="timer_channel">倒數計時</string>
+    <string name="timer_expired_notification">點選返回計時器，查看已計時時間。</string>
+    <string name="timer_notifications_enabled">離開 App 後可收到到期通知，Android 可能延後送達。</string>
+    <string name="timer_notifications_disabled">在 App 內可查看到期狀態。開啟通知後，也可在背景收到到期提示。</string>
+    <string name="timer_enable_notifications">開啟倒數通知</string>
+</resources>

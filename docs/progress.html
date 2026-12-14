@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Orbit 個人管理｜開發進度</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f5f7f4; --surface: #fff; --ink: #17251f; --muted: #52645b;
+      --line: #d6e0d8; --accent: #146b50; --accent-soft: #e1f2e9;
+      --active: #8a4b08; --active-soft: #fff0d8; --planned: #526179;
+      --planned-soft: #edf0f6; --done: #176341; --focus: #a24b10;
+      font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans TC", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#111915; --surface:#1b2620; --ink:#edf5ef; --muted:#bac9bf; --line:#34453b;
+        --accent:#82d6ae; --accent-soft:#203a2d; --active:#ffd08b; --active-soft:#46331c;
+        --planned:#c0c9dc; --planned-soft:#2b3343; --done:#9be0b6; --focus:#ffd08b; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); line-height:1.65; }
+    a { color:var(--accent); text-underline-offset:.18em; }
+    a:focus-visible, summary:focus-visible { outline:3px solid var(--focus); outline-offset:3px; border-radius:3px; }
+    .wrap { width:min(100% - 2rem, 920px); margin-inline:auto; }
+    header { padding:3.2rem 0 2rem; border-bottom:1px solid var(--line); }
+    .eyebrow { margin:0 0 .4rem; color:var(--accent); font-weight:700; letter-spacing:.08em; }
+    h1 { margin:.1rem 0 .7rem; font-size:clamp(2rem, 6vw, 3.25rem); line-height:1.15; }
+    h2 { margin:0 0 .5rem; font-size:1.35rem; }
+    h3 { margin:0; font-size:1.05rem; }
+    .lead { max-width:62ch; margin:0; color:var(--muted); font-size:1.05rem; }
+    main { padding:1.5rem 0 3rem; }
+    section { margin:0 0 2rem; }
+    .now { display:grid; grid-template-columns:auto 1fr; gap:1rem; align-items:start; padding:1.2rem;
+      border:1px solid var(--line); border-left:5px solid var(--active); border-radius:14px; background:var(--surface); }
+    .pulse { width:1rem; height:1rem; margin:.35rem; border-radius:50%; background:var(--active); box-shadow:0 0 0 6px var(--active-soft); }
+    .now p { margin:.35rem 0 0; color:var(--muted); }
+    .timeline { list-style:none; margin:1.1rem 0 0; padding:0; display:grid; gap:.8rem; }
+    .milestone { display:grid; grid-template-columns:7.7rem 1fr; gap:1rem; padding:1rem 1.1rem;
+      border:1px solid var(--line); border-radius:12px; background:var(--surface); }
+    .milestone.current { border-color:var(--active); box-shadow:0 0 0 1px var(--active); }
+    .milestone h3 { display:flex; gap:.55rem; flex-wrap:wrap; align-items:center; }
+    .milestone p { margin:.35rem 0 0; color:var(--muted); }
+    .badge { display:inline-flex; align-items:center; border-radius:999px; padding:.12rem .6rem; font-size:.82rem; font-weight:700; }
+    .status-done { color:var(--done); background:var(--accent-soft); }
+    .status-active { color:var(--active); background:var(--active-soft); }
+    .status-planned { color:var(--planned); background:var(--planned-soft); }
+    .key { display:flex; gap:.5rem 1rem; flex-wrap:wrap; color:var(--muted); font-size:.9rem; margin-top:.8rem; }
+    .key span { display:inline-flex; align-items:center; gap:.4rem; }
+    .key i { width:.7rem; height:.7rem; border-radius:50%; background:currentColor; }
+    .evidence { padding:1rem 1.1rem; border-radius:12px; background:var(--surface); border:1px solid var(--line); }
+    .evidence ul { margin:.5rem 0 0; padding-left:1.25rem; }
+    .evidence li { margin:.35rem 0; }
+    details { border:1px solid var(--line); background:var(--surface); border-radius:12px; padding:.8rem 1rem; }
+    summary { font-weight:700; cursor:pointer; }
+    details p { color:var(--muted); margin:.65rem 0 0; }
+    footer { border-top:1px solid var(--line); padding:1.2rem 0 2rem; color:var(--muted); font-size:.9rem; }
+    @media (max-width:560px) {
+      .wrap { width:min(100% - 1.2rem, 920px); }
+      header { padding-top:2.2rem; }
+      .milestone { grid-template-columns:1fr; gap:.35rem; padding:.9rem; }
+      .now { padding:1rem; }
+    }
+    @media (prefers-reduced-motion: no-preference) { a { transition:color .15s ease; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+
+      <h1>開發進度</h1>
+      <p class="lead">逐步驗證離線個人管理 App。核心資料留在本機；推薦與提醒遵從使用者設定。此頁為獨立 HTML，可離線開啟。</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <section aria-labelledby="current-title">
+      <div class="now">
+        <span class="pulse" aria-hidden="true"></span>
+        <div>
+          <h2 id="current-title">M3 · 自訂提醒與桌面操作</h2>
+          <p>可依時間、活動紀錄與目標設定提醒，或在桌面略過今日。<a href="decisions/0008-intention-reminders.md">查看排程和重試方式</a></p>
+          <p>對應<a href="PRODUCT_VISION.md">情境 C「今天臨時有事」</a>，略過會保留進度和決策。沒有加入今日的事項也能單獨暫停今天的提醒。</p>
+          <p><a href="../app/build/reports/m3/denied.png">權限狀態</a> · <a href="../app/build/reports/m3/posted.png">本機通知</a> · <a href="../app/build/reports/m3/detail.png">延後提醒</a> · <a href="../app/build/reports/m3/widget.png">桌面操作</a> · <a href="../app/build/reports/m3/skip-detail.png">略過後的詳情</a></p>
+          <p><a href="../app/build/reports/m26/today.png">今日概覽</a> · <a href="../app/build/reports/m26/resumeList.png">活動排序</a> · <a href="../app/build/reports/m26/resume.png">上次筆記</a> · <a href="../app/build/reports/m26/week.png">七日投入</a> · <a href="../app/build/reports/m26/quick.png">快速補登</a> · <a href="../app/build/reports/m26/unrecorded.png">尚無紀錄</a> · <a href="testing.md">驗收紀錄</a></p>
+          <p>閒置事項的主動推薦與真實 Insights 留在 M4。M0 實體手機與 Launcher 實際跨午夜刷新仍待驗。</p>
+          </div>
+      </div>
+      <div class="key" aria-label="狀態圖例">
+        <span><i class="status-done"></i>已驗收</span>
+        <span><i class="status-active"></i>進行中</span>
+        <span><i class="status-planned"></i>規劃中</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="roadmap-title">
+      <h2 id="roadmap-title">完整開發路線</h2>
+      <ol class="timeline">
+        <li class="milestone">
+          <div><strong>M0.1</strong></div><div>
+            <h3>原生 App 骨架 <span class="badge status-done">已驗收</span></h3>
+            <p>Kotlin、Jetpack Compose、Gradle Wrapper 單模組；API 35 模擬器離線冷啟動成功。Android Studio 同步與實體手機仍未測。</p>
+          </div>
+        </li>
+        <li class="milestone">
+          <div><strong>M0.2</strong></div><div>
+            <h3>Room 本機保存 <span class="badge status-done">已驗收</span></h3>
+            <p>標題可離線新增、讀回與跨程序保留；4 個 repository 單元測試通過，Lint 0 errors。</p>
+          </div>
+        </li>
+        <li class="milestone">
+          <div><strong>M0.3</strong></div><div>
+            <h3>單次本機提醒 <span class="badge status-done">已驗收</span></h3>
+            <p>允許並主動排程後，約 11.3 秒收到一則通知。拒絕通知後仍可離線儲存，強制停止再開也讀回相同 ID。<a href="../app/build/reports/m03-notification.png">通知截圖</a> · <a href="../app/build/reports/m03-room-reopen.png">重開後畫面</a></p>
+          </div>
+        </li>
+        <li class="milestone">
+          <div><strong>M0.4</strong></div><div>
+            <h3>基本桌面 Widget <span class="badge status-done">已驗收</span></h3>
+            <p>依 WID-01–03 驗證今日日期、待進行數量、數筆今日事項、時長進度（資料具備時）、空狀態，以及標題與事項點擊。App 修改後須由共用資料來源重載；不把推薦顯示成今日待辦。對應 <a href="SPEC.md#53-widgetandroid-主畫面小工具">Widget 規格</a>、<a href="SPEC.md#12-驗收測試計畫">T24–T25</a>。<a href="../app/build/reports/widget-launcher/08-widget-two.png">桌面顯示 2 項</a> · <a href="../app/build/reports/widget-launcher/11-widget-empty-again.png">移除後回到 0 項</a>。時長進度與正式推薦規則待後續切片；M0 實體裝置驗收另行保留。</p>
+          </div>
+        </li>
+        <li class="milestone">
+          <div><strong>M1</strong></div><div>
+            <h3>核心資料與策略 <span class="badge status-done">已驗收</span></h3>
+            <p>依 <a href="Orbit%20原型.html">Orbit 原型</a> 加入<a href="../app/build/reports/m1/list.png">所有事項</a>和<a href="../app/build/reports/m1/details.png">補充資料編輯</a>。保留 M1.1 的<a href="../app/build/reports/m11/edit.png">標題編輯</a>。Room v2 升級至 v3 後保留舊資料與今日關聯。</p>
+            <p>24 項單元測試通過。離線重開後可<a href="../app/build/reports/m1/search.png">搜尋封存事項</a>、<a href="../app/build/reports/m1/readPolicy.png">讀回策略</a>。暫停時 Widget 隱藏事項，原始資料仍保留。</p>
+          </div>
+        </li>
+        <li class="milestone">
+          <div><strong>M2</strong></div><div>
+            <h3>每日清單與活動紀錄 <span class="badge status-done">模擬器已驗收</span></h3>
+            <p>Room v4 保留既有資料。每日快照與決策、活動補登和計時共用同一份進度。今日和 Widget 都只列出尚待進行的項目，可在 App 展開當日歷史。</p>
+            <p>47 項單元測試通過。在 New_Device_API_35 上確認略過、恢復、達標與刪除活動都會更新 Widget。計時在程序重建後延續，未驗證實體手機、鎖屏、裝置重啟、背景到期通知及 Launcher 自然跨午夜。</p>
+            <p><a href="../app/build/reports/m2/today.png">今日進度</a> · <a href="../app/build/reports/m2/history.png">略過歷史</a> · <a href="../app/build/reports/m2/details.png">決策明細</a> · <a href="../app/build/reports/m2/unknown.png">活動</a> · <a href="../app/build/reports/m2/paused.png">暫停後重開</a> · <a href="../app/build/reports/m2/expired.png">倒數到期</a> · <a href="../app/build/reports/m2/recomputed.png">Widget</a> · <a href="testing.md">驗收紀錄</a></p>
+          </div>
+        </li>
+        <li class="milestone">
+          <div><strong>M2.6</strong></div><div>
+            <h3>首頁、清單、詳情與快速記錄 <span class="badge status-done">模擬器已驗收</span></h3>
+            <p>57 項單元測試通過。Room 保持 v4，升級及純瀏覽後比對八張表的內容雜湊一致。可依實際活動時間排序，時長型詳情可查看最近七日，自由型保留上次筆記。升級後曾出現啟動逾時，詳見測試紀錄。</p>
+          </div>
+        </li>
+        <li class="milestone">
+          <div><strong>M3</strong></div><div>
+            <h3>提醒流程與 Widget 整合 <span class="badge status-active">待實機驗收</span></h3>
+            <p>69 項單元測試通過。API 35 保留升級至 Room v5，原八表內容一致。定時提醒約晚 65 秒張貼，通知可開詳情，桌面略過後 App 同步顯示決策。實機、省電、重新開機與自然跨午夜仍待驗。</p>
+          </div>
+        </li>
+        <li class="milestone">
+          <div><strong>M4</strong></div><div>
+            <h3>規則推薦與基本統計 <span class="badge status-planned">規劃中</span></h3>
+            <p>可解釋排序、推薦理由、回饋、日／週活動統計；推薦不會自動加入今日清單。無 LLM 依賴。</p>
+          </div>
+        </li>
+        <li class="milestone">
+          <div><strong>M5</strong></div><div>
+            <h3>Release 與自用試行 <span class="badge status-planned">規劃中</span></h3>
+            <p>整體回歸、UX 修正、備份策略、可安裝版本、測試報告與使用說明；記錄已知限制。</p>
+          </div>
+        </li>
+        <li class="milestone">
+          <div><strong>M6</strong></div><div>
+            <h3>選配擴充 <span class="badge status-planned">規劃中</span></h3>
+            <p>依試用痛點另行決定備份還原、Widget 進階操作或語意／模型能力。不是 MVP 完成的前提。</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="evidence-title">
+      <h2 id="evidence-title">驗收紀錄與決策</h2>
+      <div class="evidence">
+        <ul>
+          <li><a href="testing.md">Android 測試紀錄</a>：依切片記錄裝置、測試條件、觀察結果與限制。</li>
+          <li><a href="decisions/0001-android-scaffold.md">M0.1 技術選型決策</a>：原生 Android 工具鏈、版本與尚未驗證事項。</li>
+          <li><a href="decisions/0002-room-capture.md">M0.2 Room 保存決策</a>：本機資料庫與 migration 原則。</li>
+          <li><a href="decisions/0003-local-test-reminder.md">M0.3 單次提醒決策</a>：權限、近似排程與到期檢查。</li>
+          <li><a href="decisions/0004-basic-widget.md">M0.4 Widget 設計</a></li>
+          <li><a href="PRODUCT_VISION.md">產品願景與五個日常情境</a></li>
+          <li><a href="decisions/0008-intention-reminders.md">M3 本機事項提醒與桌面操作</a></li>
+          <li><a href="decisions/0007-daily-activity.md">M2 每日快照、活動與計時</a></li>
+          <li><a href="decisions/0006-orbit-navigation.md">四分頁與預覽資料隔離</a></li>
+          <li><a href="decisions/0005-intention-management.md">M1 事項管理、遷移與策略執行範圍</a></li>
+          <li><a href="../app/build/reports/m01-screen.png">M0.1 模擬器畫面</a> · <a href="../app/build/reports/m02-screen.png">M0.2 重開後畫面</a>（建置產物，可能隨清理而移除）。</li>
+          <li><a href="SPEC.md#11-開發里程碑與交付物">產品規格 M0–M6</a> · <a href="SPEC.md#12-驗收測試計畫">驗收測試基準</a>。</li>
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="flow-title">
+      <h2 id="flow-title">一次切片怎麼從規格走到驗收</h2>
+      <ol>
+        <li>從規格選一個可觀察的行為，寫下需求 ID 與通過條件。</li>
+        <li>完成最小實作，審查畫面、資料讀寫或平台呼叫的入口。</li>
+        <li>執行建置、測試與裝置操作，記下成功、失敗及尚未驗證的情境。</li>
+        <li>更新測試紀錄、技術決策與本頁，選定下一個切片。</li>
+      </ol>
+    </section>
+    <section aria-labelledby="today-design-title">
+      <h2 id="today-design-title">歷史紀錄 · M1 前的介面設計確認</h2>
+      <p><a href="today-prototype.html">試用已確認的 Today 首頁與 Widget 設計</a>。以 Orbit 圖示的深藍、薄荷綠與暖金區分日期、今日事項與操作；儲存後可明確選擇是否加入今日。原生 Compose 與桌面 Widget 已移植並通過 API 35 操作回歸。<a href="../app/build/reports/style-port/app-one.png">原生畫面</a> · <a href="../app/build/reports/style-port/widget-one.png">桌面 Widget</a>。</p>
+    </section>
+    <section aria-labelledby="widget-flow-title">
+      <h2 id="widget-flow-title">M0.4 驗收流程</h2>
+      <ol>
+        <li>從空清單放置 Widget，確認日期、待進行數量及正常空狀態。</li>
+        <li>建立今日事項後確認 Widget 顯示今日項目；若測試資料含時長目標，核對已記錄量與期望量。</li>
+        <li>另建立只儲存、未加入今日的事項，確認桌面排除它；點 Widget 標題開 Today，點事項開對應目標。</li>
+        <li>在 App 內修改今日狀態後確認 Widget 重新載入共用資料。記錄 OS 更新延遲，不要求秒級同步。</li>
+      </ol>
+      <p>需求依據：<a href="SPEC.md#53-widgetandroid-主畫面小工具">WID-01–03</a>、<a href="SPEC.md#12-驗收測試計畫">T24–T25</a>。裝置操作、建置結果、截圖與限制由 <a href="testing.md">Android 測試紀錄</a>記錄。</p>
+    </section>
+    <section aria-labelledby="update-title">
+      <h2 id="update-title">如何更新進度</h2>
+      <details>
+        <summary>維護慣例（每次切片完成時更新）</summary>
+        <p>完成切片後更新頂部摘要、驗收狀態與證據連結。有測試未通過時記下原因；下一個切片於實際開工後改為「進行中」。</p>
+      </details>
+    </section>
+  </main>
+  <footer><div class="wrap">狀態以專案測試紀錄與決策文件為準。產品原則與需求基線請見 <a href="SPEC.md">docs/SPEC.md</a>。</div></footer>
+</body>
+</html>
+
+
+
+

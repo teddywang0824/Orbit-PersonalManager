@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>今日｜個人管理介面原型</title>
+<style>
+:root {
+  --ink:#172a3a; --mint:#8ac8b0; --pale:#e2f0e9; --gold:#f0ce89; --muted:#506473;
+  font:16px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;
+  color:var(--ink); background:#f0f3f2; line-break:strict;
+}
+*{box-sizing:border-box} body,h1,h2,p,ul{margin:0} ul{list-style:none;padding:0}
+main{max-width:830px;margin:32px auto;display:grid;grid-template-columns:minmax(0,450px) minmax(0,290px);gap:36px;padding:0 20px;align-items:start}
+article,aside{min-width:0}article{background:white;border:1px solid #c7d2d1;border-radius:28px;overflow:hidden}
+header{background:var(--ink);color:white;padding:24px 24px 40px}
+.mast,.heading,.entry,.row{display:flex;align-items:center;gap:12px}.mast,.heading,.row{justify-content:space-between}
+.mast img{width:58px;height:58px}.mast time{color:#d7e9e1;font-size:.94rem}
+h1{font-size:2.15rem;line-height:1.2}h2,label{font-size:1.07rem;font-weight:700}
+#week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:16px;text-align:center}
+#week li{padding:5px 0;background:#263e4f;border-radius:13px;font-size:.76rem;color:#dfe9ed}
+#week b{display:block;font-size:1rem}#week [aria-current=date]{background:var(--gold);color:var(--ink)}
+section{background:white;padding:18px 22px}header+section{position:relative;margin-top:-22px;border-radius:24px 24px 0 0}
+section+section{border-top:1px solid #e3e9e7}.count,.empty,.hint,.row small{color:var(--muted)}.empty{margin-top:8px}
+.entry{margin-top:8px;gap:8px}button,input{font:inherit;border-radius:12px}
+input{min-width:0;width:100%;padding:10px 12px;background:#f4f7f5;border:1px solid #879b98;color:var(--ink)}
+button{min-height:44px;padding:7px 12px;color:var(--ink);background:white;border:1px solid #829791;font-weight:700;cursor:pointer}
+.primary{background:var(--ink);color:white;border-color:var(--ink);flex:none}
+button:disabled{color:#52635d;background:#e5ebe8;border-color:#e5ebe8;cursor:default}
+:focus-visible{outline:3px solid #42735d;outline-offset:2px}
+.row{overflow-wrap:anywhere;padding:9px 0}.row button,.row small{flex:none}
+#daily:not(:empty){margin:9px 0 0 6px;border-left:1px dashed #89a99b;padding-left:17px}
+#daily .row{position:relative;background:var(--pale);border-radius:13px;padding:9px 12px;margin-bottom:7px}
+#daily .row:nth-child(even){background:#e5edf2}
+#daily .row::before{content:"";position:absolute;left:-23px;top:19px;width:9px;height:9px;border-radius:50%;border:1px solid var(--ink);background:var(--mint)}
+#daily .row button{background:transparent;border-color:transparent;font-size:.87rem}
+#saved .row+.row{border-top:1px solid #e3e9e7}
+aside{padding-top:20px}aside h2{margin-bottom:10px}
+.widget{background:var(--ink);border-radius:22px;padding:18px;color:white}
+.widget strong{display:block;color:var(--gold)}.widget .empty{color:var(--pale)}
+.widget li{border-top:1px solid #425765;margin-top:8px;padding:8px 0 0;overflow-wrap:anywhere}
+.hint,.feedback{font-size:.9rem}.hint{margin:12px 2px}.feedback:not(:empty){margin-top:7px;color:#275e46}
+@media(max-width:650px){main{max-width:490px;grid-template-columns:1fr;gap:0;margin:12px auto;padding:0 12px}header,section{padding-inline:18px}}
+</style>
+<main>
+  <article aria-label="Today 首頁原型">
+    <header><div class="mast"><div><h1>今日</h1><time id="date"></time></div><img src="../icon/icon.svg" alt="Orbit"></div><ul id="week" aria-label="本週日期"></ul></header>
+    <section><form id="capture"><label for="title">想做什麼？</label>
+      <div class="entry"><input id="title" autocomplete="off" placeholder="輸入事項標題"><button class="primary" id="save" disabled>儲存</button></div>
+      <p class="feedback" id="feedback" role="status"></p></form></section>
+    <section aria-labelledby="daily-heading"><div class="heading"><h2 id="daily-heading">今日清單</h2><span class="count" id="daily-count"></span></div>
+      <p class="empty" id="daily-empty">今天還沒有安排。</p><ul id="daily"></ul></section>
+    <section aria-labelledby="saved-heading"><h2 id="saved-heading">已儲存事項</h2>
+      <p class="empty" id="saved-empty">儲存後，事項會出現在這裡。</p><ul id="saved"></ul></section>
+  </article>
+  <aside aria-labelledby="preview-heading"><h2 id="preview-heading">桌面 Widget 預覽</h2>
+    <div class="widget"><strong id="widget-heading"></strong><p class="empty" id="widget-empty">今天沒有待進行事項</p><ul id="widget"></ul></div>
+    <p class="hint">互動原型 · 重新整理可重試流程。</p>
+  </aside>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const items = [];
+const dateLabel = new Intl.DateTimeFormat('zh-TW', {month:'long',day:'numeric',weekday:'long'}).format(new Date());
+byId('date').textContent = dateLabel;
+const today = new Date();
+const monday = new Date(today);
+monday.setDate(today.getDate() - (today.getDay() + 6) % 7);
+for (let offset = 0; offset < 7; offset++) {
+  const day = new Date(monday);
+  day.setDate(monday.getDate() + offset);
+  const cell = document.createElement('li');
+  cell.textContent = new Intl.DateTimeFormat('zh-TW', {weekday:'narrow'}).format(day);
+  const number = document.createElement('b');
+  number.textContent = day.getDate();
+  cell.append(number);
+  if (day.toDateString() === today.toDateString()) cell.setAttribute('aria-current','date');
+  byId('week').append(cell);
+}
+function appendRow(list, item, action, move) {
+  const row = document.createElement('li');
+  row.className = 'row';
+  const name = document.createElement('span');
+  name.textContent = item.title;
+  row.append(name);
+  if (action) {
+    const control = document.createElement(move ? 'button' : 'small');
+    control.textContent = action;
+    if (move) {
+      control.setAttribute('aria-label', action + '：' + item.title);
+      control.addEventListener('click', () => {
+        item.today = !item.today;
+        render();
+        byId('feedback').textContent = '「' + item.title + (item.today ? '」已加入今日。' : '」已從今日移除，仍保留在已儲存事項。');
+        document.getElementById('action-' + item.id)?.focus();
+      });
+      control.id = 'action-' + item.id;
+    }
+    row.append(control);
+  }
+  list.append(row);
+}
+function render() {
+  const today = items.filter(item => item.today);
+  for (const id of ['daily','saved','widget']) byId(id).replaceChildren();
+  byId('daily-count').textContent = today.length + ' 項';
+  byId('widget-heading').textContent = dateLabel + ' · 待進行 ' + today.length + ' 項';
+  byId('daily-empty').hidden = byId('widget-empty').hidden = today.length > 0;
+  byId('saved-empty').hidden = items.length > 0;
+  for (const item of today) appendRow(byId('daily'),item,'從今日移除',true);
+  for (const item of today.slice(0,3)) appendRow(byId('widget'),item);
+  if (today.length > 3) {
+    const more = document.createElement('li');
+    more.textContent = '另有 ' + (today.length-3) + ' 項';
+    byId('widget').append(more);
+  }
+  for (const item of items) appendRow(byId('saved'),item,item.today ? '已加入今日' : '加入今日',!item.today);
+}
+byId('title').addEventListener('input', () => {byId('save').disabled = !byId('title').value.trim();});
+byId('capture').addEventListener('submit', event => {
+  event.preventDefault();
+  const title = byId('title').value.trim();
+  if (!title) return;
+  items.unshift({id:items.length+1,title,today:false});
+  byId('title').value = '';
+  byId('save').disabled = true;
+  render();
+  byId('feedback').textContent = '已儲存「' + title + '」。';
+  byId('title').focus();
+});
+render();
+</script>
+</html>
+

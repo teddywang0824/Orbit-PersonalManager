@@ -1,0 +1,34 @@
+<resources>
+    <string name="tab_activity">Activity</string>
+    <string name="tab_insights">Insights</string>
+    <string name="capture_open">快速記下想法</string>
+    <string name="capture_heading">記下想法</string>
+    <string name="capture_hint">只需要名稱，其他之後再補。</string>
+    <string name="capture_submit">記下</string>
+    <string name="capture_placeholder">例如：學習 Docker</string>
+    <string name="capture_done">已記下，尚未加入今日</string>
+    <string name="view_item">查看</string>
+    <string name="appearance_title">外觀</string>
+    <string name="theme_auto">自動</string>
+    <string name="theme_light">淺色</string>
+    <string name="theme_dark">深色</string>
+    <string name="settings_title">設定</string>
+    <string name="data_title">資料</string>
+    <string name="data_note">事項、活動和推薦回饋都保留在這台裝置。推薦和 Insights 可離線使用。</string>
+    <string name="review_write_failed">未能儲存這次推薦檢視紀錄</string>
+    <string name="recommendations_error">無法讀取推薦設定</string>
+    <string name="insights_error">無法讀取每日進度</string>
+    <string name="widget_title">桌面小工具</string>
+    <string name="widget_help">長按桌面空白處，從小工具選擇「個人管理」。小工具外觀跟隨系統。</string>
+    <string name="today_prompt">今天想做些什麼？</string>
+    <string name="today_pick">從所有事項挑選</string>
+    <string name="recent_title">最近記下</string>
+    <string name="see_all">所有事項</string>
+    <string name="created_date">建立於 %1$s</string>
+    <string name="short_created">%1$s 記下</string>
+    <string name="back">返回</string>
+    <string name="remove_hint">從今日移除不會刪除原事項。</string>
+    <string name="archive_hint">封存後仍能搜尋、查看和恢復。</string>
+    <string name="daily_widget_item">%1$s\n%2$s</string>
+    <string name="activity_read_error">無法讀取活動紀錄</string>
+</resources>

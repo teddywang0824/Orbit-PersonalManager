@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intentions_list_title">Intentions</string>
+    <string name="intentions_list_search">搜尋標題或描述</string>
+    <string name="intentions_list_clear">清除</string>
+    <string name="intentions_list_all">全部</string>
+    <string name="intentions_list_all_tags">所有標籤</string>
+    <string name="intentions_list_tag">標籤：%1$s</string>
+    <string name="intentions_list_swipe_hint">向右滑可管理 · %1$d 項</string>
+    <string name="intentions_list_manage">管理策略</string>
+    <string name="intentions_list_on_today">已加入今日</string>
+    <string name="intentions_list_id">事項編號 %1$d</string>
+    <string name="intentions_list_empty">還沒有事項</string>
+    <string name="intentions_list_no_results">找不到符合的事項</string>
+    <string name="intentions_list_summary_loading">載入活動與週期資料中</string>
+    <string name="intentions_list_options">排序與篩選</string>
+    <string name="intentions_list_options_count">排序與篩選（%1$d）</string>
+    <string name="intentions_list_sort_heading">排序</string>
+    <string name="intentions_list_filter_heading">篩選</string>
+    <string name="intentions_list_recent_activity">最近活動</string>
+    <string name="intentions_list_last_activity">最近活動 %1$s</string>
+    <string name="intentions_list_oldest_activity">最久未活動</string>
+    <string name="intentions_list_created_at">建立時間</string>
+    <string name="intentions_list_recurring">週期性</string>
+    <string name="intentions_list_without_activity">尚無紀錄</string>
+    <string name="intentions_status_active">進行中</string>
+    <string name="intentions_status_paused">暫停</string>
+    <string name="intentions_status_completed">已完成</string>
+    <string name="intentions_status_archived">封存</string>
+    <string name="intention_details_edit">編輯補充資料</string>
+    <string name="intention_details_description">描述</string>
+    <string name="intention_details_tags">標籤</string>
+    <string name="intention_details_add_tag">加入標籤</string>
+    <string name="intention_details_remove_tag">移除標籤 %1$s</string>
+    <string name="intention_details_related">關聯事項</string>
+    <string name="intention_details_no_relations">沒有其他可關聯的事項</string>
+    <string name="intention_details_save_failed">無法儲存補充資料，請再試一次</string>
+</resources>

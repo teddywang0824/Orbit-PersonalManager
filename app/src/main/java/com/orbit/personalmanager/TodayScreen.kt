@@ -1,0 +1,598 @@
+package com.orbit.personalmanager
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbit.personalmanager.data.*
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val HeaderDate = DateTimeFormatter.ofPattern("M 月 d 日  EEE", Locale.TAIWAN)
+private val ShortDate = DateTimeFormatter.ofPattern("M 月 d 日", Locale.TAIWAN)
+private val FullDate = DateTimeFormatter.ofPattern("yyyy 年 M 月 d 日", Locale.TAIWAN)
+private fun Intention.created(format: DateTimeFormatter) =
+    Instant.ofEpochMilli(createdAtMillis).atZone(ZoneId.systemDefault()).format(format)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun IntentionScreen(
+    state: IntentionScreenState,
+    today: TodayScreenState,
+    detailId: Long?,
+    widgetOpenCount: Int,
+    manager: IntentionViewModel,
+    page: OrbitPage,
+    settings: Boolean,
+    capture: Boolean,
+    appearance: Appearance,
+    logModel: ActivityLogViewModel,
+    timer: TimerEntity?,
+    onTimer: (Intention?) -> Unit,
+    play: (Intention) -> Unit,
+    playRecommendation: (Recommendation) -> Unit,
+    onTab: (OrbitPage) -> Unit,
+    onOpen: (Long?) -> Unit,
+    onSettings: (Boolean) -> Unit,
+    onCapture: (Boolean) -> Unit,
+    onAppearance: (Appearance) -> Unit,
+    reminderControls: @Composable () -> Unit,
+) {
+    val summaries by manager.summaries.collectAsStateWithLifecycle()
+    val holder = rememberSaveableStateHolder()
+    val snack = remember { SnackbarHostState() }
+    val created = stringResource(R.string.capture_done)
+    val view = stringResource(R.string.view_item)
+    val colors = MaterialTheme.colorScheme
+    val dailyIds = remember(today.days, today.readFailed) {
+        today.days?.takeUnless { today.readFailed }?.map { it.intention.id }?.toSet()
+    }
+    val changeMembership: (Long, Boolean) -> Unit = { id, include ->
+        manager.setTodayMembership(today.date, id, include)
+    }
+    val change = state.management
+    val all = state.intentions.orEmpty()
+    val showDock = !settings && detailId == null && !WindowInsets.isImeVisible
+    LaunchedEffect(state.createdId) {
+        val id = state.createdId ?: return@LaunchedEffect
+        onCapture(false)
+        if (snack.showSnackbar(created, view, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
+            onOpen(id)
+        }
+        manager.clearCaptureResult()
+    }
+    LaunchedEffect(widgetOpenCount, page, detailId, settings) {
+        snack.currentSnackbarData?.dismiss()
+    }
+    Surface(Modifier.fillMaxSize(), color = colors.background) {
+        Column(Modifier.safeDrawingPadding()) {
+            if (timer != null) TimerBanner(timer) { onTimer(null) }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    settings -> SettingsPage(appearance, onAppearance, { onSettings(false) }, reminderControls)
+                    detailId != null -> key(detailId) {
+                        DetailPage(state, today, detailId, manager, logModel, onTimer, play, onOpen, changeMembership, summaries)
+                    }
+                    else -> holder.SaveableStateProvider(page.name) {
+                        when (page) {
+                            OrbitPage.TODAY -> TodayPage(state, today, manager, logModel, onTimer, play, playRecommendation, onOpen, changeMembership,
+                                { onSettings(true) }, { onTab(OrbitPage.INTENTIONS) })
+                            OrbitPage.INTENTIONS -> when {
+                                state.readFailed -> ReadError(R.string.intention_read_failed, manager::retryRead)
+                                state.intentions == null -> SecondaryText(R.string.intention_loading)
+                                else -> Column {
+                                    if (summaries == null) ReadError(R.string.summary_error, manager::refreshSummaries)
+                                    if (state.activitiesFailed) ReadError(R.string.activity_read_error, manager::observeActivities)
+                                    IntentionsList(all, summaries.orEmpty(), dailyIds, onOpen, manager::openPolicies) {
+                                        changeMembership(it, true)
+                                    }
+                                }
+                            }
+                            OrbitPage.ACTIVITY -> when {
+                                state.activitiesFailed -> Column { ReadError(R.string.activity_read_error, manager::observeActivities) }
+                                !state.activitiesLoaded -> SecondaryText(R.string.intention_loading)
+                                else -> ActivityScreen(state.sessions, today.date, { logModel.log(null, it) },
+                                    logModel::edit, { onTimer(null) })
+                            }
+                            OrbitPage.INSIGHTS -> when {
+                                state.readFailed -> Column { ReadError(R.string.intention_read_failed, manager::retryRead) }
+                                state.activitiesFailed -> Column { ReadError(R.string.activity_read_error, manager::observeActivities) }
+                                today.readFailed -> Column { ReadError(R.string.today_read_failed, manager::refreshToday) }
+                                !state.activitiesLoaded || state.intentions == null || today.days == null ->
+                                    SecondaryText(R.string.intention_loading)
+                                else -> {
+                                    val history = observeRows(manager.snapshots)
+                                    when {
+                                        history.failed -> Column { ReadError(R.string.insights_error, history.retry) }
+                                        history.rows == null -> SecondaryText(R.string.intention_loading)
+                                        else -> InsightsScreen(state.sessions, all, history.rows, today.date, onOpen)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (showDock) {
+                    // Fade scrolling content into the floating dock, keeping the last row reachable.
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(98.dp)
+                        .background(Brush.verticalGradient(
+                            0f to colors.background.copy(alpha = 0f),
+                            .55f to colors.background,
+                        )))
+                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) {
+                        OrbitDock(page, onTab) {
+                            manager.clearCaptureResult()
+                            onCapture(true)
+                        }
+                    }
+                }
+                SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = if (showDock) 84.dp else 8.dp))
+            }
+        }
+    }
+    if (page == OrbitPage.INTENTIONS && detailId == null) {
+        val error = today.message ?: when {
+            change.failed && change.policy == null -> R.string.management_failed
+            today.readFailed -> R.string.today_read_failed
+            else -> null
+        }
+        val errorText = error?.let { stringResource(it) }
+        LaunchedEffect(errorText) { if (errorText != null) snack.showSnackbar(errorText) }
+    }
+    when {
+        capture -> CaptureSheet(state, manager) {
+            if (!state.saving) {
+                manager.changeTitle("")
+                onCapture(false)
+            }
+        }
+        state.edit != null && state.edit.id == detailId ->
+            TitleEditSheet(state.edit, manager::editTitle, manager::saveEdit)
+        change.policy != null ->
+            PolicyEditor(change.policy, change.busy, change.failed, manager::savePolicies, manager::dismissManagement)
+        change.details && change.id == detailId -> all.find { it.id == detailId }?.let { item ->
+            DetailsEditor(item, all, change.busy, change.failed,
+                { text, tags, related -> manager.saveDetails(item.id, text, tags, related) },
+                manager::dismissManagement)
+        }
+    }
+}
+
+@Composable
+private fun TodayPage(
+    state: IntentionScreenState,
+    today: TodayScreenState,
+    manager: IntentionViewModel,
+    logModel: ActivityLogViewModel,
+    onTimer: (Intention?) -> Unit,
+    play: (Intention) -> Unit,
+    playRecommendation: (Recommendation) -> Unit,
+    open: (Long) -> Unit,
+    membership: (Long, Boolean) -> Unit,
+    settings: () -> Unit,
+    browse: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val daily = today.days.orEmpty()
+    val (pending, history) = daily.partition { it.pending }
+    var showAll by rememberSaveable(today.date) { mutableStateOf(false) }
+    var expanded by rememberSaveable(today.date) { mutableStateOf(false) }
+    val suggestions = rememberSuggestions(state, today, manager)
+    val recent = remember(state.intentions, daily) {
+        val ids = daily.map { it.intention.id }.toSet()
+        state.intentions.orEmpty().asSequence()
+            .filter { it.status == IntentionStatus.ACTIVE && it.id !in ids }.take(3).toList()
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PagePadding) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OrbitIcon(Symbol.LOGO, colors.primary, 28)
+                Column(Modifier.weight(1f)) {
+                    Text(today.date.format(HeaderDate), Modifier.semantics { heading() },
+                        fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    SecondaryText(R.string.today_prompt)
+                }
+                IconControl(Symbol.SETTINGS, R.string.settings_title, settings)
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                SectionHeading(R.string.today_title)
+                if (today.days != null && !today.readFailed) {
+                    Text(stringResource(R.string.today_screen_count, pending.size), style = MaterialTheme.typography.labelMedium,
+                        color = colors.onSurfaceVariant)
+                }
+            }
+            TodayMessage(today, manager::refreshToday)
+            when {
+                today.readFailed -> Unit
+                today.days == null -> SecondaryText(R.string.intention_loading)
+                daily.isEmpty() -> Panel {
+                    SecondaryText(R.string.today_screen_empty)
+                    TextButton(onClick = browse) { Text(stringResource(R.string.today_pick)) }
+                }
+            }
+        }
+        if (!today.readFailed) {
+            items(if (showAll) pending else pending.take(3), key = { "today-${today.date}-${it.intention.id}" }) { item ->
+                DailyRow(item, today, manager, logModel, onTimer, play) { open(item.intention.id) }
+            }
+            if (pending.size > 3) item {
+                TextButton(onClick = { showAll = !showAll }) {
+                    Text(if (showAll) stringResource(R.string.today_less)
+                        else stringResource(R.string.today_more, pending.size - 3))
+                }
+            }
+            if (history.isNotEmpty()) {
+                item {
+                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (expanded) "收合今日歷史" else "已達標、結束與略過 · ${history.size}")
+                    }
+                }
+                if (expanded) items(history, key = { "history-${today.date}-${it.intention.id}" }) { item ->
+                    DailyRow(item, today, manager, logModel, onTimer, play) { open(item.intention.id) }
+                }
+            }
+        }
+        if (!today.readFailed && !state.readFailed && !state.activitiesFailed && today.days != null) {
+            suggestionsSection(suggestions, today, manager, logModel, playRecommendation, open)
+        }
+        if (state.activitiesFailed) item { ReadError(R.string.activity_read_error, manager::observeActivities) }
+        else if (state.activitiesLoaded) item {
+            SessionHistory(state.sessions, today.date, logModel::edit) { logModel.log(null, today.date) }
+        }
+        if (state.readFailed) item { ReadError(R.string.intention_read_failed, manager::retryRead) }
+        if (!state.readFailed && !today.readFailed && today.days != null && recent.isNotEmpty()) {
+            item {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SectionHeading(R.string.recent_title, Modifier.weight(1f))
+                    TextButton(onClick = browse) { Text(stringResource(R.string.see_all)) }
+                }
+            }
+            items(recent, key = { "recent-${it.id}" }) { item ->
+                RecentRow(item, today.writing, { open(item.id) }, { membership(item.id, true) })
+            }
+        }
+    }
+}
+
+private val PagePadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 100.dp)
+
+@Composable
+private fun RecentRow(item: Intention, busy: Boolean, open: () -> Unit, membership: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val label = stringResource(R.string.today_add)
+    val action = stringResource(R.string.today_membership_action, label, item.title)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = open)
+        .padding(start = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(item.title, fontWeight = FontWeight.Medium, fontSize = 15.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val subtitle = item.description.ifBlank { item.tags.joinToString(" · ") }
+                .ifBlank { stringResource(R.string.short_created, item.created(ShortDate)) }
+            Text(subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = membership, enabled = !busy, modifier = Modifier.semantics { contentDescription = action }) {
+            Box(Modifier.size(38.dp).background(colors.primaryContainer, RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLUS, colors.primary, 18) }
+        }
+    }
+}
+
+@Composable
+private fun DetailPage(
+    state: IntentionScreenState,
+    today: TodayScreenState,
+    id: Long,
+    manager: IntentionViewModel,
+    logModel: ActivityLogViewModel,
+    onTimer: (Intention?) -> Unit,
+    play: (Intention) -> Unit,
+    open: (Long?) -> Unit,
+    membership: (Long, Boolean) -> Unit,
+    summaries: Map<Long, IntentionSummary>?,
+) {
+    val colors = MaterialTheme.colorScheme
+    val item = state.intentions?.find { it.id == id }
+    val change = state.management
+    var more by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconControl(Symbol.BACK, R.string.back) { open(null) }
+            Spacer(Modifier.weight(1f))
+            if (item != null && !state.readFailed) {
+                SmallButton(R.string.manage_policy, !change.busy) { manager.openPolicies(id) }
+                Spacer(Modifier.width(8.dp))
+                SmallButton(R.string.intention_more, !change.busy) { more = true }
+            }
+        }
+        when {
+            state.readFailed -> ReadError(R.string.intention_read_failed, manager::retryRead)
+            state.intentions == null -> SecondaryText(R.string.intention_loading)
+            item == null -> SecondaryText(R.string.intention_unavailable)
+            else -> {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(item.title, Modifier.semantics { heading() }, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                    val created = stringResource(R.string.created_date, item.created(FullDate))
+                    Text(listOf(statusLabel(item.status), created, "#${item.id}").joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    if (item.tags.isNotEmpty()) Text(item.tags.joinToString("   ") { "#$it" }, color = colors.primary)
+                }
+                val day = today.days?.find { it.intention.id == id }
+                val summary = summaries?.get(id)
+                if (summaries == null) ReadError(R.string.summary_error, manager::refreshSummaries)
+                if (summary != null) TrackingOverview(summary, item.status, day)
+                if (item.status == IntentionStatus.ACTIVE) {
+                    QuickActions(summary?.mode, { play(item) }, { onTimer(item) }, { logModel.log(item, today.date) })
+                }
+                if (day != null && !today.readFailed) {
+                    key(today.date) { DailyRow(day, today, manager, logModel, onTimer, play) }
+                }
+                if (item.status == IntentionStatus.ACTIVE && today.days != null && !today.readFailed) {
+                    key(id, today.date) { ReminderDetail(id, today, day, manager) }
+                }
+                if (item.status == IntentionStatus.ACTIVE && today.days != null && !today.readFailed &&
+                    (day == null || (!day.scheduled && day.pending))) {
+                    TextButton(onClick = { membership(id, day == null) }, enabled = !today.writing) {
+                        Text(stringResource(if (day != null) R.string.today_remove else R.string.today_add))
+                    }
+                    if (day != null) SecondaryText(R.string.remove_hint)
+                }
+                if (item.description.isNotBlank()) Panel { Text(item.description) }
+                if (summary != null && summary.week.isNotEmpty()) WeekEffort(summary.week)
+                if (state.activitiesFailed) ReadError(R.string.activity_read_error, manager::observeActivities)
+                else if (state.activitiesLoaded) SessionHistory(
+                    state.sessions.filter { it.intentionId == id }, null, logModel::edit,
+                )
+                DecisionHistory(id, today.date, manager)
+                if (change.failed && !change.details && change.policy == null) StatusMessage(R.string.management_failed)
+                if (item.relatedIds.isNotEmpty()) {
+                    SectionHeading(R.string.intention_details_related)
+                    state.intentions.filter { it.id in item.relatedIds }.forEach { related ->
+                        Row(Modifier.fillMaxWidth().clickable { open(related.id) }.padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("${related.title} · #${related.id}", Modifier.weight(1f))
+                            OrbitIcon(Symbol.NEXT, colors.onSurfaceVariant, 16)
+                        }
+                    }
+                }
+                if (more) MoreActions(item, manager) { more = false }
+            }
+        }
+        TodayMessage(today, manager::refreshToday)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MoreActions(item: Intention, manager: IntentionViewModel, dismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleMedium)
+            SecondaryText(R.string.archive_hint)
+            Action(R.string.intention_edit_title) { dismiss(); manager.editTitle(TitleEdit(item.id, item.title)) }
+            Action(R.string.edit_details) { dismiss(); manager.openDetailsEditor(item.id) }
+            IntentionStatus.entries.filter { item.status.canTransitionTo(it) }.forEach { target ->
+                val label = when (target) {
+                    IntentionStatus.ACTIVE -> if (item.status == IntentionStatus.COMPLETED) R.string.reopen_item else R.string.resume_item
+                    IntentionStatus.PAUSED -> R.string.pause_item
+                    IntentionStatus.COMPLETED -> R.string.complete_item
+                    IntentionStatus.ARCHIVED -> R.string.archive_item
+                }
+                Action(label) { dismiss(); manager.changeStatus(item, target) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Action(label: Int, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Text(stringResource(label), Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp))
+    }
+}
+
+@Composable
+private fun SettingsPage(
+    appearance: Appearance,
+    onAppearance: (Appearance) -> Unit,
+    back: () -> Unit,
+    reminders: @Composable () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconControl(Symbol.BACK, R.string.back, back)
+            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge)
+        }
+        SectionHeading(R.string.appearance_title)
+        Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(12.dp))
+            .padding(4.dp).selectableGroup()) {
+            Appearance.entries.forEach { option ->
+                val chosen = option == appearance
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                    .background(if (chosen) colors.surface else colors.surfaceVariant)
+                    .selectable(chosen, role = Role.RadioButton) { onAppearance(option) }.padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center) {
+                    Text(stringResource(option.label), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        com.orbit.personalmanager.reminder.ReminderSettingsPanel()
+        var showTest by rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { showTest = !showTest }) {
+            Text(if (showTest) "收起測試提醒" else "測試一次性通知")
+        }
+        if (showTest) Panel { reminders() }
+        SectionHeading(R.string.data_title)
+        SecondaryText(R.string.data_note)
+        SectionHeading(R.string.widget_title)
+        SecondaryText(R.string.widget_help)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CaptureSheet(state: IntentionScreenState, manager: IntentionViewModel, dismiss: () -> Unit) {
+    val busy by rememberUpdatedState(state.saving)
+    val focus = remember { FocusRequester() }
+    val canSave = !busy && state.title.isNotBlank()
+    ModalBottomSheet(
+        onDismissRequest = dismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true) { it != SheetValue.Hidden || !busy },
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.capture_heading), style = MaterialTheme.typography.titleMedium)
+            SecondaryText(R.string.capture_hint)
+            OutlinedTextField(
+                value = state.title, onValueChange = manager::changeTitle, singleLine = true,
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                placeholder = { Text(stringResource(R.string.capture_placeholder)) },
+                label = { Text(stringResource(R.string.intention_title)) },
+                enabled = !busy, shape = RoundedCornerShape(12.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (canSave) manager.saveTitle() }),
+            )
+            if (state.saveMessage == R.string.intention_save_failed) StatusMessage(state.saveMessage)
+            Button(onClick = manager::saveTitle, modifier = Modifier.fillMaxWidth(), enabled = canSave,
+                shape = RoundedCornerShape(12.dp)) {
+                Text(stringResource(if (busy) R.string.intention_saving else R.string.capture_submit))
+            }
+        }
+        LaunchedEffect(Unit) { focus.requestFocus() }
+    }
+}
+
+@Composable
+internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    }
+}
+
+@Composable
+private fun IconControl(symbol: Symbol, label: Int, action: () -> Unit) {
+    val description = stringResource(label)
+    IconButton(onClick = action, modifier = Modifier.semantics { contentDescription = description }) {
+        Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+            contentAlignment = Alignment.Center) { OrbitIcon(symbol, MaterialTheme.colorScheme.onSurfaceVariant, 18) }
+    }
+}
+
+@Composable
+private fun SmallButton(label: Int, enabled: Boolean, action: () -> Unit) {
+    TextButton(onClick = action, enabled = enabled, colors = ButtonDefaults.textButtonColors(
+        containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )) { Text(stringResource(label), fontSize = 13.sp) }
+}
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TitleEditSheet(edit: TitleEdit, onEdit: (TitleEdit?) -> Unit, onSave: () -> Unit) {
+    val canSave = !edit.saving && edit.draft.isNotBlank()
+    val sheet = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || !edit.saving },
+    )
+    ModalBottomSheet(
+        onDismissRequest = { onEdit(null) },
+        sheetState = sheet,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            SectionHeading(R.string.intention_edit_title)
+            OutlinedTextField(
+                value = edit.draft,
+                onValueChange = { onEdit(edit.copy(draft = it, error = null)) },
+                enabled = !edit.saving,
+                singleLine = true,
+                label = { Text(stringResource(R.string.intention_title)) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (canSave) onSave() }),
+            )
+            edit.error?.let { StatusMessage(it) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+                TextButton(onClick = { onEdit(null) }, enabled = !edit.saving) {
+                    Text(stringResource(R.string.intention_cancel))
+                }
+                Button(onClick = onSave, enabled = canSave) {
+                    Text(stringResource(if (edit.saving) R.string.intention_saving else R.string.intention_save_changes))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(label: Int, modifier: Modifier = Modifier) {
+    Text(
+        stringResource(label),
+        modifier.semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = FontWeight.Medium,
+    )
+}
+
+@Composable
+private fun SecondaryText(label: Int) {
+    Text(
+        stringResource(label),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+@Composable
+private fun StatusMessage(label: Int) {
+    Text(stringResource(label), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+}
+
+@Composable
+internal fun ReadError(label: Int, onRetry: () -> Unit) {
+    StatusMessage(label)
+    TextButton(onClick = onRetry) { Text(stringResource(R.string.intention_read_retry)) }
+}
+
+@Composable
+private fun TodayMessage(today: TodayScreenState, onRetry: () -> Unit) {
+    if (today.readFailed) ReadError(R.string.today_read_failed, onRetry)
+    today.message?.let { StatusMessage(it) }
+}

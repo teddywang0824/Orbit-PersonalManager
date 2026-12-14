@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intention_reminders_channel">事項提醒</string>
+    <string name="intention_reminder_snooze">15 分鐘後提醒</string>
+    <string name="intention_reminder_mute">今天先不做</string>
+</resources>

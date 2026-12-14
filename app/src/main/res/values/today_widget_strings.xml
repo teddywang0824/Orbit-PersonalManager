@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_widget_title">今日</string>
+    <string name="today_widget_capture">快速記下想法</string>
+    <string name="today_widget_empty">今日清單是空的</string>
+    <string name="widget_skip">略過</string>
+    <string name="widget_skip_for">今天先不做，%1$s</string>
+</resources>
