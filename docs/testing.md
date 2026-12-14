@@ -1,5 +1,17 @@
 # Android 測試紀錄
 
+## 設定分組與提醒子頁面｜2026-12-15
+
+參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)與[設計檢查](design-review.md)。
+
+- `.\gradlew.bat --offline --max-workers=2 assembleDebug lintDebug testDebugUnitTest` 成功，102/102 通過（只改介面）。Lint 0 errors、13 warnings、5 hints，與之前相同。
+- 模擬器：設定頁依序為管理（意圖提醒、已結束的事項）、外觀、時間、資料、桌面小工具，第一屏就能看到管理與外觀。
+- 意圖提醒子頁面包含通知權限、安靜時段、每日上限、閒置間隔、儲存與測試一次性通知。返回鍵依序回到設定、今日。
+- 摘要會更新：把每日上限改為 3 並儲存，回到設定顯示「未設安靜時段 · 每日最多 3 則」；改回 0 後顯示「每日不限則數」。`reminder_settings.xml` 因此建立，內容與預設值相同。
+- 「已結束的事項」入口仍能進入原本的頁面。深色模式截圖後已改回「淺色」。
+- 自動化腳本一次在鍵盤狀態判斷錯誤，按鍵送到了模擬器的 Google 日曆；當時只停在歡迎畫面，按 Home 離開，沒有在日曆中做任何設定。
+- 實機未驗證，手機仍未連線。
+
 ## 「＋」面板的計時與補登捷徑｜2026-12-15
 
 對應 ACT-04、INT-01，參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)。

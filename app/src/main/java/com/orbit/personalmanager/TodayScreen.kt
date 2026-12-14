@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -99,9 +100,10 @@ internal fun IntentionScreen(
         val result = snack.showSnackbar(checkedText!!, undo, duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) manager.undoQuickComplete(item) else manager.clearQuickCompleted()
     }
-    var endedOpen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(settings) { if (!settings) endedOpen = false }
-    BackHandler(settings && endedOpen && detailId == null) { endedOpen = false }
+    // Settings sub-pages: null is the main list. Back returns one level at a time.
+    var settingsPage by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(settings) { if (!settings) settingsPage = null }
+    BackHandler(settings && settingsPage != null && detailId == null) { settingsPage = null }
     val cleaned by manager.cleanupCount.collectAsStateWithLifecycle()
     val cleanedText = cleaned?.let { stringResource(R.string.cleanup_done, it) }
     LaunchedEffect(cleaned) {
@@ -122,13 +124,14 @@ internal fun IntentionScreen(
                         DetailPage(state, today, detailId, manager, logModel, onTimer, play, onOpen, changeMembership, summaries,
                             timing = timer?.intentionId == detailId)
                     }
-                    settings && endedOpen -> EndedIntentions(all, summaries.orEmpty(), oneOffIds,
+                    settings && settingsPage == SETTINGS_REMINDERS ->
+                        ReminderSettingsPage({ settingsPage = null }, reminderControls)
+                    settings && settingsPage == SETTINGS_ENDED -> EndedIntentions(all, summaries.orEmpty(), oneOffIds,
                         state.sessions.mapNotNull { it.intentionId }.toSet()
                             .takeIf { state.activitiesLoaded && !state.activitiesFailed },
-                        change.busy, { endedOpen = false }, onOpen, manager::openPolicies, manager::deleteFinished)
+                        change.busy, { settingsPage = null }, onOpen, manager::openPolicies, manager::deleteFinished)
                     settings -> SettingsPage(appearance, onAppearance, dayStart, onDayStart, { onSettings(false) },
-                        reminderControls,
-                        all.count { it.status.ended }) { endedOpen = true }
+                        all.count { it.status.ended }, { settingsPage = SETTINGS_ENDED }) { settingsPage = SETTINGS_REMINDERS }
                     else -> holder.SaveableStateProvider(page.name) {
                         when (page) {
                             OrbitPage.TODAY -> TodayPage(state, today, manager, logModel, onTimer, play, playRecommendation, onOpen, changeMembership,
@@ -585,16 +588,25 @@ private fun SettingsPage(
     dayStart: Int,
     onDayStart: (Int) -> Unit,
     back: () -> Unit,
-    reminders: @Composable () -> Unit,
     endedCount: Int,
     openEnded: () -> Unit,
+    openReminders: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+    val context = LocalContext.current
+    // Re-read on every visit so the summary reflects what was just saved on the sub-page.
+    val reminder = remember { com.orbit.personalmanager.reminder.reminderSettings(context) }
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconControl(Symbol.BACK, R.string.back, back)
             Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge)
+        }
+        SectionHeading(R.string.settings_manage)
+        Column {
+            SettingsLink(stringResource(R.string.reminder_settings_title), reminderSummary(reminder), openReminders)
+            HorizontalDivider()
+            SettingsLink(stringResource(R.string.ended_title), stringResource(R.string.ended_entry, endedCount), openEnded)
         }
         SectionHeading(R.string.appearance_title)
         Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(12.dp))
@@ -610,23 +622,8 @@ private fun SettingsPage(
             }
         }
         DayStartSetting(dayStart, onDayStart)
-        com.orbit.personalmanager.reminder.ReminderSettingsPanel()
-        var showTest by rememberSaveable { mutableStateOf(false) }
-        TextButton(onClick = { showTest = !showTest }) {
-            Text(if (showTest) "收起測試提醒" else "測試一次性通知")
-        }
-        if (showTest) Panel { reminders() }
         SectionHeading(R.string.data_title)
         SecondaryText(R.string.data_note)
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = openEnded)
-            .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.ended_title))
-                Text(stringResource(R.string.ended_entry, endedCount), style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant)
-            }
-            OrbitIcon(Symbol.NEXT, colors.onSurfaceVariant, 16)
-        }
         SectionHeading(R.string.widget_title)
         SecondaryText(R.string.widget_help)
     }
@@ -823,5 +820,51 @@ private fun CaptureShortcut(symbol: Symbol, label: Int, enabled: Boolean, onClic
         OrbitIcon(symbol, if (enabled) colors.primary else colors.onSurfaceVariant, 18)
         Spacer(Modifier.width(8.dp))
         Text(stringResource(label))
+    }
+}
+
+private const val SETTINGS_ENDED = "ended"
+private const val SETTINGS_REMINDERS = "reminders"
+
+/** A settings row that opens a sub-page: title, current value underneath, and a chevron. */
+@Composable
+private fun SettingsLink(title: String, value: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+        .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title)
+            Text(value, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        OrbitIcon(Symbol.NEXT, colors.onSurfaceVariant, 16)
+    }
+}
+
+@Composable
+private fun reminderSummary(settings: com.orbit.personalmanager.reminder.ReminderSettings): String {
+    val quiet = if (settings.quietStart != null && settings.quietEnd != null) {
+        stringResource(R.string.reminder_summary_quiet, dayStartText(settings.quietStart), dayStartText(settings.quietEnd))
+    } else stringResource(R.string.reminder_summary_quiet_off)
+    val limit = if (settings.dailyLimit > 0) stringResource(R.string.reminder_summary_limit, settings.dailyLimit)
+        else stringResource(R.string.reminder_summary_unlimited)
+    return "$quiet · $limit"
+}
+
+/** Notification access, quiet hours, limits and the one-off test notification, kept off the main settings list. */
+@Composable
+private fun ReminderSettingsPage(back: () -> Unit, testControls: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconControl(Symbol.BACK, R.string.back, back)
+            Text(stringResource(R.string.reminder_settings_title), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleLarge)
+        }
+        com.orbit.personalmanager.reminder.ReminderSettingsPanel(showTitle = false)
+        var showTest by rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { showTest = !showTest }) {
+            Text(stringResource(if (showTest) R.string.reminder_test_hide else R.string.reminder_test_show))
+        }
+        if (showTest) Panel { testControls() }
     }
 }

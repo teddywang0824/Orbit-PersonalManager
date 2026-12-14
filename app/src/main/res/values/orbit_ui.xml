@@ -15,6 +15,13 @@
     <string name="theme_dark">深色</string>
     <string name="settings_title">設定</string>
     <string name="data_title">資料</string>
+    <string name="settings_manage">管理</string>
+    <string name="reminder_summary_quiet">安靜時段 %1$s–%2$s</string>
+    <string name="reminder_summary_quiet_off">未設安靜時段</string>
+    <string name="reminder_summary_limit">每日最多 %1$d 則</string>
+    <string name="reminder_summary_unlimited">每日不限則數</string>
+    <string name="reminder_test_show">測試一次性通知</string>
+    <string name="reminder_test_hide">收起測試提醒</string>
     <string name="day_start_section">時間</string>
     <string name="day_start_label">每天開始於</string>
     <string name="day_start_note">晚睡的話，可以設為凌晨 4 點，凌晨的活動仍算前一天。只影響之後的新紀錄與今日畫面，已記錄的活動日期不變。</string>

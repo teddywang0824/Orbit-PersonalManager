@@ -121,7 +121,7 @@ private fun SharedPreferences.writeSettings(settings: ReminderSettings): SharedP
 }
 
 @Composable
-internal fun ReminderSettingsPanel() {
+internal fun ReminderSettingsPanel(showTitle: Boolean = true) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -145,7 +145,7 @@ internal fun ReminderSettingsPanel() {
     }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
+        if (showTitle) Text(
             stringResource(R.string.reminder_settings_title),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.semantics { heading() },
