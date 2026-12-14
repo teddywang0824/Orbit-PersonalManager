@@ -96,6 +96,13 @@ internal fun IntentionScreen(
         val result = snack.showSnackbar(checkedText!!, undo, duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) manager.undoQuickComplete(item) else manager.clearQuickCompleted()
     }
+    val cleaned by manager.cleanupCount.collectAsStateWithLifecycle()
+    val cleanedText = cleaned?.let { stringResource(R.string.cleanup_done, it) }
+    LaunchedEffect(cleaned) {
+        if (cleanedText == null) return@LaunchedEffect
+        snack.showSnackbar(cleanedText, duration = SnackbarDuration.Short)
+        manager.clearCleanupCount()
+    }
     LaunchedEffect(widgetOpenCount, page, detailId, settings) {
         snack.currentSnackbarData?.dismiss()
     }
@@ -120,7 +127,10 @@ internal fun IntentionScreen(
                                     if (summaries == null) ReadError(R.string.summary_error, manager::refreshSummaries)
                                     if (state.activitiesFailed) ReadError(R.string.activity_read_error, manager::observeActivities)
                                     IntentionsList(all, summaries.orEmpty(), dailyIds, onOpen, manager::openPolicies,
-                                        oneOffIds, manager::quickComplete, change.busy) {
+                                        oneOffIds, manager::quickComplete, change.busy,
+                                        state.sessions.mapNotNull { it.intentionId }.toSet()
+                                            .takeIf { state.activitiesLoaded && !state.activitiesFailed },
+                                        manager::deleteFinished) {
                                         changeMembership(it, true)
                                     }
                                 }

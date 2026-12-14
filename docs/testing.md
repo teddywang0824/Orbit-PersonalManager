@@ -1,5 +1,15 @@
 # Android 測試紀錄
 
+## Intentions 已結束區與一次性事項清理｜2026-12-14
+
+對應 INT-03、INT-07、SPEC §15、§17.2。參見[決策 0010](decisions/0010-completion-and-deletion.md)與[設計檢查](design-review.md)。
+
+- `.\gradlew.bat --offline --max-workers=2 assembleDebug lintDebug testDebugUnitTest` 成功，95/95 通過（新增已結束排序、清理候選共 2 項）。Lint 0 errors、13 warnings、5 hints，與之前相同。
+- 模擬器上預設篩選為「目前」，15 個事項中顯示 13 項，兩個已完成的事項沒有出現在主清單，各列也不再顯示「進行中」。
+- 清單底部顯示「已結束 · 2 項」。展開後依完成時間列出 OS HW3 與 OrbitOneOffMilk，並標示「已完成 · 完成於 12/14」。右側顯示「清除一次性事項（2）」。
+- 確認對話框列出這兩個事項的名稱，按「取消」後資料不變。**沒有在裝置上執行實際刪除**：OS HW3（#17）不是測試建立的資料，可能是使用者自己的事項。整批刪除重用了 `deletePermanently`，它已在前一輪於裝置上驗證過；交易包裝與候選條件只有單元測試涵蓋。
+- 為了檢查深色模式，暫時把 App 外觀從「淺色」切換為「深色」，截圖後已改回「淺色」。
+
 ## 一次性事項直接打勾｜2026-12-14
 
 對應 INT-01、INT-03，SPEC §25 P0「一次性事項完成機制」，參見[決策 0010](decisions/0010-completion-and-deletion.md)。

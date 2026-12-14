@@ -25,6 +25,30 @@ class IntentionsListTest {
     private val intentions = listOf(duplicate, archived, completed)
 
     @Test
+    fun endedItemsSortByCompletionThenCreation() {
+        val older = completed.copy(id = 4, completedAtMillis = 100)
+        val newer = completed.copy(id = 5, completedAtMillis = 300)
+        val archivedLater = archived.copy(id = 6, createdAtMillis = 200)
+
+        assertEquals(listOf(5L, 6L, 4L), sortEnded(listOf(older, archivedLater, newer)).map { it.id })
+        assertEquals(listOf(false, false, true, true),
+            listOf(IntentionStatus.ACTIVE, IntentionStatus.PAUSED, IntentionStatus.COMPLETED, IntentionStatus.ARCHIVED)
+                .map { it.ended })
+    }
+
+    @Test
+    fun cleanupOffersOnlyCompletedOneOffsWithoutActivity() {
+        val milk = completed.copy(id = 10, title = "買牛奶")
+        val logged = completed.copy(id = 11, title = "HW3")
+        val longTerm = completed.copy(id = 12, title = "讀完一本書")
+        val archivedOneOff = archived.copy(id = 13)
+        val openOneOff = duplicate.copy(id = 14)
+        val all = listOf(milk, logged, longTerm, archivedOneOff, openOneOff)
+
+        assertEquals(listOf(milk), cleanupCandidates(all, oneOffIds = setOf(10, 11, 13, 14), withActivity = setOf(11)))
+    }
+
+    @Test
     fun searchMatchesTitleOrDescriptionAcrossStatuses() {
         assertEquals(listOf(2L, 1L), filterIntentions(intentions, " kOtLiN ", null, null).map { it.id })
     }

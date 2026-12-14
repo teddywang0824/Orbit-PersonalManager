@@ -341,6 +341,43 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
         mutableQuickCompleted.value = null
     }
 
+    /**
+     * Bulk cleanup of completed one-off items, in one transaction. Activities are kept regardless, so an
+     * activity logged after the list was shown is never lost; a running timer aborts the whole batch.
+     */
+    fun deleteFinished(items: List<Intention>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            val db = IntentionDatabase.get(getApplication())
+            val deleted = try {
+                db.withTransaction {
+                    items.map { db.deletion().deletePermanently(it.id, keepActivities = true) }.also { results ->
+                        if (results.any { it == DeleteResult.TIMER_RUNNING }) throw IllegalStateException("Timer running")
+                    }.count { it == DeleteResult.DELETED }
+                }
+            } catch (_: SQLiteException) {
+                null
+            } catch (_: IllegalStateException) {
+                null
+            }
+            if (deleted == null) {
+                showTodayMessage(R.string.management_failed)
+                return@launch
+            }
+            val platform = ReminderPlatform(getApplication())
+            items.forEach { platform.cancel(it.id) }
+            refreshOrbitSurfaces(getApplication())
+            mutableCleanupCount.value = deleted
+        }
+    }
+
+    private val mutableCleanupCount = MutableStateFlow<Int?>(null)
+    val cleanupCount = mutableCleanupCount.asStateFlow()
+
+    fun clearCleanupCount() {
+        mutableCleanupCount.value = null
+    }
+
     /** Permanent delete after explicit confirmation; [onDeleted] runs only once the transaction commits. */
     fun delete(item: Intention, keepActivities: Boolean, onDeleted: () -> Unit) {
         viewModelScope.launch {

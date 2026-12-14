@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -62,6 +63,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbit.personalmanager.data.Intention
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import com.orbit.personalmanager.data.IntentionStatus
 
 @Composable
@@ -74,19 +77,31 @@ internal fun IntentionsList(
     oneOffIds: Set<Long>,
     onCheck: (Intention) -> Unit,
     checking: Boolean,
+    withActivity: Set<Long>?,
+    onCleanup: (List<Intention>) -> Unit,
     onAdd: (Long) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf<IntentionStatus?>(null) }
+    // Default view: active and paused items; completed and archived wait in a collapsed section below.
+    var current by rememberSaveable { mutableStateOf(true) }
+    var showEnded by rememberSaveable { mutableStateOf(false) }
+    var cleanup by rememberSaveable { mutableStateOf(false) }
     var tag by rememberSaveable { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf(IntentionSort.CREATED_AT) }
     var recurringOnly by rememberSaveable { mutableStateOf(false) }
     var withoutActivityOnly by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val tags = remember(intentions) { intentions.flatMap { it.tags }.distinct().sorted() }
-    val results = remember(intentions, summaries, query, status, tag, sort, recurringOnly, withoutActivityOnly) {
-        val filtered = filterIntentions(intentions, query, status, tag, summaries, recurringOnly, withoutActivityOnly)
-        sortIntentions(filtered, summaries, sort)
+    val filtered = remember(intentions, summaries, query, status, tag, recurringOnly, withoutActivityOnly) {
+        filterIntentions(intentions, query, status, tag, summaries, recurringOnly, withoutActivityOnly)
+    }
+    val results = remember(filtered, summaries, sort, current) {
+        sortIntentions(if (current) filtered.filterNot { it.status.ended } else filtered, summaries, sort)
+    }
+    val ended = remember(filtered, current) { if (current) sortEnded(filtered.filter { it.status.ended }) else emptyList() }
+    val removable = remember(intentions, oneOffIds, withActivity) {
+        withActivity?.let { cleanupCandidates(intentions, oneOffIds, it) }.orEmpty()
     }
     val titleCounts = remember(intentions) { intentions.groupingBy { it.title }.eachCount() }
     val focus = LocalFocusManager.current
@@ -165,13 +180,25 @@ internal fun IntentionsList(
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        IntentionFilterChip(
+                            selected = current,
+                            onClick = {
+                                current = true
+                                status = null
+                                listState.requestScrollToItem(0)
+                            },
+                            label = stringResource(R.string.intentions_list_current),
+                        )
+                    }
                     items(listOf(null) + IntentionStatus.entries) { option ->
                         val label = if (option == null) {
                             stringResource(R.string.intentions_list_all)
                         } else statusLabel(option)
                         IntentionFilterChip(
-                            selected = option == status,
+                            selected = !current && option == status,
                             onClick = {
+                                current = false
                                 status = option
                                 listState.requestScrollToItem(0)
                             },
@@ -193,6 +220,7 @@ internal fun IntentionsList(
             item(key = "list-empty") {
                 val emptyLabel = when {
                     intentions.isEmpty() -> R.string.intentions_list_empty
+                    current && ended.isNotEmpty() && query.isBlank() -> R.string.intentions_list_no_current
                     summaries.isEmpty() && (recurringOnly || withoutActivityOnly) -> R.string.intentions_list_summary_loading
                     else -> R.string.intentions_list_no_results
                 }
@@ -208,8 +236,8 @@ internal fun IntentionsList(
         }
         itemsIndexed(results, key = { _, intention -> intention.id }) { index, intention ->
             val last = index == results.lastIndex
-            val top = if (index == 0) 14.dp else 0.dp
-            val bottom = if (last) 14.dp else 0.dp
+            val top = if (index == 0) 16.dp else 0.dp
+            val bottom = if (last) 16.dp else 0.dp
             IntentionListRow(
                 modifier = Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)),
                 intention = intention,
@@ -233,8 +261,85 @@ internal fun IntentionsList(
             )
             if (!last) HorizontalDivider()
         }
+        if (ended.isNotEmpty()) {
+            item(key = "ended-toggle") {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showEnded = !showEnded }) {
+                        Text(stringResource(if (showEnded) R.string.intentions_list_ended_hide
+                            else R.string.intentions_list_ended_show, ended.size))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (showEnded && removable.isNotEmpty()) {
+                        TextButton(onClick = { cleanup = true }, enabled = !checking) {
+                            Text(stringResource(R.string.cleanup_action, removable.size))
+                        }
+                    }
+                }
+            }
+            if (showEnded) itemsIndexed(ended, key = { _, intention -> "ended-${intention.id}" }) { index, intention ->
+                val last = index == ended.lastIndex
+                val top = if (index == 0) 16.dp else 0.dp
+                val bottom = if (last) 16.dp else 0.dp
+                IntentionListRow(
+                    modifier = Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)),
+                    intention = intention,
+                    summary = summaries[intention.id],
+                    duplicate = titleCounts.getValue(intention.title) > 1,
+                    showDescription = false,
+                    todayIds = todayIds,
+                    onOpen = {
+                        focus.clearFocus()
+                        onOpen(intention.id)
+                    },
+                    onManage = { onManage(intention.id) },
+                    onCheck = null,
+                    checking = checking,
+                    onAdd = {},
+                )
+                if (!last) HorizontalDivider()
+            }
+        }
+    }
+    if (cleanup && removable.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { cleanup = false },
+            title = { Text(stringResource(R.string.cleanup_title, removable.size)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.cleanup_body))
+                    val shown = removable.take(CLEANUP_PREVIEW)
+                    Text(shown.joinToString("、") { it.title } +
+                        if (removable.size > shown.size) stringResource(R.string.cleanup_more, removable.size - shown.size)
+                        else "", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    cleanup = false
+                    onCleanup(removable)
+                }) { Text(stringResource(R.string.cleanup_confirm, removable.size), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { cleanup = false }) { Text(stringResource(R.string.cleanup_cancel)) } },
+        )
     }
 }
+
+private const val CLEANUP_PREVIEW = 8
+
+internal val IntentionStatus.ended get() = this == IntentionStatus.COMPLETED || this == IntentionStatus.ARCHIVED
+
+/** Most recently finished first; archived items without a completion time fall back to their creation time. */
+internal fun sortEnded(items: List<Intention>): List<Intention> =
+    items.sortedWith(compareByDescending<Intention> { it.completedAtMillis ?: it.createdAtMillis }.thenByDescending { it.id })
+
+/**
+ * Bulk cleanup only offers completed one-off items with no activity: they carry nothing but a title, so
+ * removing them loses no history. Everything else is deleted one at a time from its detail page.
+ */
+internal fun cleanupCandidates(intentions: List<Intention>, oneOffIds: Set<Long>, withActivity: Set<Long>): List<Intention> =
+    sortEnded(intentions.filter {
+        it.status == IntentionStatus.COMPLETED && it.id in oneOffIds && it.id !in withActivity
+    })
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -313,10 +418,15 @@ private fun IntentionListRow(
                         if (latest != null) IntentionRowText(latest, maxLines = 1)
                     }
                 }
-                val statusText = statusLabel(intention.status)
+                // Active is the default state, so only other states are labelled.
+                val statusText = if (intention.status == IntentionStatus.ACTIVE) null else statusLabel(intention.status)
+                val finished = intention.completedAtMillis?.takeIf { intention.status.ended }?.let {
+                    stringResource(R.string.intentions_list_completed_on, ShortListDate.format(
+                        java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())))
+                }
                 val duplicateId = if (duplicate) stringResource(R.string.intentions_list_id, intention.id) else null
-                val metadata = listOfNotNull(statusText, duplicateId) + intention.tags
-                IntentionRowText(metadata.joinToString(" · "))
+                val metadata = listOfNotNull(statusText, finished, duplicateId) + intention.tags
+                if (metadata.isNotEmpty()) IntentionRowText(metadata.joinToString(" · "))
                 if (showDescription) {
                     IntentionRowText(intention.description)
                 }
@@ -509,6 +619,8 @@ internal fun sortIntentions(
     }
     return intentions.sortedWith(order)
 }
+
+private val ShortListDate = DateTimeFormatter.ofPattern("M/d", Locale.TAIWAN)
 
 @Composable
 internal fun statusLabel(status: IntentionStatus): String = stringResource(
