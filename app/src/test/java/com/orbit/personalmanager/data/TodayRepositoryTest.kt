@@ -56,7 +56,7 @@ class TodayRepositoryTest {
 
         val tomorrow = monday.plusDays(1)
         val fresh = project(tomorrow, newDailySnapshot(intention.id, tomorrow, zone, policy.dailyVersion(monday), true), recorded)
-        assertEquals("0 / 60 分", fresh.progressLabel)
+        assertEquals("0 / 60 分 · 最近活動 昨天", fresh.progressLabel)
         assertEquals(Disposition.OPEN, fresh.disposition)
         assertFalse(fresh.reminderSuppressed)
     }
@@ -73,7 +73,7 @@ class TodayRepositoryTest {
 
         val tomorrow = monday.plusDays(1)
         val revised = newDailySnapshot(intention.id, tomorrow, zone, policy.copy(trackingTarget = "30").dailyVersion(tomorrow), true)
-        assertEquals("0 / 30 分", project(tomorrow, revised, recorded).progressLabel)
+        assertEquals("0 / 30 分 · 最近活動 昨天", project(tomorrow, revised, recorded).progressLabel)
         assertEquals("60 / 60 分", project(monday, today, recorded).progressLabel)
     }
 

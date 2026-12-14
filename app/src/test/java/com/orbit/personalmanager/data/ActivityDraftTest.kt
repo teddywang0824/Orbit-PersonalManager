@@ -27,6 +27,26 @@ class ActivityDraftTest {
     }
 
     @Test
+    fun todayRowsSayHowLongSinceTheLastActivity() {
+        val today = LocalDate.of(2026, 12, 14)
+        fun session(date: LocalDate) = ActivitySession(
+            id = date.toString(), intentionId = 7, title = "閱讀", localDate = date.toString(),
+            zoneId = zone.id, durationSeconds = 600, createdAt = 0,
+        )
+        val free = dailyProgress(today, null, emptyList())
+
+        assertEquals(3L, daysSinceActivity(today, listOf(session(today.minusDays(3)), session(today.minusDays(9)))))
+        assertNull(daysSinceActivity(today, listOf(session(today.plusDays(1)))))
+        assertEquals("尚無活動紀錄", todayLabel(free, null))
+        assertEquals("最近活動 昨天", todayLabel(free, 1))
+        assertEquals("最近活動 3 天前", todayLabel(free, 3))
+        assertEquals(free.label, todayLabel(free, 0))
+        val timed = DailyProgress("0 / 60 分", false, 0f, true)
+        assertEquals("0 / 60 分 · 最近活動 3 天前", todayLabel(timed, 3))
+        assertEquals("0 / 60 分", todayLabel(timed, 0))
+    }
+
+    @Test
     fun freeTrackingLabelSpeaksOnlyAboutTheDay() {
         val today = LocalDate.of(2026, 12, 14)
         fun session(date: LocalDate) = ActivitySession(

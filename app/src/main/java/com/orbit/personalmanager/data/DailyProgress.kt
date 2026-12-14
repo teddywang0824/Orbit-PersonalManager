@@ -5,6 +5,7 @@ import java.math.RoundingMode
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 
 internal fun DailyPolicyVersion.matches(date: LocalDate): Boolean = when (scheduleMode) {
@@ -45,11 +46,13 @@ internal fun projectDailyItems(
         val snapshot = byId[intention.id]
         if (intention.id !in manual && snapshot?.scheduled != true) return@mapNotNull null
         val disposition = snapshot?.disposition ?: Disposition.OPEN
-        val progress = dailyProgress(date, snapshot, byIntention[intention.id].orEmpty())
+        val records = byIntention[intention.id].orEmpty()
+        val progress = dailyProgress(date, snapshot, records)
         val inactive = intention.status != IntentionStatus.ACTIVE
         if (currentDay && inactive && disposition == Disposition.OPEN && !progress.reached) return@mapNotNull null
         DailyItem(
-            intention, disposition, progress.reached, progress.label, snapshot?.reason,
+            intention, disposition, progress.reached, todayLabel(progress, daysSinceActivity(date, records)),
+            snapshot?.reason,
             snapshot?.scheduled == true, progress.fraction,
             inactive || disposition != Disposition.OPEN || progress.reached,
         )
@@ -126,4 +129,23 @@ internal fun dailyProgress(
     val reached = period != TrackingPeriod.NONE && actual != null && target != null && actual >= target
     val hasMetric = target != null || (actual != null && (mode != TrackingMode.FREQUENCY || actual.signum() > 0))
     return DailyProgress(label, reached, fraction, hasMetric)
+}
+
+/** Whole days since the latest activity on or before [date]; null when the intention has none yet. */
+internal fun daysSinceActivity(date: LocalDate, sessions: List<ActivitySession>): Long? =
+    sessions.flatMap { it.dailySeconds().keys }.filter { it <= date }.maxOrNull()
+        ?.let { ChronoUnit.DAYS.between(it, date) }
+
+/**
+ * Today's row tells how long it has been since the user last came back, so they can decide whether to do it
+ * today. It states elapsed time only: a gap never means the user forgot or failed.
+ */
+internal fun todayLabel(progress: DailyProgress, days: Long?): String {
+    val since = when (days) {
+        null -> "尚無活動紀錄"
+        0L -> return progress.label
+        1L -> "最近活動 昨天"
+        else -> "最近活動 $days 天前"
+    }
+    return if (progress.hasMetric) "${progress.label} · $since" else since
 }

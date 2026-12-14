@@ -1,5 +1,13 @@
 # Android 測試紀錄
 
+## 今日清單顯示距上次活動｜2026-12-14
+
+對應 REC-01、SPEC §2、DAY-03，參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)。
+
+- `.\gradlew.bat --offline --max-workers=2 assembleDebug lintDebug testDebugUnitTest` 成功，96/96 通過（新增距上次活動標籤 1 項；`TodayRepositoryTest` 中兩個隔天情境的預期標籤改為附上「最近活動 昨天」）。Lint 0 errors、13 warnings、5 hints，與之前相同。
+- 模擬器今日清單：OrbitM26Book 顯示「最近活動 昨天」，Orbit-M03 顯示「尚無活動紀錄」。桌面 Widget 同步顯示相同標籤。
+- 已更新安裝到實機 Redmi Note 9 Pro（Android 12、MIUI 14）。實機上沒有事項，標籤未在實機上檢查，也沒有替使用者建立測試資料。
+
 ## 已結束事項移到設定｜2026-12-14
 
 對應 INT-03、SPEC §15、§17.2，參見[決策 0010](decisions/0010-completion-and-deletion.md)。
