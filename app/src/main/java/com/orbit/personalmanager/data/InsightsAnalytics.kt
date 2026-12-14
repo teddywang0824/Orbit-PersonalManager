@@ -174,3 +174,32 @@ private fun hasInsightOverlap(dates: InsightDates, period: List<InsightActivity>
     }
     return false
 }
+
+/** Calendar periods for Insights. Weeks start on Monday, matching weekly goals. */
+internal enum class InsightSpan { DAY, WEEK, MONTH, YEAR }
+
+internal fun insightWindow(span: InsightSpan, anchor: LocalDate): InsightDates = when (span) {
+    InsightSpan.DAY -> InsightDates(anchor, anchor)
+    InsightSpan.WEEK -> anchor.minusDays(anchor.dayOfWeek.value - 1L).let { InsightDates(it, it.plusDays(6)) }
+    InsightSpan.MONTH -> anchor.withDayOfMonth(1).let { InsightDates(it, it.plusMonths(1).minusDays(1)) }
+    InsightSpan.YEAR -> anchor.withDayOfYear(1).let { InsightDates(it, it.plusYears(1).minusDays(1)) }
+}
+
+internal fun shiftInsightAnchor(span: InsightSpan, anchor: LocalDate, steps: Long): LocalDate = when (span) {
+    InsightSpan.DAY -> anchor.plusDays(steps)
+    InsightSpan.WEEK -> anchor.plusWeeks(steps)
+    InsightSpan.MONTH -> anchor.plusMonths(steps)
+    InsightSpan.YEAR -> anchor.plusYears(steps)
+}
+
+/** Day bars for a week, week-sized bars for a month, month bars for a year; a single day has none. */
+internal fun insightSpanBuckets(span: InsightSpan, dates: InsightDates, activities: List<InsightActivity>): List<InsightBucket> =
+    when (span) {
+        InsightSpan.DAY -> emptyList()
+        InsightSpan.WEEK, InsightSpan.MONTH -> insightBuckets(dates, activities)
+        InsightSpan.YEAR -> List(12) { month ->
+            val first = dates.first.plusMonths(month.toLong())
+            val bucket = InsightDates(first, first.plusMonths(1).minusDays(1))
+            InsightBucket(bucket, activities.during(bucket).insightTotals())
+        }
+    }

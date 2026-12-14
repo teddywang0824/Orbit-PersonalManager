@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="insights_seven_days">7 天</string>
-    <string name="insights_thirty_days">30 天</string>
+    <string name="insights_day">日</string>
+    <string name="insights_week">週</string>
+    <string name="insights_month">月</string>
+    <string name="insights_year">年</string>
+    <string name="insights_previous">上一段</string>
+    <string name="insights_next">下一段</string>
+    <string name="insights_month_label">%1$d 年 %2$d 月</string>
+    <string name="insights_year_label">%1$d 年</string>
+    <string name="insights_month_bar">%1$d</string>
+    <string name="insights_current_suffix">%1$s（%2$s）</string>
+    <string name="insights_this_day">今天</string>
+    <string name="insights_this_week">本週</string>
+    <string name="insights_this_month">本月</string>
+    <string name="insights_this_year">今年</string>
     <string name="insights_no_activity">尚無活動紀錄</string>
     <string name="insights_distribution">投入時間</string>
     <string name="insights_observations">觀察</string>

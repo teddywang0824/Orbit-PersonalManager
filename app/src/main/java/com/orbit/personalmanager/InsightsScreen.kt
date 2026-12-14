@@ -23,6 +23,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,6 +63,10 @@ import com.orbit.personalmanager.data.insightActivities
 import com.orbit.personalmanager.data.insightBuckets
 import com.orbit.personalmanager.data.insightDates
 import com.orbit.personalmanager.data.insightPeriod
+import com.orbit.personalmanager.data.InsightSpan
+import com.orbit.personalmanager.data.insightSpanBuckets
+import com.orbit.personalmanager.data.insightWindow
+import com.orbit.personalmanager.data.shiftInsightAnchor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -72,9 +78,11 @@ private val InsightFullDate = DateTimeFormatter.ofPattern("yyyy/M/d", Locale.TAI
 private val InsightCardShape = RoundedCornerShape(16.dp)
 private val InsightControlShape = RoundedCornerShape(12.dp)
 
-private enum class InsightRange(@param:StringRes val label: Int, val days: Long?) {
-    WEEK(R.string.insights_seven_days, 7),
-    MONTH(R.string.insights_thirty_days, 30),
+private enum class InsightRange(@param:StringRes val label: Int, val span: InsightSpan?) {
+    DAY(R.string.insights_day, InsightSpan.DAY),
+    WEEK(R.string.insights_week, InsightSpan.WEEK),
+    MONTH(R.string.insights_month, InsightSpan.MONTH),
+    YEAR(R.string.insights_year, InsightSpan.YEAR),
     ALL(R.string.activity_all, null),
 }
 
@@ -94,13 +102,18 @@ internal fun InsightsScreen(
     onOpen: (Long) -> Unit,
 ) {
     var range by rememberSaveable { mutableStateOf(InsightRange.WEEK) }
-    var selectedStart by rememberSaveable(range, today.toEpochDay()) { mutableStateOf<Long?>(null) }
-    var chart by remember(sessions, intentions, daily, today, range) { mutableStateOf<InsightChart?>(null) }
-    LaunchedEffect(sessions, intentions, daily, today, range) {
+    // Steps back from the current period; 0 follows today across date changes.
+    var offset by rememberSaveable(range) { mutableLongStateOf(0L) }
+    val anchor = range.span?.let { shiftInsightAnchor(it, today, offset) } ?: today
+    var selectedStart by rememberSaveable(range, offset, today.toEpochDay()) { mutableStateOf<Long?>(null) }
+    var chart by remember(sessions, intentions, daily, today, range, offset) { mutableStateOf<InsightChart?>(null) }
+    LaunchedEffect(sessions, intentions, daily, today, range, offset) {
         chart = withContext(Dispatchers.Default) {
             val activities = insightActivities(sessions)
-            val dates = insightDates(today, range.days, activities, daily)
-            InsightChart(dates, activities, insightBuckets(dates, activities), insightPeriod(dates, activities, intentions, daily))
+            val span = range.span
+            val dates = if (span == null) insightDates(today, null, activities, daily) else insightWindow(span, anchor)
+            val buckets = if (span == null) insightBuckets(dates, activities) else insightSpanBuckets(span, dates, activities)
+            InsightChart(dates, activities, buckets, insightPeriod(dates, activities, intentions, daily))
         }
     }
     val activeChart = chart
@@ -132,6 +145,12 @@ internal fun InsightsScreen(
             InsightRangeChoices(range) { choice ->
                 selectedStart = null
                 range = choice
+            }
+        }
+        range.span?.let { span ->
+            item(key = "insights-stepper") {
+                InsightStepper(insightWindowLabel(span, insightWindow(span, anchor), today), offset < 0,
+                    { offset -= 1 }, { offset += 1 })
             }
         }
         if (activeChart != null) {
@@ -213,14 +232,13 @@ private fun InsightChartCard(
     val totals = chart.period.totals
     Surface(shape = InsightCardShape, color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            InsightSecondaryText(insightDateSpan(chart.dates))
             Text(
                 insightDuration(totals),
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
             )
             InsightSecondaryText(stringResource(R.string.activity_counts, totals.count, totals.unknown))
-            if (totals.count > 0) {
+            if (totals.count > 0 && chart.buckets.size > 1) {
                 InsightBars(chart.buckets, selected, onSelect)
                 if (totals.seconds != null) InsightSecondaryText(stringResource(R.string.insights_totals_scope))
             }
@@ -282,11 +300,14 @@ private fun InsightBars(buckets: List<InsightBucket>, selected: InsightBucket?, 
                     HorizontalDivider(color = if (active) colors.primary else colors.outlineVariant)
                 }
                 Text(
-                    bucket.dates.first.format(InsightShortDate),
+                    if (bucket.dates.first.dayOfMonth == 1 && bucket.dates.last == bucket.dates.first.plusMonths(1).minusDays(1)) {
+                        stringResource(R.string.insights_month_bar, bucket.dates.first.monthValue)
+                    } else bucket.dates.first.format(InsightShortDate),
                     modifier = Modifier.clearAndSetSemantics { },
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = if (active) colors.primary else colors.onSurfaceVariant,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
                 )
             }
         }
@@ -378,4 +399,38 @@ private fun insightDateSpan(dates: InsightDates): String {
     val first = dates.first.format(InsightFullDate)
     return if (dates.first == dates.last) first
     else stringResource(R.string.activity_date_span, first, dates.last.format(InsightFullDate))
+}
+
+@Composable
+private fun InsightStepper(label: String, canForward: Boolean, onBack: () -> Unit, onForward: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val back = stringResource(R.string.insights_previous)
+        IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = back }) {
+            OrbitIcon(Symbol.BACK, colors.onSurfaceVariant, 20)
+        }
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+        val next = stringResource(R.string.insights_next)
+        // The current period is the latest one; there is nothing to show ahead of it.
+        IconButton(onClick = onForward, enabled = canForward, modifier = Modifier.semantics { contentDescription = next }) {
+            OrbitIcon(Symbol.NEXT, if (canForward) colors.onSurfaceVariant else colors.outlineVariant, 20)
+        }
+    }
+}
+
+@Composable
+private fun insightWindowLabel(span: InsightSpan, dates: InsightDates, today: LocalDate): String {
+    val label = when (span) {
+        InsightSpan.DAY -> dates.first.format(InsightFullDate)
+        InsightSpan.WEEK -> stringResource(R.string.activity_date_span,
+            dates.first.format(InsightFullDate), dates.last.format(InsightShortDate))
+        InsightSpan.MONTH -> stringResource(R.string.insights_month_label, dates.first.year, dates.first.monthValue)
+        InsightSpan.YEAR -> stringResource(R.string.insights_year_label, dates.first.year)
+    }
+    return if (today in dates) stringResource(R.string.insights_current_suffix, label, stringResource(when (span) {
+        InsightSpan.DAY -> R.string.insights_this_day
+        InsightSpan.WEEK -> R.string.insights_this_week
+        InsightSpan.MONTH -> R.string.insights_this_month
+        InsightSpan.YEAR -> R.string.insights_this_year
+    })) else label
 }

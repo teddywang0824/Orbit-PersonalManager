@@ -15,6 +15,44 @@ class InsightsAnalyticsTest {
     private val firstIntention = Intention(1, "盲打練習", 0)
 
     @Test
+    fun calendarWindowsStartOnMondayAndTheFirstOfMonthOrYear() {
+        // 2026-12-16 is a Wednesday.
+        val wednesday = LocalDate.of(2026, 12, 16)
+        assertEquals(InsightDates(wednesday, wednesday), insightWindow(InsightSpan.DAY, wednesday))
+        assertEquals(InsightDates(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 20)),
+            insightWindow(InsightSpan.WEEK, wednesday))
+        assertEquals(InsightDates(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)),
+            insightWindow(InsightSpan.MONTH, wednesday))
+        assertEquals(InsightDates(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)),
+            insightWindow(InsightSpan.YEAR, wednesday))
+        // Stepping back from a month end clamps to the shorter month instead of skipping it.
+        assertEquals(InsightDates(LocalDate.of(2027, 2, 1), LocalDate.of(2027, 2, 28)),
+            insightWindow(InsightSpan.MONTH, shiftInsightAnchor(InsightSpan.MONTH, LocalDate.of(2027, 3, 31), -1)))
+        assertEquals(LocalDate.of(2026, 12, 9), shiftInsightAnchor(InsightSpan.WEEK, wednesday, -1))
+    }
+
+    @Test
+    fun spanBucketsUseDaysForAWeekAndMonthsForAYear() {
+        val march = activity("timer", LocalDate.of(2026, 3, 10), 30 * 60L)
+        val december = activity("log", today, null)
+        val activities = insightActivities(listOf(march, december))
+
+        val week = insightSpanBuckets(InsightSpan.WEEK, insightWindow(InsightSpan.WEEK, today), activities)
+        assertEquals(7, week.size)
+        assertEquals(today, week.first().dates.first)
+        assertEquals(InsightTotals(null, count = 1, unknown = 1, recordedDays = 1), week.first().totals)
+
+        val year = insightSpanBuckets(InsightSpan.YEAR, insightWindow(InsightSpan.YEAR, today), activities)
+        assertEquals(12, year.size)
+        assertEquals(InsightDates(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 2, 28)), year[1].dates)
+        assertEquals(1_800L, year[2].totals.seconds)
+        // An unknown duration stays unknown; it is not counted as zero minutes.
+        assertNull(year[11].totals.seconds)
+        assertEquals(1, year[11].totals.unknown)
+        assertTrue(insightSpanBuckets(InsightSpan.DAY, InsightDates(today, today), activities).isEmpty())
+    }
+
+    @Test
     fun midnightActivityContributesToBothDaysButCountsOnceForThePeriod() {
         val session = activity("timer", yesterday, 20 * 60L).copy(
             startMillis = at(yesterday, 23, 50),

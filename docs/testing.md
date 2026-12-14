@@ -1,5 +1,19 @@
 # Android 測試紀錄
 
+## Insights 時段切換｜2026-12-15
+
+參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)。
+
+- 建置與測試：104/104 通過，新增 `calendarWindowsStartOnMondayAndTheFirstOfMonthOrYear`、`spanBucketsUseDaysForAWeekAndMonthsForAYear`（週一起算、3/31 往前一個月得到 2 月、年分 12 個月長條、未知時長不算成 0 分鐘）。Lint 0 errors、13 warnings、5 hints，與之前相同。
+- 模擬器（當天 2026-12-14 週一）：
+  - 週顯示「2026/12/14 至 12/20（本週）」，7 條每日長條，下一段停用。
+  - 上一段為 12/7 至 12/13（1 小時 1 分鐘 24 秒、6 筆），再按下一段回到本週。
+  - 日顯示「2026/12/14（今天）」，不顯示長條；上一段為 12/13。
+  - 月顯示「2026 年 12 月（本月）」；年顯示「2026 年（今年）」與 12 條月長條。
+- 年長條原本標成「10月」時會折成兩行，已改為只標數字。
+- 自動化腳本在 App 還沒啟動完成時點擊，按鍵落到模擬器桌面的搜尋框，沒有輸入任何內容，按返回與 Home 離開。深色截圖後已改回「淺色」。
+- 實機未驗證，手機仍未連線。
+
 ## Intentions 列動作與檢視選項｜2026-12-15
 
 參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)。
