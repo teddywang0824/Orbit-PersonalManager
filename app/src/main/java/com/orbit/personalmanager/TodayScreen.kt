@@ -97,7 +97,8 @@ internal fun IntentionScreen(
                 when {
                     settings -> SettingsPage(appearance, onAppearance, { onSettings(false) }, reminderControls)
                     detailId != null -> key(detailId) {
-                        DetailPage(state, today, detailId, manager, logModel, onTimer, play, onOpen, changeMembership, summaries)
+                        DetailPage(state, today, detailId, manager, logModel, onTimer, play, onOpen, changeMembership, summaries,
+                            timing = timer?.intentionId == detailId)
                     }
                     else -> holder.SaveableStateProvider(page.name) {
                         when (page) {
@@ -317,12 +318,14 @@ private fun DetailPage(
     open: (Long?) -> Unit,
     membership: (Long, Boolean) -> Unit,
     summaries: Map<Long, IntentionSummary>?,
+    timing: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
     val item = state.intentions?.find { it.id == id }
     val change = state.management
     var more by rememberSaveable { mutableStateOf(false) }
     var completing by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -387,7 +390,9 @@ private fun DetailPage(
                         }
                     }
                 }
-                if (more) MoreActions(item, manager, { completing = true }) { more = false }
+                if (more) MoreActions(item, manager, { completing = true }, { deleting = true }) { more = false }
+                if (deleting) DeleteSheet(item, state.sessions.filter { it.intentionId == id }.takeIf { state.activitiesLoaded },
+                    timing, manager, { deleting = false }) { open(null) }
                 if (completing) CompleteSheet(item, manager) { completing = false }
             }
         }
@@ -397,7 +402,8 @@ private fun DetailPage(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MoreActions(item: Intention, manager: IntentionViewModel, complete: () -> Unit, dismiss: () -> Unit) {
+private fun MoreActions(item: Intention, manager: IntentionViewModel, complete: () -> Unit, delete: () -> Unit,
+    dismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
@@ -417,6 +423,11 @@ private fun MoreActions(item: Intention, manager: IntentionViewModel, complete: 
                     dismiss()
                     if (target == IntentionStatus.COMPLETED) complete() else manager.changeStatus(item, target)
                 }
+            }
+            Surface(onClick = { dismiss(); delete() }, shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.errorContainer) {
+                Text(stringResource(R.string.delete_item), Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+                    color = MaterialTheme.colorScheme.onErrorContainer)
             }
         }
     }
@@ -438,6 +449,69 @@ private fun CompleteSheet(item: Intention, manager: IntentionViewModel, dismiss:
             Button(onClick = { dismiss(); manager.complete(item, outcome) }, Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.complete_item))
             }
+        }
+    }
+}
+
+/**
+ * INT-07 permanent delete. Shows what is at stake and offers archiving as the reversible alternative.
+ * Kept activities become general activities under their recorded title.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeleteSheet(item: Intention, sessions: List<ActivitySession>?, timing: Boolean, manager: IntentionViewModel,
+    dismiss: () -> Unit, deleted: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var keep by rememberSaveable(item.id) { mutableStateOf(true) }
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = colors.surface) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.delete_title, item.title), style = MaterialTheme.typography.titleMedium)
+            val impact = when {
+                sessions == null -> stringResource(R.string.delete_records_unknown)
+                sessions.isEmpty() -> stringResource(R.string.delete_no_records)
+                else -> {
+                    val known = sessions.mapNotNull { it.durationSeconds }
+                    val total = if (known.isEmpty()) stringResource(R.string.activity_unknown_duration)
+                        else activityDurationLabel(known.sum())
+                    val unknown = sessions.size - known.size
+                    stringResource(R.string.delete_records, sessions.size, total) +
+                        if (unknown > 0 && known.isNotEmpty()) stringResource(R.string.delete_records_unknown_count, unknown) else ""
+                }
+            }
+            Text(impact, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            if (!sessions.isNullOrEmpty()) {
+                Column(Modifier.selectableGroup()) {
+                    DeleteChoice(keep, R.string.delete_keep_activities, R.string.delete_keep_activities_hint) { keep = true }
+                    DeleteChoice(!keep, R.string.delete_all_records, R.string.delete_all_records_hint) { keep = false }
+                }
+            }
+            SecondaryText(R.string.delete_warning)
+            // Checked here so the reason is visible; the DAO still refuses in case a timer starts meanwhile.
+            if (timing) Text(stringResource(R.string.delete_timer_running), color = colors.error)
+            Button(onClick = { dismiss(); manager.delete(item, keepActivities = sessions.isNullOrEmpty() || keep, deleted) },
+                Modifier.fillMaxWidth(), enabled = !timing, colors = ButtonDefaults.buttonColors(containerColor = colors.error,
+                    contentColor = colors.onError)) { Text(stringResource(R.string.delete_confirm)) }
+            if (item.status.canTransitionTo(IntentionStatus.ARCHIVED)) {
+                OutlinedButton(onClick = { dismiss(); manager.changeStatus(item, IntentionStatus.ARCHIVED) },
+                    Modifier.fillMaxWidth()) { Text(stringResource(R.string.delete_archive_instead)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeleteChoice(selected: Boolean, label: Int, hint: Int, select: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        .selectable(selected, role = Role.RadioButton, onClick = select).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(stringResource(label))
+            Text(stringResource(hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

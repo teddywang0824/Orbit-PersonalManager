@@ -1,0 +1,84 @@
+package com.orbit.personalmanager.data
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class IntentionDeletionTest {
+    @Test
+    fun keepingActivitiesDetachesThemBeforeRemovingChildRowsAndTheIntention() = runBlocking {
+        val dao = RecordingDeletionDao(relations = listOf(IntentionRelations(2, listOf(1, 3)), IntentionRelations(3, listOf(2))))
+
+        assertEquals(DeleteResult.DELETED, dao.deletePermanently(1, keepActivities = true))
+
+        assertEquals("detachActivities", dao.calls.first())
+        assertTrue("deleteActivities" !in dao.calls)
+        assertEquals("deleteRow", dao.calls.last())
+        // Every RESTRICT child goes before the parent; decisions go before the snapshots they reference.
+        assertEquals(CHILDREN.toSet(), dao.calls.filter { it in CHILDREN }.toSet())
+        assertTrue(dao.calls.indexOf("deleteDecisions") < dao.calls.indexOf("deleteSnapshots"))
+        // Only the intention that pointed at the deleted one is rewritten.
+        assertEquals(mapOf(2L to listOf(3L)), dao.rewrittenRelations)
+    }
+
+    @Test
+    fun deletingEverythingRemovesActivitiesInsteadOfDetaching() = runBlocking {
+        val dao = RecordingDeletionDao()
+
+        assertEquals(DeleteResult.DELETED, dao.deletePermanently(1, keepActivities = false))
+
+        assertEquals("deleteActivities", dao.calls.first())
+        assertTrue("detachActivities" !in dao.calls)
+    }
+
+    @Test
+    fun runningTimerBlocksDeletionWithoutWrites() = runBlocking {
+        val dao = RecordingDeletionDao(timers = 1)
+
+        assertEquals(DeleteResult.TIMER_RUNNING, dao.deletePermanently(1, keepActivities = true))
+
+        assertEquals(emptyList<String>(), dao.calls)
+    }
+
+    @Test
+    fun missingIntentionReportsNotFound() = runBlocking {
+        assertEquals(DeleteResult.NOT_FOUND, RecordingDeletionDao(deletedRows = 0).deletePermanently(9, keepActivities = true))
+    }
+
+    private class RecordingDeletionDao(
+        private val timers: Int = 0,
+        private val relations: List<IntentionRelations> = emptyList(),
+        private val deletedRows: Int = 1,
+    ) : IntentionDeletionDao {
+        val calls = mutableListOf<String>()
+        val rewrittenRelations = mutableMapOf<Long, List<Long>>()
+
+        override suspend fun timerCount(id: Long) = timers
+        override suspend fun detachActivities(id: Long): Int { calls += "detachActivities"; return 1 }
+        override suspend fun deleteActivities(id: Long): Int { calls += "deleteActivities"; return 1 }
+        override suspend fun deleteDecisions(id: Long) { calls += "deleteDecisions" }
+        override suspend fun deleteSnapshots(id: Long) { calls += "deleteSnapshots" }
+        override suspend fun deleteMemberships(id: Long) { calls += "deleteMemberships" }
+        override suspend fun deletePolicyVersions(id: Long) { calls += "deletePolicyVersions" }
+        override suspend fun deletePolicies(id: Long) { calls += "deletePolicies" }
+        override suspend fun deleteReminderDeliveries(id: Long) { calls += "deleteReminderDeliveries" }
+        override suspend fun deleteReminderDayStates(id: Long) { calls += "deleteReminderDayStates" }
+        override suspend fun deleteReminderActivations(id: Long) { calls += "deleteReminderActivations" }
+        override suspend fun deleteRecommendationFeedback(id: Long) { calls += "deleteRecommendationFeedback" }
+        override suspend fun relations(id: Long) = relations
+        override suspend fun setRelations(id: Long, relatedIds: List<Long>) {
+            calls += "setRelations"
+            rewrittenRelations[id] = relatedIds
+        }
+        override suspend fun deleteRow(id: Long): Int { calls += "deleteRow"; return deletedRows }
+    }
+
+    private companion object {
+        val CHILDREN = listOf(
+            "deleteDecisions", "deleteSnapshots", "deleteMemberships", "deletePolicyVersions", "deletePolicies",
+            "deleteReminderDeliveries", "deleteReminderDayStates", "deleteReminderActivations",
+            "deleteRecommendationFeedback",
+        )
+    }
+}

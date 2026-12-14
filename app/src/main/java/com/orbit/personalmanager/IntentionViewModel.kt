@@ -7,6 +7,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbit.personalmanager.data.ActivitySession
 import com.orbit.personalmanager.data.DailyItem
+import com.orbit.personalmanager.data.DeleteResult
+import com.orbit.personalmanager.reminder.ReminderPlatform
 import com.orbit.personalmanager.data.Disposition
 import com.orbit.personalmanager.data.Intention
 import com.orbit.personalmanager.data.IntentionDatabase
@@ -296,6 +298,29 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun complete(item: Intention, outcome: String) = writeChange(item.id, refreshWidget = true) {
         repository.complete(item.id, item.status, outcome)
+    }
+
+    /** Permanent delete after explicit confirmation; [onDeleted] runs only once the transaction commits. */
+    fun delete(item: Intention, keepActivities: Boolean, onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            val result = try {
+                IntentionDatabase.get(getApplication()).deletion().deletePermanently(item.id, keepActivities)
+            } catch (_: SQLiteException) {
+                null
+            } catch (_: IllegalStateException) {
+                null
+            }
+            when (result) {
+                DeleteResult.DELETED -> {
+                    // The reminder engine no longer sees this ID, so clear any notification still on screen.
+                    ReminderPlatform(getApplication()).cancel(item.id)
+                    refreshOrbitSurfaces(getApplication())
+                    onDeleted()
+                }
+                DeleteResult.TIMER_RUNNING -> showTodayMessage(R.string.delete_timer_running)
+                DeleteResult.NOT_FOUND, null -> showTodayMessage(R.string.management_failed)
+            }
+        }
     }
 
     private fun writeChange(id: Long, refreshWidget: Boolean = false, write: suspend () -> Boolean) {

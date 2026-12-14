@@ -52,6 +52,15 @@ data class IntentionDetails(
     @ColumnInfo(name = "related_ids") val relatedIds: List<Long>,
 )
 
+data class IntentionRelations(
+    val id: Long,
+    @ColumnInfo(name = "related_ids") val relatedIds: List<Long>,
+)
+
+enum class DeleteResult { DELETED, NOT_FOUND, TIMER_RUNNING }
+
+internal fun List<Long>.withoutRelation(id: Long): List<Long> = filter { it != id }
+
 class IntentionListConverters {
     @TypeConverter
     fun encodeTags(tags: List<String>): String = JSONArray(tags).toString()
@@ -113,6 +122,79 @@ interface IntentionDao {
     fun observeAll(): Flow<List<Intention>>
 }
 
+/** Permanent deletion (INT-07). Every child table uses RESTRICT, so rows go child-first. */
+@Dao
+interface IntentionDeletionDao {
+    @Query("SELECT COUNT(*) FROM active_timer WHERE intention_id = :id")
+    suspend fun timerCount(id: Long): Int
+
+    @Query("UPDATE activity_sessions SET intention_id = NULL WHERE intention_id = :id")
+    suspend fun detachActivities(id: Long): Int
+
+    @Query("DELETE FROM activity_sessions WHERE intention_id = :id")
+    suspend fun deleteActivities(id: Long): Int
+
+    @Query("DELETE FROM daily_decisions WHERE intention_id = :id")
+    suspend fun deleteDecisions(id: Long)
+
+    @Query("DELETE FROM daily_snapshots WHERE intention_id = :id")
+    suspend fun deleteSnapshots(id: Long)
+
+    @Query("DELETE FROM today_memberships WHERE intention_id = :id")
+    suspend fun deleteMemberships(id: Long)
+
+    @Query("DELETE FROM daily_policy_versions WHERE intention_id = :id")
+    suspend fun deletePolicyVersions(id: Long)
+
+    @Query("DELETE FROM intention_policies WHERE intention_id = :id")
+    suspend fun deletePolicies(id: Long)
+
+    @Query("DELETE FROM reminder_deliveries WHERE intention_id = :id")
+    suspend fun deleteReminderDeliveries(id: Long)
+
+    @Query("DELETE FROM reminder_day_states WHERE intention_id = :id")
+    suspend fun deleteReminderDayStates(id: Long)
+
+    @Query("DELETE FROM reminder_activations WHERE intention_id = :id")
+    suspend fun deleteReminderActivations(id: Long)
+
+    @Query("DELETE FROM recommendation_feedback WHERE intention_id = :id")
+    suspend fun deleteRecommendationFeedback(id: Long)
+
+    @Query("SELECT id, related_ids FROM intentions WHERE id != :id")
+    suspend fun relations(id: Long): List<IntentionRelations>
+
+    @Query("UPDATE intentions SET related_ids = :relatedIds WHERE id = :id")
+    suspend fun setRelations(id: Long, relatedIds: List<Long>)
+
+    @Query("DELETE FROM intentions WHERE id = :id")
+    suspend fun deleteRow(id: Long): Int
+
+    /**
+     * Removes the intention and its per-day, policy, reminder and recommendation rows in one transaction.
+     * Activities are kept as general activities (their title is already a snapshot) unless [keepActivities]
+     * is false. Refuses while a timer for it is running, so a pending session is never orphaned.
+     */
+    @Transaction
+    suspend fun deletePermanently(id: Long, keepActivities: Boolean): DeleteResult {
+        if (timerCount(id) > 0) return DeleteResult.TIMER_RUNNING
+        if (keepActivities) detachActivities(id) else deleteActivities(id)
+        deleteDecisions(id)
+        deleteSnapshots(id)
+        deleteMemberships(id)
+        deletePolicyVersions(id)
+        deletePolicies(id)
+        deleteReminderDeliveries(id)
+        deleteReminderDayStates(id)
+        deleteReminderActivations(id)
+        deleteRecommendationFeedback(id)
+        relations(id).forEach { row ->
+            if (id in row.relatedIds) setRelations(row.id, row.relatedIds.withoutRelation(id))
+        }
+        return if (deleteRow(id) == 1) DeleteResult.DELETED else DeleteResult.NOT_FOUND
+    }
+}
+
 @Database(
     entities = [
         Intention::class, TodayMembership::class, PolicyEntity::class,
@@ -126,6 +208,7 @@ interface IntentionDao {
 @TypeConverters(IntentionListConverters::class)
 abstract class IntentionDatabase : RoomDatabase() {
     abstract fun intentions(): IntentionDao
+    abstract fun deletion(): IntentionDeletionDao
     abstract fun today(): TodayDao
     abstract fun policies(): PolicyDao
     abstract fun daily(): DailyDao

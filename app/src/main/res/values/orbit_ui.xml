@@ -38,4 +38,18 @@
     <string name="completion_heading">最終成果</string>
     <string name="completed_on">完成於 %1$s</string>
     <string name="completion_no_outcome">尚未填寫成果。</string>
+    <string name="delete_item">刪除事項…</string>
+    <string name="delete_title">刪除「%1$s」？</string>
+    <string name="delete_records">這個事項有 %1$d 筆活動紀錄，共 %2$s。</string>
+    <string name="delete_no_records">這個事項沒有活動紀錄。</string>
+    <string name="delete_records_unknown">活動紀錄尚未載入；刪除時會保留所有活動。</string>
+    <string name="delete_keep_activities">刪除事項，保留活動紀錄</string>
+    <string name="delete_keep_activities_hint">活動改為一般活動，仍出現在活動與統計中</string>
+    <string name="delete_all_records">連同活動紀錄一起刪除</string>
+    <string name="delete_all_records_hint">這些時間會從活動與統計中移除</string>
+    <string name="delete_warning">今日清單、策略、提醒、推薦與略過紀錄會一併刪除，且無法復原。只想收起來，可以改用封存。</string>
+    <string name="delete_confirm">永久刪除</string>
+    <string name="delete_archive_instead">改為封存</string>
+    <string name="delete_records_unknown_count">另有 %1$d 筆時長未知。</string>
+    <string name="delete_timer_running">這個事項正在計時，請先停止計時再刪除。</string>
 </resources>
