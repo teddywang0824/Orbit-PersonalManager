@@ -1,5 +1,52 @@
 # Android 測試紀錄
 
+## M4 本機推薦與 Insights｜2026-12-14
+
+對應 REC-01～06、DAY-07、ANA-01～04、ACT-05，涵蓋 T10、T11、T12、T24、T28 的推薦與統計子情境、T29 離線冷啟動、T30 升級。參見[決策 0009](decisions/0009-local-recommendations.md)。本輪由 Claude 接手後首次驗收，程式碼未修改，僅驗證既有實作。
+
+### 建置與升級
+
+- `.\gradlew.bat --offline --max-workers=2 assembleDebug lintDebug testDebugUnitTest --rerun` 成功。單元測試重新執行，84/84 通過，無略過，含推薦 8 項、Insights 6 項。Lint 0 errors、13 warnings、5 hints。
+- New_Device_API_35，裝置時區 GMT。原安裝為 M3 版（Room v5）。以 `install -r` 升級，安裝的 base.apk 與本機 APK SHA-256 相同：`20556cb7b5f145e854b178f30b5138d10572dc36d367b3172c51ff7b00e021bd`。
+- v5 → v6 在裝置上執行。升級前後逐表依 rowid 比對 11 張既有表的筆數與內容雜湊，全部相同。intention_policies 排除新增欄後比對。user_version 6、integrity_check ok、foreign_key_check 無結果。既有 3 筆策略的 recommendation_importance 為 NULL（中性）。
+
+### 推薦操作
+
+升級時有 13 筆事項，今日成員為 ID 9～13（含略過的 9、已結束的 12 與 13）。推薦候選為 ID 1～8。
+
+| 情境 | 實際觀察 |
+|---|---|
+| 排除與排序 | ID 9～13 均未出現。首頁五項依序為 ID 1～5：同為 2 天且重要程度中性，依 ID 排序。均顯示「2 天前記下 · 尚無活動紀錄」，未宣稱遺忘。超過五項時出現「查看全部推薦（6）」。 |
+| 取消補登 | 開啟補登並選 25 分後取消，活動與回饋筆數不變。 |
+| T11 從推薦補登 | ID 1 補登 25 分並寫入筆記。Room 讀回 1500 秒、MANUAL，回饋 LOGGED_ACTIVITY。ID 1 沒有今日關聯或快照，改顯示「今天已有活動紀錄」並排到最後。 |
+| 今天暫不推薦 | ID 2 消失。策略寫入 snoozed_through 2026-12-14，暫緩包含今天，回饋 SNOOZED。 |
+| 加入今日 | ID 3 進入今日清單，2 項變 3 項，新增 12-14 關聯，回饋 ADDED_TO_TODAY。 |
+| 重要程度 | 從推薦選單的管理策略將 ID 8 設為「較高」。Room 存 5，智慧排序升為第一，理由附「你設為較重要」。 |
+| 最久未活動 | 順序為 4、5、6、7、8、1，不受重要程度影響。 |
+| 時間篩選 | 選 15 分鐘時，ID 1（中位數 25 分）被排除，不再出現查看全部。其他事項保留並標示「時長未知」。選 30 分鐘時 ID 1 回到清單，顯示「通常約 25 分」。 |
+| T12 停用推薦 | 關閉 ID 7「允許推薦這個意圖」。Room 存 0，該項立即從推薦移除，ID 8 的重要程度不受影響。 |
+| 檢視 | 點 ID 8 標題開啟詳情，回饋 REVIEWED，理由代碼 NO_ACTIVITY_RECORD、PRIORITY。 |
+| 從推薦直接開始 | ID 6 啟動計時，回饋 STARTED_ACTIVITY。停止並記錄後產生一筆 29 秒 STOPWATCH，使用計時器 ID，active_timer 清空，ID 6 未加入今日。 |
+| T24 Widget | 桌面顯示待進行 3 項，即原本兩項加上明確加入的 ID 3，其他推薦事項未出現。 |
+
+### Insights 與離線
+
+- 7 天區間為 1 小時 1 分 59 秒、8 筆活動。12/13 為 36 分 24 秒，12/14 為 25 分 35 秒，與 Room 加總一致。選取 12/14 後，投入分布列出三項及各自最近活動日期。觀察文字為「這段期間有 1 天留有活動紀錄」。
+- 12/14 每日清單紀錄分別顯示「當日無活動紀錄」、「主動略過 · 當日無活動紀錄 · 0 / 30 分」、「已結束 · 已記錄活動」，三種狀態可區分（ANA-03）。
+- 從 Activity 新增無關聯的 OrbitM4Unknown，時長留空。Room 存 NULL。Insights 變為 9 筆活動、1 筆時長未知，已知總時長維持 1 小時 1 分 59 秒（ACT-05、ANA-01）。
+- 關閉 Wi-Fi 與行動數據，確認 Active default network 為 none。強制停止後 pidof 為空，`am start -W` 回報 COLD、Status ok、TotalTime 6833 ms。推薦保留 ID 8 的較重要排序，Insights 讀回相同數字。已恢復 Wi-Fi 與行動數據為 1/1。
+- 結束時 integrity_check ok，無外鍵錯誤。共 13 筆事項、9 筆活動、7 筆今日關聯、9 筆快照（多出的 1 筆來自明確加入的 ID 3）、10 筆決策、5 筆推薦回饋（五種動作各 1 筆）。合成資料留在模擬器供查核。
+
+### 發現的問題
+
+1. **Insights 長條圖預設看不到今天**　7 天的長條最小寬度合計超過卡片寬度，可以水平捲動，但預設停在最舊的一天。12/13 的標籤被截斷，今天的長條需要左滑才看得到，無障礙節點也只列到 12/13。資料本身正確。
+2. **今日清單的「尚無活動紀錄」語意不清**　自由紀錄型事項當天沒有活動時顯示「尚無活動紀錄」（`DailyProgress.kt:119`）。OrbitM26Book 在 12/13 已有兩筆活動，今日仍顯示這句，容易誤解為從未進行。建議改為「今天尚無活動」或顯示上次活動。
+3. **推薦與「最近記下」重複**　Today 下方的「最近記下」與推薦清單列出同樣的未加入事項（如 Orbit11New），密度偏高。屬設計取捨，留待原型對齊時決定。
+
+### 待驗
+
+實體手機、推薦期限權重（目前無期限欄位）、7 天暫緩跨日後重新出現、Launcher 自然跨午夜。截圖位於 app/build/reports/m4，clean 後需重新擷取：[今日推薦](../app/build/reports/m4/today.png) · [今日活動](../app/build/reports/m4/today-activity.png) · [Insights 初始](../app/build/reports/m4/insights-initial.png) · [Insights 捲動後](../app/build/reports/m4/insights-scrolled.png)
+
 ## M3 本機事項提醒與 Widget｜2026-12-13～14
 
 對應 REM-01～07、REM-08 部分建議、WID-01～04。參見 [決策 0008](decisions/0008-intention-reminders.md)。本輪以同一版 Debug APK 整合驗收，實體手機仍待驗。
