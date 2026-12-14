@@ -197,11 +197,17 @@ internal fun IntentionScreen(
         LaunchedEffect(errorText) { if (errorText != null) snack.showSnackbar(errorText) }
     }
     when {
-        capture -> CaptureSheet(state, manager) {
-            if (!state.saving) {
-                manager.changeTitle("")
-                onCapture(false)
+        capture -> {
+            val close = {
+                if (!state.saving) {
+                    manager.changeTitle("")
+                    onCapture(false)
+                }
             }
+            // Start first, sort later: both shortcuts record a general activity (ACT-04).
+            CaptureSheet(state, manager, close,
+                startTimer = { close(); onTimer(null) },
+                logActivity = { close(); logModel.log(null, today.date) })
         }
         state.edit != null && state.edit.id == detailId ->
             TitleEditSheet(state.edit, manager::editTitle, manager::saveEdit)
@@ -628,7 +634,13 @@ private fun SettingsPage(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CaptureSheet(state: IntentionScreenState, manager: IntentionViewModel, dismiss: () -> Unit) {
+private fun CaptureSheet(
+    state: IntentionScreenState,
+    manager: IntentionViewModel,
+    dismiss: () -> Unit,
+    startTimer: () -> Unit,
+    logActivity: () -> Unit,
+) {
     val busy by rememberUpdatedState(state.saving)
     val focus = remember { FocusRequester() }
     val canSave = !busy && state.title.isNotBlank()
@@ -641,6 +653,12 @@ private fun CaptureSheet(state: IntentionScreenState, manager: IntentionViewMode
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CaptureShortcut(Symbol.CLOCK, R.string.activity_start_timer, !busy, startTimer, Modifier.weight(1f))
+                CaptureShortcut(Symbol.LOG, R.string.log_general, !busy, logActivity, Modifier.weight(1f))
+            }
+            SecondaryText(R.string.capture_shortcut_hint)
+            HorizontalDivider()
             Text(stringResource(R.string.capture_heading), style = MaterialTheme.typography.titleMedium)
             SecondaryText(R.string.capture_hint)
             OutlinedTextField(
@@ -796,3 +814,14 @@ private fun DayStartSetting(minutes: Int, onChange: (Int) -> Unit) {
 }
 
 private fun dayStartText(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
+
+@Composable
+private fun CaptureShortcut(symbol: Symbol, label: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    FilledTonalButton(onClick = onClick, enabled = enabled, modifier = modifier, shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)) {
+        OrbitIcon(symbol, if (enabled) colors.primary else colors.onSurfaceVariant, 18)
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(label))
+    }
+}

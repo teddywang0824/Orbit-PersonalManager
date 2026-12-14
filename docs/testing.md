@@ -1,5 +1,16 @@
 # Android 測試紀錄
 
+## 「＋」面板的計時與補登捷徑｜2026-12-15
+
+對應 ACT-04、INT-01，參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)。
+
+- `.\gradlew.bat --offline --max-workers=2 assembleDebug lintDebug testDebugUnitTest` 成功，102/102 通過（這片只改介面，沒有新增單元測試）。Lint 0 errors、13 warnings、5 hints，與之前相同。
+- 模擬器：在今日頁按「＋」，面板最上方出現「開始計時」與「補登活動」，下方仍是「記下想法」，標題欄位自動聚焦。
+- 「開始計時」關閉面板並打開一般活動計時：活動名稱、正向計時、倒數計時。只檢查開啟，按取消離開，`active_timer` 仍為 0 筆。
+- 「補登活動」打開「新增活動」，沒有事項、日期為今天。按返回離開，沒有儲存。
+- 在 Intentions 分頁按「＋」也出現相同面板。深色模式截圖後已改回「淺色」。
+- 實機未驗證，手機仍未連線。
+
 ## 每天開始於｜2026-12-15
 
 對應 SPEC §529（擴充）、DAY-06、ACT-04，參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)。
