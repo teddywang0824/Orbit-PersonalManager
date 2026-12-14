@@ -143,9 +143,10 @@ internal fun IntentionScreen(
                                     if (summaries == null) ReadError(R.string.summary_error, manager::refreshSummaries)
                                     if (state.activitiesFailed) ReadError(R.string.activity_read_error, manager::observeActivities)
                                     IntentionsList(all, summaries.orEmpty(), dailyIds, onOpen, manager::openPolicies,
-                                        oneOffIds, manager::quickComplete, change.busy) {
-                                        changeMembership(it, true)
-                                    }
+                                        oneOffIds, manager::quickComplete, change.busy,
+                                        onAdd = { changeMembership(it, true) },
+                                        onPlay = play,
+                                        onLog = { logModel.log(it, today.date) })
                                 }
                             }
                             OrbitPage.ACTIVITY -> when {

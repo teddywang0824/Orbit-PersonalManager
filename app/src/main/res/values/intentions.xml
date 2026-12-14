@@ -26,8 +26,13 @@
     <string name="intentions_list_empty">還沒有事項</string>
     <string name="intentions_list_no_results">找不到符合的事項</string>
     <string name="intentions_list_summary_loading">載入活動與週期資料中</string>
-    <string name="intentions_list_options">排序與篩選</string>
-    <string name="intentions_list_options_count">排序與篩選（%1$d）</string>
+    <string name="intentions_list_options">檢視選項</string>
+    <string name="intentions_view_options">檢視選項</string>
+    <string name="intentions_view_density">密度</string>
+    <string name="intentions_view_list">清單</string>
+    <string name="intentions_view_compact">緊湊</string>
+    <string name="intention_row_options_for">更多動作，%1$s</string>
+    <string name="intentions_list_options_count">檢視選項（%1$d）</string>
     <string name="intentions_list_sort_heading">排序</string>
     <string name="intentions_list_filter_heading">篩選</string>
     <string name="intentions_list_recent_activity">最近活動</string>

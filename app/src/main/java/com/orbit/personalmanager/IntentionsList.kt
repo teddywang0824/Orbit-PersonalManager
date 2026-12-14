@@ -1,6 +1,19 @@
 package com.orbit.personalmanager
 
 import androidx.annotation.StringRes
+import android.content.Context
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.core.content.edit
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,7 +91,11 @@ internal fun IntentionsList(
     onCheck: (Intention) -> Unit,
     checking: Boolean,
     onAdd: (Long) -> Unit,
+    onPlay: (Intention) -> Unit,
+    onLog: (Intention) -> Unit,
 ) {
+    val context = LocalContext.current
+    var compact by remember { mutableStateOf(listCompact(context)) }
     var query by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf<IntentionStatus?>(null) }
     // Completed and archived items live under Settings, so this list only ever shows current ones.
@@ -123,7 +140,12 @@ internal fun IntentionsList(
                             )
                         }
                     }
-                    IntentionSortFilter(
+                    IntentionViewOptions(
+                        compact = compact,
+                        onCompact = {
+                            compact = it
+                            saveListCompact(context, it)
+                        },
                         sort = sort,
                         recurringOnly = recurringOnly,
                         withoutActivityOnly = withoutActivityOnly,
@@ -236,6 +258,9 @@ internal fun IntentionsList(
                 } else null,
                 checking = checking,
                 onAdd = { onAdd(intention.id) },
+                compact = compact,
+                onPlay = { onPlay(intention) },
+                onLog = { onLog(intention) },
             )
             if (!last) HorizontalDivider()
         }
@@ -364,7 +389,11 @@ private fun IntentionListRow(
     onCheck: (() -> Unit)?,
     checking: Boolean,
     onAdd: () -> Unit,
+    compact: Boolean = false,
+    onPlay: (() -> Unit)? = null,
+    onLog: (() -> Unit)? = null,
 ) {
+    val colors = MaterialTheme.colorScheme
     val manage by rememberUpdatedState(onManage)
     val manageLabel = stringResource(R.string.intentions_list_manage)
     val swipe = rememberSwipeToDismissBoxState(
@@ -394,7 +423,7 @@ private fun IntentionListRow(
     ) {
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
-                .heightIn(min = 64.dp).padding(end = 8.dp),
+                .heightIn(min = if (compact) 48.dp else 64.dp).padding(end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onCheck != null) {
@@ -409,7 +438,8 @@ private fun IntentionListRow(
                             true
                         })
                     }
-                    .padding(start = if (onCheck != null) 0.dp else 14.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+                    .padding(start = if (onCheck != null) 0.dp else 16.dp, top = if (compact) 8.dp else 12.dp,
+                        end = 8.dp, bottom = if (compact) 8.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(intention.title, style = MaterialTheme.typography.titleMedium)
@@ -417,8 +447,10 @@ private fun IntentionListRow(
                     val recentLabel = if (summary.lastMillis != null) {
                         stringResource(R.string.intentions_list_last_activity, summary.lastLabel)
                     } else summary.lastLabel
-                    IntentionRowText(listOfNotNull(recentLabel, summary.schedule).joinToString(" · "))
-                    if (summary.lastMillis != null) {
+                    IntentionRowText(listOfNotNull(recentLabel, summary.schedule).joinToString(" · "),
+                        maxLines = if (compact) 1 else 2)
+                    // Compact density keeps one line of context; the rest is on the detail page.
+                    if (!compact && summary.lastMillis != null) {
                         val latest = summary.progress?.takeIf(String::isNotBlank)
                             ?: summary.note?.takeIf(String::isNotBlank)?.let { note ->
                                 if (summary.noteDate == null) note
@@ -434,22 +466,38 @@ private fun IntentionListRow(
                         java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())))
                 }
                 val duplicateId = if (duplicate) stringResource(R.string.intentions_list_id, intention.id) else null
-                val metadata = listOfNotNull(statusText, finished, duplicateId) + intention.tags
-                if (metadata.isNotEmpty()) IntentionRowText(metadata.joinToString(" · "))
+                val onToday = if (todayIds != null && intention.id in todayIds && intention.status == IntentionStatus.ACTIVE) {
+                    stringResource(R.string.intentions_list_on_today)
+                } else null
+                val metadata = listOfNotNull(statusText, onToday, finished, duplicateId) + intention.tags
+                if (!compact && metadata.isNotEmpty()) IntentionRowText(metadata.joinToString(" · "))
                 if (showDescription) {
                     IntentionRowText(intention.description)
                 }
             }
-            if (todayIds != null && intention.status == IntentionStatus.ACTIVE) {
-                if (intention.id in todayIds) {
-                    Text(
-                        stringResource(R.string.intentions_list_on_today),
-                        Modifier.padding(horizontal = 8.dp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                } else {
-                    TextButton(onClick = onAdd) { Text(stringResource(R.string.today_add)) }
+            // One primary action per row (start); adding to Today and backfilling sit in the menu.
+            val active = intention.status == IntentionStatus.ACTIVE
+            if (active && onPlay != null) {
+                val startLabel = stringResource(R.string.quick_play_for, intention.title)
+                IconButton(onClick = onPlay, modifier = Modifier.semantics { contentDescription = startLabel }) {
+                    Box(Modifier.size(36.dp).background(colors.primaryContainer, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLAY, colors.primary, 18) }
+                }
+            }
+            val canAdd = todayIds != null && active && intention.id !in todayIds
+            if (canAdd || onLog != null) {
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    val menuLabel = stringResource(R.string.intention_row_options_for, intention.title)
+                    IconButton(onClick = { menu = true }, modifier = Modifier.semantics { contentDescription = menuLabel }) {
+                        OrbitIcon(Symbol.MORE, colors.onSurfaceVariant, 20)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (canAdd) DropdownMenuItem(text = { Text(stringResource(R.string.today_add)) },
+                            onClick = { menu = false; onAdd() })
+                        if (onLog != null) DropdownMenuItem(text = { Text(stringResource(R.string.log_general)) },
+                            onClick = { menu = false; onLog() })
+                    }
                 }
             }
         }
@@ -467,8 +515,11 @@ private fun IntentionRowText(text: String, maxLines: Int = 2) {
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun IntentionSortFilter(
+private fun IntentionViewOptions(
+    compact: Boolean,
+    onCompact: (Boolean) -> Unit,
     sort: IntentionSort,
     recurringOnly: Boolean,
     withoutActivityOnly: Boolean,
@@ -476,7 +527,7 @@ private fun IntentionSortFilter(
     onRecurring: () -> Unit,
     onWithoutActivity: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val appliedFilters = listOf(recurringOnly, withoutActivityOnly).count { it }
     val label = if (appliedFilters > 0) {
         stringResource(R.string.intentions_list_options_count, appliedFilters)
@@ -487,31 +538,52 @@ private fun IntentionSortFilter(
             onClick = { expanded = true },
             label = label,
         )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+    }
+    if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false },
+        containerColor = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.intentions_view_options), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium)
+            IntentionMenuHeading(R.string.intentions_view_density)
+            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                .padding(4.dp).selectableGroup()) {
+                listOf(false to R.string.intentions_view_list, true to R.string.intentions_view_compact)
+                    .forEach { (option, label) ->
+                        val chosen = option == compact
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                            .background(if (chosen) MaterialTheme.colorScheme.surface
+                                else MaterialTheme.colorScheme.surfaceVariant)
+                            .selectable(chosen, role = Role.RadioButton) { onCompact(option) }
+                            .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                            Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+            }
             IntentionMenuHeading(R.string.intentions_list_sort_heading)
             for (option in IntentionSort.entries) {
                 val active = sort == option
-                DropdownMenuItem(
-                    modifier = Modifier.semantics { selected = active },
-                    text = { Text(stringResource(option.label)) },
-                    leadingIcon = { RadioButton(selected = active, onClick = null) },
-                    onClick = {
-                        onSort(option)
-                        expanded = false
-                    },
-                )
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .selectable(active, role = Role.RadioButton) { onSort(option) }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(selected = active, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
+                    Text(stringResource(option.label))
+                }
             }
-            HorizontalDivider()
             IntentionMenuHeading(R.string.intentions_list_filter_heading)
-            IntentionMenuFilter(R.string.intentions_list_recurring, recurringOnly) {
-                onRecurring()
-                expanded = false
-            }
-            IntentionMenuFilter(R.string.intentions_list_without_activity, withoutActivityOnly) {
-                onWithoutActivity()
-                expanded = false
-            }
+            IntentionSheetFilter(R.string.intentions_list_recurring, recurringOnly, onRecurring)
+            IntentionSheetFilter(R.string.intentions_list_without_activity, withoutActivityOnly, onWithoutActivity)
         }
+    }
+}
+
+@Composable
+private fun IntentionSheetFilter(@StringRes label: Int, active: Boolean, onToggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+        .toggleable(active, role = Role.Checkbox) { onToggle() }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = active, onCheckedChange = null, modifier = Modifier.padding(horizontal = 12.dp))
+        Text(stringResource(label))
     }
 }
 
@@ -522,16 +594,6 @@ private fun IntentionMenuHeading(@StringRes label: Int) {
         Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp).semantics { heading() },
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.labelMedium,
-    )
-}
-
-@Composable
-private fun IntentionMenuFilter(@StringRes label: Int, active: Boolean, onSelect: () -> Unit) {
-    DropdownMenuItem(
-        modifier = Modifier.semantics { selected = active },
-        text = { Text(stringResource(label)) },
-        leadingIcon = { Checkbox(checked = active, onCheckedChange = null) },
-        onClick = onSelect,
     )
 }
 
@@ -640,3 +702,12 @@ internal fun statusLabel(status: IntentionStatus): String = stringResource(
         IntentionStatus.ARCHIVED -> R.string.intentions_status_archived
     },
 )
+
+private const val LIST_PREFS = "orbit_settings"
+private const val LIST_COMPACT = "intentions_compact"
+
+private fun listCompact(context: Context): Boolean =
+    context.getSharedPreferences(LIST_PREFS, Context.MODE_PRIVATE).getBoolean(LIST_COMPACT, false)
+
+private fun saveListCompact(context: Context, value: Boolean) =
+    context.getSharedPreferences(LIST_PREFS, Context.MODE_PRIVATE).edit { putBoolean(LIST_COMPACT, value) }

@@ -1,5 +1,15 @@
 # Android 測試紀錄
 
+## Intentions 列動作與檢視選項｜2026-12-15
+
+參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)。
+
+- 建置與測試指令同上：102/102 通過（只改介面，沒有新增單元測試）；Lint 0 errors、13 warnings、5 hints，與之前相同。
+- 模擬器：進行中的事項每列有播放鍵與「⋯」。點 OrbitM3Case 的播放鍵後立即開始正向計時（計時列顯示 00:03）。因為是測試資料，強制停止後刪除 `active_timer` 那一列，沒有產生活動紀錄。
+- 「⋯」選單：已在今日清單的事項只有「補登活動」。「加入今日」只在未加入時出現。
+- 「檢視選項」改為底部面板，內容是密度、排序、篩選。切到「緊湊」後，同一屏從 3 列變 5 列。`orbit_settings.xml` 記為 `intentions_compact=true`，重新開啟後保留；驗證完已改回「清單」。
+- 深色模式截圖後已改回「淺色」。實機未驗證，手機仍未連線。
+
 ## 設定分組與提醒子頁面｜2026-12-15
 
 參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)與[設計檢查](design-review.md)。
