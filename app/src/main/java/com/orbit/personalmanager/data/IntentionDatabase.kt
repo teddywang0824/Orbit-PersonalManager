@@ -29,6 +29,10 @@ data class Intention(
     @ColumnInfo(defaultValue = "''") val description: String = "",
     @ColumnInfo(defaultValue = "'[]'") val tags: List<String> = emptyList(),
     @ColumnInfo(name = "related_ids", defaultValue = "'[]'") val relatedIds: List<Long> = emptyList(),
+    /** Optional result or reflection written when marking complete; kept when reopened. */
+    @ColumnInfo(defaultValue = "''") val outcome: String = "",
+    /** Set when the user marks it complete; cleared on reopen. Null for items completed before v7. */
+    @ColumnInfo(name = "completed_at") val completedAtMillis: Long? = null,
 )
 
 enum class IntentionStatus {
@@ -76,8 +80,19 @@ interface IntentionDao {
     @Query("UPDATE intentions SET title = :title WHERE id = :id")
     suspend fun rename(id: Long, title: String): Int
 
-    @Query("UPDATE intentions SET status = :to WHERE id = :id AND status = :from")
+    /** Reopening clears the completion time; archiving a completed item keeps it. */
+    @Query(
+        """UPDATE intentions SET status = :to,
+           completed_at = CASE WHEN :to = 'ACTIVE' THEN NULL ELSE completed_at END
+           WHERE id = :id AND status = :from""",
+    )
     suspend fun changeStatus(id: Long, from: IntentionStatus, to: IntentionStatus): Int
+
+    @Query(
+        """UPDATE intentions SET status = 'COMPLETED', outcome = :outcome, completed_at = :completedAt
+           WHERE id = :id AND status = :from""",
+    )
+    suspend fun complete(id: Long, from: IntentionStatus, outcome: String, completedAt: Long): Int
 
     @Query("SELECT COUNT(*) FROM intentions WHERE id IN (:ids)")
     suspend fun countByIds(ids: List<Long>): Int
@@ -106,7 +121,7 @@ interface IntentionDao {
         ReminderActivation::class, ReminderDayState::class, ReminderDelivery::class,
         RecommendationFeedback::class,
     ],
-    version = 6,
+    version = 7,
 )
 @TypeConverters(IntentionListConverters::class)
 abstract class IntentionDatabase : RoomDatabase() {
@@ -164,13 +179,20 @@ abstract class IntentionDatabase : RoomDatabase() {
             }
         }
 
+        internal val migration6To7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE intentions ADD COLUMN outcome TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE intentions ADD COLUMN completed_at INTEGER")
+            }
+        }
+
         @Synchronized
         fun get(context: Context): IntentionDatabase {
             return instance ?: Room.databaseBuilder(
                 context.applicationContext,
                 IntentionDatabase::class.java,
                 "orbit.db",
-            ).addMigrations(migration1To2, migration2To3, migration3To4, migration4To5, migration5To6)
+            ).addMigrations(migration1To2, migration2To3, migration3To4, migration4To5, migration5To6, migration6To7)
                 .build().also { instance = it }
         }
     }

@@ -126,16 +126,25 @@ class IntentionRepositoryTest {
             IntentionStatus.ARCHIVED to setOf(IntentionStatus.ACTIVE),
         )
 
+        // Completion goes through complete(), which also records the time; the generic path refuses it.
+        suspend fun move(id: Long, from: IntentionStatus, to: IntentionStatus) =
+            if (to == IntentionStatus.COMPLETED) repository.complete(id, from, "") else repository.changeStatus(id, from, to)
+
         for (from in IntentionStatus.entries) {
             for (to in IntentionStatus.entries) {
                 val id = repository.create("Reading")
                 if (from != IntentionStatus.ACTIVE) {
-                    assertTrue(repository.changeStatus(id, IntentionStatus.ACTIVE, from))
+                    assertTrue(move(id, IntentionStatus.ACTIVE, from))
                 }
+                assertFalse(repository.changeStatus(id, from, IntentionStatus.COMPLETED))
                 val canChange = to in allowed.getValue(from)
-                assertEquals("Transition $from → $to", canChange, repository.changeStatus(id, from, to))
+                assertEquals("Transition $from → $to", canChange, move(id, from, to))
                 val expected = if (canChange) to else from
-                assertEquals(Intention(id, "Reading", clock.millis(), expected), repository.observeAll().first().first())
+                val completedAt = clock.millis().takeIf {
+                    expected == IntentionStatus.COMPLETED || (expected == IntentionStatus.ARCHIVED && from == IntentionStatus.COMPLETED)
+                }
+                assertEquals(Intention(id, "Reading", clock.millis(), expected, completedAtMillis = completedAt),
+                    repository.observeAll().first().first())
             }
         }
     }
@@ -149,6 +158,41 @@ class IntentionRepositoryTest {
         assertFalse(repository.changeStatus(id, IntentionStatus.ACTIVE, IntentionStatus.COMPLETED))
         assertFalse(repository.changeStatus(id + 1, IntentionStatus.ACTIVE, IntentionStatus.ARCHIVED))
         assertEquals(IntentionStatus.PAUSED, repository.observeAll().first().single().status)
+    }
+
+    @Test
+    fun completionKeepsOutcomeAcrossReopenAndArchive() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+        val id = repository.create("Git")
+
+        assertTrue(repository.complete(id, IntentionStatus.ACTIVE, "  能獨立處理 rebase  "))
+        val done = repository.observeAll().first().single()
+        assertEquals(IntentionStatus.COMPLETED, done.status)
+        assertEquals("能獨立處理 rebase", done.outcome)
+        assertEquals(clock.millis(), done.completedAtMillis)
+
+        assertTrue(repository.changeStatus(id, IntentionStatus.COMPLETED, IntentionStatus.ACTIVE))
+        val reopened = repository.observeAll().first().single()
+        assertEquals(null, reopened.completedAtMillis)
+        assertEquals("能獨立處理 rebase", reopened.outcome)
+
+        assertTrue(repository.complete(id, IntentionStatus.ACTIVE, ""))
+        assertTrue(repository.changeStatus(id, IntentionStatus.COMPLETED, IntentionStatus.ARCHIVED))
+        val archived = repository.observeAll().first().single()
+        assertEquals(clock.millis(), archived.completedAtMillis)
+        assertEquals("", archived.outcome)
+    }
+
+    @Test
+    fun staleOrInvalidCompletionDoesNotWrite() = runBlocking {
+        val repository = IntentionRepository(FakeIntentionDao(), clock)
+        val id = repository.create("Git")
+        assertTrue(repository.changeStatus(id, IntentionStatus.ACTIVE, IntentionStatus.ARCHIVED))
+        val original = repository.observeAll().first()
+
+        assertFalse(repository.complete(id, IntentionStatus.ACTIVE, "stale"))
+        assertFalse(repository.complete(id, IntentionStatus.ARCHIVED, "archived cannot complete"))
+        assertEquals(original, repository.observeAll().first())
     }
 
     @Test
@@ -207,7 +251,18 @@ class IntentionRepositoryTest {
         override suspend fun changeStatus(id: Long, from: IntentionStatus, to: IntentionStatus): Int {
             val current = rows.value
             val target = current.find { it.id == id && it.status == from } ?: return 0
-            rows.value = current.map { if (it.id == id) target.copy(status = to) else it }
+            val completedAt = if (to == IntentionStatus.ACTIVE) null else target.completedAtMillis
+            rows.value = current.map { if (it.id == id) target.copy(status = to, completedAtMillis = completedAt) else it }
+            return 1
+        }
+
+        override suspend fun complete(id: Long, from: IntentionStatus, outcome: String, completedAt: Long): Int {
+            val current = rows.value
+            val target = current.find { it.id == id && it.status == from } ?: return 0
+            rows.value = current.map {
+                if (it.id == id) target.copy(status = IntentionStatus.COMPLETED, outcome = outcome,
+                    completedAtMillis = completedAt) else it
+            }
             return 1
         }
 

@@ -294,6 +294,10 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
         repository.changeStatus(item.id, item.status, to)
     }
 
+    fun complete(item: Intention, outcome: String) = writeChange(item.id, refreshWidget = true) {
+        repository.complete(item.id, item.status, outcome)
+    }
+
     private fun writeChange(id: Long, refreshWidget: Boolean = false, write: suspend () -> Boolean) {
         val previous = state.value.management
         if (previous.busy) return

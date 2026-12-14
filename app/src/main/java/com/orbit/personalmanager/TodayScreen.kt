@@ -322,6 +322,7 @@ private fun DetailPage(
     val item = state.intentions?.find { it.id == id }
     val change = state.management
     var more by rememberSaveable { mutableStateOf(false) }
+    var completing by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -348,6 +349,9 @@ private fun DetailPage(
                 val day = today.days?.find { it.intention.id == id }
                 val summary = summaries?.get(id)
                 if (summaries == null) ReadError(R.string.summary_error, manager::refreshSummaries)
+                if (item.status == IntentionStatus.COMPLETED || item.status == IntentionStatus.ARCHIVED) {
+                    CompletionPanel(item)
+                }
                 if (summary != null) TrackingOverview(summary, item.status, day)
                 if (item.status == IntentionStatus.ACTIVE) {
                     QuickActions(summary?.mode, { play(item) }, { onTimer(item) }, { logModel.log(item, today.date) })
@@ -383,7 +387,8 @@ private fun DetailPage(
                         }
                     }
                 }
-                if (more) MoreActions(item, manager) { more = false }
+                if (more) MoreActions(item, manager, { completing = true }) { more = false }
+                if (completing) CompleteSheet(item, manager) { completing = false }
             }
         }
         TodayMessage(today, manager::refreshToday)
@@ -392,7 +397,7 @@ private fun DetailPage(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MoreActions(item: Intention, manager: IntentionViewModel, dismiss: () -> Unit) {
+private fun MoreActions(item: Intention, manager: IntentionViewModel, complete: () -> Unit, dismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
@@ -408,8 +413,47 @@ private fun MoreActions(item: Intention, manager: IntentionViewModel, dismiss: (
                     IntentionStatus.COMPLETED -> R.string.complete_item
                     IntentionStatus.ARCHIVED -> R.string.archive_item
                 }
-                Action(label) { dismiss(); manager.changeStatus(item, target) }
+                Action(label) {
+                    dismiss()
+                    if (target == IntentionStatus.COMPLETED) complete() else manager.changeStatus(item, target)
+                }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CompleteSheet(item: Intention, manager: IntentionViewModel, dismiss: () -> Unit) {
+    var outcome by rememberSaveable(item.id) { mutableStateOf(item.outcome) }
+    ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.verticalScroll(rememberScrollState()).imePadding()
+            .padding(start = 18.dp, end = 18.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.complete_title, item.title), style = MaterialTheme.typography.titleMedium)
+            SecondaryText(R.string.complete_hint)
+            OutlinedTextField(outcome, { outcome = it }, Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.complete_outcome)) },
+                placeholder = { Text(stringResource(R.string.complete_outcome_example)) }, minLines = 2, maxLines = 6)
+            Button(onClick = { dismiss(); manager.complete(item, outcome) }, Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.complete_item))
+            }
+        }
+    }
+}
+
+/** Final state for completed or archived items: when it ended and what came of it. */
+@Composable
+private fun CompletionPanel(item: Intention) {
+    val finished = item.completedAtMillis
+    if (finished == null && item.outcome.isBlank()) return
+    Panel {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SecondaryText(R.string.completion_heading)
+            if (finished != null) Text(stringResource(R.string.completed_on,
+                Instant.ofEpochMilli(finished).atZone(ZoneId.systemDefault()).format(FullDate)),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(item.outcome.ifBlank { stringResource(R.string.completion_no_outcome) })
         }
     }
 }

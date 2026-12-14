@@ -31,4 +31,11 @@
     <string name="archive_hint">封存後仍能搜尋、查看和恢復。</string>
     <string name="daily_widget_item">%1$s\n%2$s</string>
     <string name="activity_read_error">無法讀取活動紀錄</string>
+    <string name="complete_title">標記完成「%1$s」</string>
+    <string name="complete_hint">完成後會離開今日清單與推薦，所有活動紀錄都會保留，仍可搜尋、回顧，也能隨時重新開啟。</string>
+    <string name="complete_outcome">成果或心得（選填）</string>
+    <string name="complete_outcome_example">例如：已能獨立完成…</string>
+    <string name="completion_heading">最終成果</string>
+    <string name="completed_on">完成於 %1$s</string>
+    <string name="completion_no_outcome">尚未填寫成果。</string>
 </resources>

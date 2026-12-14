@@ -17,7 +17,15 @@ class IntentionRepository(
     }
 
     suspend fun changeStatus(id: Long, from: IntentionStatus, to: IntentionStatus): Boolean {
+        // Completion also records time and outcome, so it only goes through complete().
+        if (to == IntentionStatus.COMPLETED) return false
         return from.canTransitionTo(to) && dao.changeStatus(id, from, to) == 1
+    }
+
+    /** Marks complete with an optional outcome; blank text is stored as empty, never required. */
+    suspend fun complete(id: Long, from: IntentionStatus, outcome: String): Boolean {
+        return from.canTransitionTo(IntentionStatus.COMPLETED) &&
+            dao.complete(id, from, outcome.trim(), clock.millis()) == 1
     }
 
     suspend fun updateDetails(
