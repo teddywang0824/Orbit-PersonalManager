@@ -146,7 +146,7 @@ internal class TodayRepository(
 
     private suspend fun ensureToday(date: LocalDate) {
         val currentZone = zone()
-        if (date != LocalDate.now(clock.withZone(currentZone))) return
+        if (date != logicalDate(clock.millis(), currentZone)) return
         val key = date.toString()
         val active = dao.activeIds()
         val existing = daily.forDate(key).associateBy { it.intentionId }
@@ -171,11 +171,10 @@ internal class DailyCalendar(
     private val clock: Clock,
     private val zone: () -> ZoneId,
 ) {
-    fun date(): LocalDate = LocalDate.now(clock.withZone(zone()))
+    fun date(): LocalDate = logicalDate(clock.millis(), zone())
 
     fun nextDayStartMillis(): Long {
         val currentZone = zone()
-        return LocalDate.now(clock.withZone(currentZone))
-            .plusDays(1).atStartOfDay(currentZone).toInstant().toEpochMilli()
+        return logicalDate(clock.millis(), currentZone).plusDays(1).dayStartMillis(currentZone)
     }
 }

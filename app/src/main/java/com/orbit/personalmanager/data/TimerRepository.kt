@@ -171,7 +171,7 @@ internal fun TimerEntity.asActivity(now: TimerMoment): ActivitySession {
         id = id,
         intentionId = intentionId,
         title = title,
-        localDate = Instant.ofEpochMilli(startedAt).atZone(zone).toLocalDate().toString(),
+        localDate = logicalDate(startedAt, zone).toString(),
         zoneId = zoneId,
         durationSeconds = if (spans.isEmpty() && paused.interrupted) {
             null

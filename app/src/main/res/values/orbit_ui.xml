@@ -14,6 +14,9 @@
     <string name="theme_dark">深色</string>
     <string name="settings_title">設定</string>
     <string name="data_title">資料</string>
+    <string name="day_start_section">時間</string>
+    <string name="day_start_label">每天開始於</string>
+    <string name="day_start_note">晚睡的話，可以設為凌晨 4 點，凌晨的活動仍算前一天。只影響之後的新紀錄與今日畫面，已記錄的活動日期不變。</string>
     <string name="data_note">事項、活動和推薦回饋都保留在這台裝置。推薦和 Insights 可離線使用。</string>
     <string name="review_write_failed">未能儲存這次推薦檢視紀錄</string>
     <string name="recommendations_error">無法讀取推薦設定</string>

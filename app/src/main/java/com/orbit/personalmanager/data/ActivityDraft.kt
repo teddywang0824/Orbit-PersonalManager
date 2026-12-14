@@ -97,8 +97,10 @@ internal fun prepareActivity(
         } else {
             val startTime = activityTime(draft.start) ?: return ActivityPreparation(null, ActivityInputIssue.TIMES)
             val endTime = activityTime(draft.end) ?: return ActivityPreparation(null, ActivityInputIssue.TIMES)
-            val endDate = if (endTime < startTime) date.plusDays(1) else date
-            start = activityMillis(date, startTime, storedZone)
+            // Times before the day start belong to the night after the chosen date.
+            val startDate = date.calendarDateOf(startTime)
+            val endDate = if (endTime < startTime) startDate.plusDays(1) else startDate
+            start = activityMillis(startDate, startTime, storedZone)
                 ?: return ActivityPreparation(null, ActivityInputIssue.TIMES)
             end = activityMillis(endDate, endTime, storedZone)
                 ?: return ActivityPreparation(null, ActivityInputIssue.TIMES)
@@ -147,8 +149,8 @@ internal fun activitiesOverlapOn(date: LocalDate, sessions: List<ActivitySession
     if (sessions.size < 2) return false
     val intervals = sessions.flatMap { session ->
         val zone = ZoneId.of(session.zoneId)
-        val dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli()
-        val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val dayStart = date.dayStartMillis(zone)
+        val dayEnd = date.plusDays(1).dayStartMillis(zone)
         session.recordedIntervals().mapNotNull { (start, end) ->
             val clippedStart = maxOf(start, dayStart)
             val clippedEnd = minOf(end, dayEnd)

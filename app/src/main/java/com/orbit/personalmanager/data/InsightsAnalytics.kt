@@ -158,8 +158,8 @@ private fun hasInsightOverlap(dates: InsightDates, period: List<InsightActivity>
     val intervals = period.flatMap { activity ->
         val session = activity.session
         val zone = ZoneId.of(session.zoneId)
-        val first = dates.first.atStartOfDay(zone).toInstant().toEpochMilli()
-        val end = dates.last.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val first = dates.first.dayStartMillis(zone)
+        val end = dates.last.plusDays(1).dayStartMillis(zone)
         session.recordedIntervals().mapNotNull { (start, stop) ->
             val clippedStart = maxOf(first, start)
             val clippedEnd = minOf(end, stop)

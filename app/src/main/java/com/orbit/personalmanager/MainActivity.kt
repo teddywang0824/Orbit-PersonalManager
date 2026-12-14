@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,7 +33,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.orbit.personalmanager.data.DayStart
 import com.orbit.personalmanager.reminder.ReminderReceiver
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.orbit.personalmanager.reminder.NotificationAccess
 import com.orbit.personalmanager.reminder.TestReminder
 import com.orbit.personalmanager.widget.TodayWidgetProvider
@@ -51,10 +57,14 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
     private var capture by mutableStateOf(false)
     private var appearance by mutableStateOf(Appearance.AUTO)
     private var widgetOpenCount by mutableStateOf(0)
+    private var dayStart by mutableIntStateOf(DayStart.minutes)
+    private var dayWatch: Job? = null
     private val dateChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             viewModel.refreshToday()
             refreshOrbitSurfaces(context)
+            // A clock or zone change invalidates the pending wait for the next day start.
+            watchDayStart()
         }
     }
     private val notificationPermission = registerForActivityResult(
@@ -123,6 +133,14 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
                         appearance = it
                         preferences.edit().putString("theme", it.name).apply()
                     },
+                    dayStart = dayStart,
+                    onDayStart = {
+                        DayStart.save(applicationContext, it)
+                        dayStart = it
+                        viewModel.refreshToday()
+                        refreshOrbitSurfaces(applicationContext)
+                        watchDayStart()
+                    },
                 ) {
                     TestReminderControls(
                         access = notificationAccess,
@@ -180,9 +198,23 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
         }
         ContextCompat.registerReceiver(this, dateChanges, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        watchDayStart()
+    }
+
+    /** The system only announces calendar midnight; a later day start needs its own wake-up while visible. */
+    private fun watchDayStart() {
+        dayWatch?.cancel()
+        dayWatch = lifecycleScope.launch {
+            while (true) {
+                delay((viewModel.nextDayStartMillis() - System.currentTimeMillis()).coerceAtLeast(1_000))
+                viewModel.refreshToday()
+                refreshOrbitSurfaces(applicationContext)
+            }
+        }
     }
 
     override fun onStop() {
+        dayWatch?.cancel()
         unregisterReceiver(dateChanges)
         super.onStop()
     }

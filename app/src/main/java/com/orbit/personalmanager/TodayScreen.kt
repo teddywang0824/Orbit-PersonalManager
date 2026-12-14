@@ -63,6 +63,8 @@ internal fun IntentionScreen(
     onSettings: (Boolean) -> Unit,
     onCapture: (Boolean) -> Unit,
     onAppearance: (Appearance) -> Unit,
+    dayStart: Int,
+    onDayStart: (Int) -> Unit,
     reminderControls: @Composable () -> Unit,
 ) {
     val summaries by manager.summaries.collectAsStateWithLifecycle()
@@ -124,7 +126,8 @@ internal fun IntentionScreen(
                         state.sessions.mapNotNull { it.intentionId }.toSet()
                             .takeIf { state.activitiesLoaded && !state.activitiesFailed },
                         change.busy, { endedOpen = false }, onOpen, manager::openPolicies, manager::deleteFinished)
-                    settings -> SettingsPage(appearance, onAppearance, { onSettings(false) }, reminderControls,
+                    settings -> SettingsPage(appearance, onAppearance, dayStart, onDayStart, { onSettings(false) },
+                        reminderControls,
                         all.count { it.status.ended }) { endedOpen = true }
                     else -> holder.SaveableStateProvider(page.name) {
                         when (page) {
@@ -573,6 +576,8 @@ private fun Action(label: Int, onClick: () -> Unit) {
 private fun SettingsPage(
     appearance: Appearance,
     onAppearance: (Appearance) -> Unit,
+    dayStart: Int,
+    onDayStart: (Int) -> Unit,
     back: () -> Unit,
     reminders: @Composable () -> Unit,
     endedCount: Int,
@@ -598,6 +603,7 @@ private fun SettingsPage(
                 }
             }
         }
+        DayStartSetting(dayStart, onDayStart)
         com.orbit.personalmanager.reminder.ReminderSettingsPanel()
         var showTest by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { showTest = !showTest }) {
@@ -759,3 +765,34 @@ private fun TodayMessage(today: TodayScreenState, onRetry: () -> Unit) {
     if (today.readFailed) ReadError(R.string.today_read_failed, onRetry)
     today.message?.let { StatusMessage(it) }
 }
+
+/** "每天開始於": lets a late night count as the same day. Only new records and today's view follow a change. */
+@Composable
+private fun DayStartSetting(minutes: Int, onChange: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    SectionHeading(R.string.day_start_section)
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = true }
+        .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.day_start_label))
+            Text(stringResource(R.string.day_start_note), style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        // The menu is anchored to the value so the choices open next to what they change.
+        Box {
+            Text(dayStartText(minutes), color = colors.primary, fontWeight = FontWeight.Medium)
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            com.orbit.personalmanager.data.DayStart.choices.forEach { option ->
+                    DropdownMenuItem(text = { Text(dayStartText(option)) }, onClick = {
+                        open = false
+                        if (option != minutes) onChange(option)
+                    })
+                }
+            }
+        }
+    }
+}
+
+private fun dayStartText(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)

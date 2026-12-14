@@ -1,5 +1,9 @@
 package com.orbit.personalmanager.reminder
 
+import java.time.LocalTime
+import com.orbit.personalmanager.data.logicalDate
+import com.orbit.personalmanager.data.dayStartMillis
+import com.orbit.personalmanager.data.calendarDateOf
 import com.orbit.personalmanager.data.ActivitySession
 import com.orbit.personalmanager.data.DailyProgress
 import com.orbit.personalmanager.data.PolicyEntity
@@ -27,7 +31,9 @@ internal data class ReminderRule(
     val fingerprint: String
         get() = "$localMinute:$weekdays:${condition.name}:${idleDays ?: 0}"
 
-    fun trigger(day: ReminderDay, eligibleSince: Long): Long? = day.atMinute(localMinute).takeIf {
+    // A clock time earlier than the day start belongs to the night after the Orbit day's date.
+    fun trigger(day: ReminderDay, eligibleSince: Long): Long? = day.atMinute(localMinute,
+        day.date.calendarDateOf(LocalTime.ofSecondOfDay(localMinute * 60L))).takeIf {
         it >= eligibleSince && weekdays and (1 shl (day.date.dayOfWeek.value - 1)) != 0
     }
 }
@@ -42,9 +48,10 @@ internal fun PolicyEntity.reminderRules(): List<ReminderRule> = buildList {
 }
 
 internal class ReminderDay(val now: Long, val zone: ZoneId) {
-    val date: LocalDate = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val date: LocalDate = logicalDate(now, zone)
     val key: String = date.toString()
-    val midnight: Long = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+    /** End of this Orbit day; local midnight unless the user moved the day start. */
+    val midnight: Long = date.plusDays(1).dayStartMillis(zone)
 
     fun snoozeTime(): Long? = (now + 15 * REMINDER_MINUTE).takeIf { it < midnight }
 
@@ -77,9 +84,10 @@ internal class ReminderDay(val now: Long, val zone: ZoneId) {
         val local = Instant.ofEpochMilli(at).atZone(zone)
         val minute = local.hour * 60 + local.minute
         return when {
-            start < end && minute in start until end -> atMinute(end, after = at)
-            start > end && minute < end -> atMinute(end, after = at)
-            start > end && minute >= start -> atMinute(end, date.plusDays(1), after = at)
+            // Quiet hours are plain clock times, so they use the calendar date, not the Orbit day.
+            start < end && minute in start until end -> atMinute(end, local.toLocalDate(), after = at)
+            start > end && minute < end -> atMinute(end, local.toLocalDate(), after = at)
+            start > end && minute >= start -> atMinute(end, local.toLocalDate().plusDays(1), after = at)
             else -> null
         }
     }
@@ -107,7 +115,7 @@ internal fun ReminderRule.message(
     progress: DailyProgress?,
 ): String? {
     if (idleDays != null) {
-        val created = Instant.ofEpochMilli(createdAt).atZone(day.zone).toLocalDate()
+        val created = logicalDate(createdAt, day.zone)
         val since = ChronoUnit.DAYS.between(lastActivity ?: created, day.date)
         if (since < idleDays) return null
         return if (lastActivity == null) "尚無活動紀錄。想回來看看這件事嗎？"

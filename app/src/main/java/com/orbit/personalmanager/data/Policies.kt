@@ -178,7 +178,7 @@ abstract class PolicyDao {
     abstract suspend fun effectiveVersions(date: String): List<DailyPolicyVersion>
 
     @Transaction
-    open suspend fun save(policy: PolicyEntity, today: LocalDate = LocalDate.now()) {
+    open suspend fun save(policy: PolicyEntity, today: LocalDate = logicalDate(System.currentTimeMillis(), java.time.ZoneId.systemDefault())) {
         val issues = policy.validationIssues()
         require(issues.isEmpty()) { "Invalid policy settings: $issues" }
         val tomorrow = today.plusDays(1)

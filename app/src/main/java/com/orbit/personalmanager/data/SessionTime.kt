@@ -4,6 +4,7 @@ import java.math.BigInteger
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /** Half-open wall-clock intervals. Timers omit pauses and keep a single session ID. */
 fun ActivitySession.recordedIntervals(): List<Pair<Long, Long>> {
@@ -23,8 +24,8 @@ fun ActivitySession.recordedIntervals(): List<Pair<Long, Long>> {
 fun ActivitySession.occurredAtMillis(): Long = startMillis
     ?: LocalDate.parse(localDate).atStartOfDay(ZoneId.of(zoneId)).toInstant().toEpochMilli()
 
-/** Split on actual local midnights. Do not invent times for date-only entries. */
-fun ActivitySession.dailySeconds(): Map<LocalDate, Long?> {
+/** Split on Orbit day starts (local midnight by default). Do not invent times for date-only entries. */
+fun ActivitySession.dailySeconds(offset: Int = DayStart.minutes): Map<LocalDate, Long?> {
     val date = LocalDate.parse(localDate)
     val seconds = durationSeconds
     val spans = recordedIntervals()
@@ -34,12 +35,19 @@ fun ActivitySession.dailySeconds(): Map<LocalDate, Long?> {
     for ((start, end) in spans) {
         var cursor = start
         while (cursor < end) {
-            val day = Instant.ofEpochMilli(cursor).atZone(zone).toLocalDate()
-            val midnight = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            val day = logicalDate(cursor, zone, offset)
+            val midnight = day.plusDays(1).dayStartMillis(zone, offset)
             val next = minOf(end, midnight)
             millis[day] = (millis[day] ?: 0L) + (next - cursor)
             cursor = next
         }
+    }
+    // The saved date wins: changing the day start later must not move an existing activity to another day.
+    val shift = ChronoUnit.DAYS.between(millis.firstKey(), date)
+    if (shift != 0L) {
+        val moved = millis.mapKeys { it.key.plusDays(shift) }
+        millis.clear()
+        millis.putAll(moved)
     }
     if (seconds == null) return millis.mapValues { null }
     if (millis.size == 1) return mapOf(millis.firstKey() to seconds)

@@ -1,5 +1,7 @@
 package com.orbit.personalmanager
 
+import com.orbit.personalmanager.data.logicalDate
+import com.orbit.personalmanager.data.dayStartMillis
 import com.orbit.personalmanager.data.ActivitySession
 import com.orbit.personalmanager.data.Intention
 import com.orbit.personalmanager.data.IntentionStatus
@@ -96,7 +98,7 @@ private fun RecommendationInput.evaluate(
 ): Recommendation {
     val occurrences = sessions.mapNotNull { it.occurrenceThrough(date) }
     val latest = occurrences.maxWithOrNull(OccurrenceOrder)
-    val reference = latest?.date ?: Instant.ofEpochMilli(intention.createdAtMillis).atZone(zone).toLocalDate()
+    val reference = latest?.date ?: logicalDate(intention.createdAtMillis, zone)
     val daysSinceReference = ChronoUnit.DAYS.between(reference, date).coerceAtLeast(0L)
     val daysToDeadline = deadline?.let { ChronoUnit.DAYS.between(date, it) }
     val staleness = (daysSinceReference.toDouble() / reviewIntervalDays.coerceAtLeast(1)).coerceAtMost(1.0)
@@ -137,10 +139,10 @@ private fun ActivitySession.occurrenceThrough(date: LocalDate): ActivityOccurren
     if (intervals.isEmpty()) return ActivityOccurrence(this, recordedDate)
 
     val recordedZone = ZoneId.of(zoneId)
-    val dayEnd = date.plusDays(1).atStartOfDay(recordedZone).toInstant().toEpochMilli()
+    val dayEnd = date.plusDays(1).dayStartMillis(recordedZone)
     val lastMillis = intervals.asSequence().filter { (start, _) -> start < dayEnd }
         .maxOfOrNull { (_, end) -> minOf(end, dayEnd) - 1 } ?: return null
-    val lastDate = Instant.ofEpochMilli(lastMillis).atZone(recordedZone).toLocalDate()
+    val lastDate = logicalDate(lastMillis, recordedZone)
     return ActivityOccurrence(this, lastDate)
 }
 

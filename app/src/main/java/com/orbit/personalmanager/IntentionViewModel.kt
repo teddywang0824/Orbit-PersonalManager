@@ -166,6 +166,8 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun decisions(id: Long, date: LocalDate) = todayRepository.observeDecisions(date, id)
 
+    fun nextDayStartMillis(): Long = todayRepository.nextDayStartMillis()
+
     fun refreshToday() {
         val date = todayRepository.date()
         if (date == mutableToday.value.date && todayObservation?.isActive == true) return

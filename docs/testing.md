@@ -1,5 +1,15 @@
 # Android 測試紀錄
 
+## 每天開始於｜2026-12-15
+
+對應 SPEC §529（擴充）、DAY-06、ACT-04，參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)。
+
+- `.\gradlew.bat --offline --max-workers=2 assembleDebug lintDebug testDebugUnitTest` 成功，102/102 通過。新增 `DayBoundaryTest` 6 項：凌晨歸屬、今日與下次換日、跨午夜計時的切分、改設定不移動已存活動、補登凌晨時間、日界前的提醒時間。Lint 0 errors、13 warnings、5 hints，與之前相同。
+- 模擬器（GMT）：在設定選 04:00，`orbit_settings.xml` 存為 240。以 root 關閉自動時間、把時鐘調到 12/15 01:30，今日頁與 Widget 都顯示 12/14 週一。
+- 前景換日：App 保持在前景，時鐘調到 12/15 03:59:40 時顯示 12/14，04:00:12 自動換成 12/15 週二，不需要切換畫面。
+- 驗證後已改回：日界 00:00、外觀「淺色」、自動時間開啟、adb 回到非 root。時鐘調到 12/15 期間，App 為 12/15 建立了 1 筆每日快照，這和真正到 12/15 時會建立的內容相同，保留未刪。
+- 實機未驗證：手機在這次測試前已中斷 USB 連線，新版尚未安裝到手機。
+
 ## 今日清單顯示距上次活動｜2026-12-14
 
 對應 REC-01、SPEC §2、DAY-03，參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)。

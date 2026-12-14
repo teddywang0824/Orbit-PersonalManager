@@ -1,5 +1,8 @@
 package com.orbit.personalmanager.reminder
 
+import java.time.ZoneId
+import com.orbit.personalmanager.data.logicalDate
+import com.orbit.personalmanager.data.dayStartMillis
 import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
@@ -66,9 +69,8 @@ internal class ReminderPlatform(private val context: Context) {
 
     fun post(id: Long, date: LocalDate, title: String, message: String): Boolean {
         val now = ZonedDateTime.now()
-        if (date != now.toLocalDate() || !available()) return false
-        val nextDay = date.plusDays(1).atStartOfDay(now.zone)
-        val timeout = Duration.between(now, nextDay).toMillis().coerceAtLeast(1)
+        if (date != logicalDate(now.toInstant().toEpochMilli(), now.zone) || !available()) return false
+        val timeout = (date.plusDays(1).dayStartMillis(now.zone) - now.toInstant().toEpochMilli()).coerceAtLeast(1)
         val target = Uri.parse("orbit://reminder/$id/$date")
         val open = Intent(context, MainActivity::class.java)
             .setAction(OPEN_REMINDER)
@@ -186,7 +188,7 @@ class ReminderReceiver : BroadcastReceiver() {
         ) {
             val app = context.applicationContext
             enqueue(app, onDone) {
-                if (date != LocalDate.now()) return@enqueue
+                if (date != logicalDate(System.currentTimeMillis(), ZoneId.systemDefault())) return@enqueue
                 if (shouldSnooze) snooze(id, date) else mute(id, date)
                 try {
                     refresh()
