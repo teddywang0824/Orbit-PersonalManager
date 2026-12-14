@@ -87,6 +87,15 @@ internal fun IntentionScreen(
         }
         manager.clearCaptureResult()
     }
+    val checked by manager.quickCompleted.collectAsStateWithLifecycle()
+    val oneOffIds by manager.oneOffIds.collectAsStateWithLifecycle()
+    val checkedText = checked?.let { stringResource(R.string.checked_off, it.title) }
+    val undo = stringResource(R.string.undo)
+    LaunchedEffect(checked) {
+        val item = checked ?: return@LaunchedEffect
+        val result = snack.showSnackbar(checkedText!!, undo, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) manager.undoQuickComplete(item) else manager.clearQuickCompleted()
+    }
     LaunchedEffect(widgetOpenCount, page, detailId, settings) {
         snack.currentSnackbarData?.dismiss()
     }
@@ -110,7 +119,8 @@ internal fun IntentionScreen(
                                 else -> Column {
                                     if (summaries == null) ReadError(R.string.summary_error, manager::refreshSummaries)
                                     if (state.activitiesFailed) ReadError(R.string.activity_read_error, manager::observeActivities)
-                                    IntentionsList(all, summaries.orEmpty(), dailyIds, onOpen, manager::openPolicies) {
+                                    IntentionsList(all, summaries.orEmpty(), dailyIds, onOpen, manager::openPolicies,
+                                        oneOffIds, manager::quickComplete, change.busy) {
                                         changeMembership(it, true)
                                     }
                                 }
@@ -205,6 +215,7 @@ private fun TodayPage(
     var showAll by rememberSaveable(today.date) { mutableStateOf(false) }
     var expanded by rememberSaveable(today.date) { mutableStateOf(false) }
     val suggestions = rememberSuggestions(state, today, manager)
+    val oneOffIds by manager.oneOffIds.collectAsStateWithLifecycle()
     val recent = remember(state.intentions, daily) {
         val ids = daily.map { it.intention.id }.toSet()
         state.intentions.orEmpty().asSequence()
@@ -241,7 +252,9 @@ private fun TodayPage(
         }
         if (!today.readFailed) {
             items(if (showAll) pending else pending.take(3), key = { "today-${today.date}-${it.intention.id}" }) { item ->
-                DailyRow(item, today, manager, logModel, onTimer, play) { open(item.intention.id) }
+                val oneOff = canCheckOff(item.intention, oneOffIds)
+                DailyRow(item, today, manager, logModel, onTimer, play, { open(item.intention.id) },
+                    if (oneOff) {{ manager.quickComplete(item.intention) }} else null)
             }
             if (pending.size > 3) item {
                 TextButton(onClick = { showAll = !showAll }) {
@@ -585,6 +598,7 @@ private fun CaptureSheet(state: IntentionScreenState, manager: IntentionViewMode
     val busy by rememberUpdatedState(state.saving)
     val focus = remember { FocusRequester() }
     val canSave = !busy && state.title.isNotBlank()
+    var oneOff by rememberSaveable { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = dismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true) { it != SheetValue.Hidden || !busy },
@@ -602,10 +616,13 @@ private fun CaptureSheet(state: IntentionScreenState, manager: IntentionViewMode
                 label = { Text(stringResource(R.string.intention_title)) },
                 enabled = !busy, shape = RoundedCornerShape(12.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (canSave) manager.saveTitle() }),
+                keyboardActions = KeyboardActions(onDone = { if (canSave) manager.saveTitle(oneOff) }),
             )
+            // Optional preset only; capture still needs nothing but a title (INT-01).
+            FilterChip(selected = oneOff, onClick = { oneOff = !oneOff }, enabled = !busy,
+                label = { Text(stringResource(R.string.capture_one_off)) })
             if (state.saveMessage == R.string.intention_save_failed) StatusMessage(state.saveMessage)
-            Button(onClick = manager::saveTitle, modifier = Modifier.fillMaxWidth(), enabled = canSave,
+            Button(onClick = { manager.saveTitle(oneOff) }, modifier = Modifier.fillMaxWidth(), enabled = canSave,
                 shape = RoundedCornerShape(12.dp)) {
                 Text(stringResource(if (busy) R.string.intention_saving else R.string.capture_submit))
             }

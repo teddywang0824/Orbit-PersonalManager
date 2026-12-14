@@ -38,6 +38,7 @@ internal fun DailyRow(
     timer: (Intention?) -> Unit,
     play: (Intention) -> Unit,
     open: (() -> Unit)? = null,
+    checkOff: (() -> Unit)? = null,
 ) {
     val item = day.intention
     val colors = MaterialTheme.colorScheme
@@ -73,7 +74,9 @@ internal fun DailyRow(
         Row(Modifier.fillMaxWidth()
             .background(if (day.pending) colors.surface else colors.surfaceVariant, RoundedCornerShape(12.dp))
             .then(if (open != null) Modifier.clickable(onClick = open) else Modifier)
-            .padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            .padding(start = if (checkOff != null && day.pending) 0.dp else 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (checkOff != null && day.pending) CheckOffBox(item.title, enabled, checkOff)
             Column(Modifier.weight(1f).padding(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!isDetail) Text(item.title, fontWeight = FontWeight.Medium, maxLines = 2,
@@ -238,4 +241,12 @@ internal fun SessionHistory(sessions: List<ActivitySession>, date: LocalDate?, e
         }
         if (records.size > count) TextButton(onClick = { count += 10 }) { Text("顯示更多紀錄") }
     }
+}
+
+/** Leading checkbox for one-off items. It completes the whole item, not just today; undo is offered. */
+@Composable
+internal fun CheckOffBox(title: String, enabled: Boolean, onCheck: () -> Unit) {
+    val label = stringResource(R.string.check_off_for, title)
+    Checkbox(checked = false, onCheckedChange = { if (it) onCheck() }, enabled = enabled,
+        modifier = Modifier.semantics { contentDescription = label })
 }

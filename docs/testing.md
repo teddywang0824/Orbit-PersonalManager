@@ -1,5 +1,16 @@
 # Android 測試紀錄
 
+## 一次性事項直接打勾｜2026-12-14
+
+對應 INT-01、INT-03，SPEC §25 P0「一次性事項完成機制」，參見[決策 0010](decisions/0010-completion-and-deletion.md)。
+
+- `.\gradlew.bat --offline --max-workers=2 assembleDebug lintDebug testDebugUnitTest` 成功，93/93 通過（新增 CheckOffTest 2 項）。Lint 0 errors、13 warnings、5 hints，與之前相同。
+- 快速新增勾選「一次性事項」，建立 #16 OrbitOneOffMilk。intention_policies 的 tracking_mode 為 COMPLETION，另有 2026-12-15 生效的每日版本。
+- 第一版以當日策略版本判斷，結果新事項當天沒有勾選框，已改為依目前儲存的策略判斷。重裝後只有 #16 顯示勾選框，其他事項沒有。
+- 在 Intentions 打勾後，Room 讀回 COMPLETED 並寫入 completed_at，提示列顯示「已完成「OrbitOneOffMilk」· 復原」。第一次在提示消失後才點復原，沒有作用，符合預期；第二次在提示內點擊，讀回 ACTIVE，completed_at 為 NULL。
+- 加入今日後，今日清單的列首出現勾選框。打勾後，今日待進行從 3 項變為 2 項，桌面 Widget 也更新為「待進行 2 項」。
+- 尚未驗證：TalkBack 朗讀、深色模式下的勾選框外觀、實體手機。
+
 ## 原型差異：右滑略過、完成心得、永久刪除｜2026-12-14
 
 對應 DAY-04、INT-03、INT-07，SPEC §8 刪除策略。參見[決策 0010](decisions/0010-completion-and-deletion.md)。

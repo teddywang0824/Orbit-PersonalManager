@@ -96,3 +96,7 @@ internal fun recentWeek(today: LocalDate, sessions: List<ActivitySession>): List
         DayEffort(day, values.filterNotNull().takeIf { it.isNotEmpty() }?.sum(), values.count { it == null })
     }
 }
+
+/** One-off items (Completion tracking) can be checked off straight from a list; others complete via More. */
+internal fun canCheckOff(item: Intention, oneOffIds: Set<Long>): Boolean =
+    item.status == IntentionStatus.ACTIVE && item.id in oneOffIds

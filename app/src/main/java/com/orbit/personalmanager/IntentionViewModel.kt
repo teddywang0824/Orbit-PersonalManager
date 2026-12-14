@@ -16,11 +16,15 @@ import com.orbit.personalmanager.data.IntentionRepository
 import com.orbit.personalmanager.data.IntentionStatus
 import com.orbit.personalmanager.data.PolicyEntity
 import com.orbit.personalmanager.data.TodayRepository
+import com.orbit.personalmanager.data.TrackingMode
+import androidx.room.withTransaction
 import com.orbit.personalmanager.data.RecommendationAction
 import com.orbit.personalmanager.data.RecommendationFeedbackRepository
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.withContext
@@ -66,6 +70,18 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
     private val recommendationDao = IntentionDatabase.get(application).recommendations()
     internal val snapshots = recommendationDao.observeDailySnapshots()
     internal val recommendationPolicies = recommendationDao.observePolicies()
+
+    /**
+     * IDs whose current tracking mode is Completion. Checking off is a lifecycle action, so it follows the
+     * saved setting at once rather than the daily version, which only changes tomorrow.
+     */
+    internal val oneOffIds = recommendationPolicies
+        .map { list -> list.filter { it.trackingMode == TrackingMode.COMPLETION }.map { it.intentionId }.toSet() }
+        .catch { failure ->
+            if (failure !is SQLiteException && failure !is IllegalStateException) throw failure
+            emit(emptySet())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
     internal fun addRecommendation(date: LocalDate, item: Recommendation) = writeToday(date) {
         feedback.addToToday(date, item.intention.id, item.codes())
@@ -213,14 +229,19 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun saveTitle() {
+    /** [oneOff] only presets the Completion tracking mode so the item can be checked off from lists. */
+    fun saveTitle(oneOff: Boolean = false) {
         val current = mutableState.value
         if (current.saving || current.title.isBlank()) return
 
         mutableState.update { it.copy(saving = true, saveMessage = null) }
         viewModelScope.launch {
             try {
-                val id = repository.create(current.title)
+                val id = IntentionDatabase.get(getApplication()).withTransaction {
+                    repository.create(current.title).also { id ->
+                        if (oneOff) policies.save(PolicyEntity(id, trackingMode = TrackingMode.COMPLETION), todayRepository.date())
+                    }
+                }
                 mutableState.update { it.copy(title = "", createdId = id, saveMessage = R.string.intention_saved) }
             } catch (_: SQLiteException) {
                 showSaveFailure()
@@ -298,6 +319,26 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun complete(item: Intention, outcome: String) = writeChange(item.id, refreshWidget = true) {
         repository.complete(item.id, item.status, outcome)
+    }
+
+    private val mutableQuickCompleted = MutableStateFlow<Intention?>(null)
+
+    /** The item last checked off from a list, offered for undo until the snackbar goes away. */
+    val quickCompleted = mutableQuickCompleted.asStateFlow()
+
+    /** One-tap completion for one-off items; keeps any outcome written earlier. */
+    fun quickComplete(item: Intention) = writeChange(item.id, refreshWidget = true) {
+        repository.complete(item.id, item.status, item.outcome).also { if (it) mutableQuickCompleted.value = item }
+    }
+
+    /** Undo reopens the item; reopening clears completed_at, which a brand-new completion just set. */
+    fun undoQuickComplete(item: Intention) {
+        mutableQuickCompleted.value = null
+        changeStatus(item.copy(status = IntentionStatus.COMPLETED), IntentionStatus.ACTIVE)
+    }
+
+    fun clearQuickCompleted() {
+        mutableQuickCompleted.value = null
     }
 
     /** Permanent delete after explicit confirmation; [onDeleted] runs only once the transaction commits. */

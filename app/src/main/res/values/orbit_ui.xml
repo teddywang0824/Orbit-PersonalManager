@@ -52,4 +52,8 @@
     <string name="delete_archive_instead">改為封存</string>
     <string name="delete_records_unknown_count">另有 %1$d 筆時長未知。</string>
     <string name="delete_timer_running">這個事項正在計時，請先停止計時再刪除。</string>
+    <string name="check_off_for">標記完成「%1$s」</string>
+    <string name="checked_off">已完成「%1$s」</string>
+    <string name="undo">復原</string>
+    <string name="capture_one_off">一次性事項，可在清單直接打勾完成</string>
 </resources>

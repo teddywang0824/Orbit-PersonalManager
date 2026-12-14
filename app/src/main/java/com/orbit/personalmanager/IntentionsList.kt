@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -69,6 +71,9 @@ internal fun IntentionsList(
     todayIds: Set<Long>?,
     onOpen: (Long) -> Unit,
     onManage: (Long) -> Unit,
+    oneOffIds: Set<Long>,
+    onCheck: (Intention) -> Unit,
+    checking: Boolean,
     onAdd: (Long) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -220,6 +225,10 @@ internal fun IntentionsList(
                     focus.clearFocus()
                     onManage(intention.id)
                 },
+                onCheck = if (canCheckOff(intention, oneOffIds)) {
+                    { onCheck(intention) }
+                } else null,
+                checking = checking,
                 onAdd = { onAdd(intention.id) },
             )
             if (!last) HorizontalDivider()
@@ -238,6 +247,8 @@ private fun IntentionListRow(
     todayIds: Set<Long>?,
     onOpen: () -> Unit,
     onManage: () -> Unit,
+    onCheck: (() -> Unit)?,
+    checking: Boolean,
     onAdd: () -> Unit,
 ) {
     val manage by rememberUpdatedState(onManage)
@@ -272,6 +283,10 @@ private fun IntentionListRow(
                 .heightIn(min = 64.dp).padding(end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (onCheck != null) {
+                Spacer(Modifier.width(4.dp))
+                CheckOffBox(intention.title, !checking, onCheck)
+            }
             Column(
                 Modifier.weight(1f).clickable(onClick = onOpen)
                     .semantics {
@@ -280,7 +295,7 @@ private fun IntentionListRow(
                             true
                         })
                     }
-                    .padding(start = 14.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+                    .padding(start = if (onCheck != null) 0.dp else 14.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(intention.title, style = MaterialTheme.typography.titleMedium)
