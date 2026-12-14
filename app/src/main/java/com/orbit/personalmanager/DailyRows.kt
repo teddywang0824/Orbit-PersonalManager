@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.catch
 
 internal val DailyItem.pending get() = disposition == Disposition.OPEN && !reached
 
+private val SkipReasons = listOf("臨時有事", "有點累", "改天再說")
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun DailyRow(
@@ -44,18 +46,20 @@ internal fun DailyRow(
     val swipe = rememberSwipeToDismissBoxState(
         positionalThreshold = { it * .4f },
         confirmValueChange = {
-            if (it == SwipeToDismissBoxValue.EndToStart) skip = true
+            if (it == SwipeToDismissBoxValue.StartToEnd) skip = true
             it == SwipeToDismissBoxValue.Settled
         },
     )
+    // Swipe right to skip, matching the prototype and the Intentions list's swipe-right gesture.
     SwipeToDismissBox(
         state = swipe,
-        enableDismissFromStartToEnd = false,
-        enableDismissFromEndToStart = day.pending && enabled,
+        enableDismissFromStartToEnd = day.pending && enabled,
+        enableDismissFromEndToStart = false,
         modifier = Modifier.padding(vertical = 4.dp),
         backgroundContent = {
-            if (day.pending) Box(Modifier.fillMaxSize().clearAndSetSemantics {}.padding(12.dp),
-                contentAlignment = Alignment.CenterEnd) { Text("今天先不做") }
+            if (day.pending) Box(Modifier.fillMaxSize().clearAndSetSemantics {}
+                .background(colors.primary, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart) { Text("今天先不做", color = colors.onPrimary) }
         },
     ) {
         val isDetail = open == null
@@ -129,6 +133,14 @@ internal fun DailyRow(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("「${item.title}」會移到今日歷史，保留已記錄的進度。今天仍可恢復。")
+                    // Quick reasons only fill the optional field; skipping never requires one.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SkipReasons.forEach { option ->
+                            FilterChip(selected = reason == option, onClick = {
+                                reason = if (reason == option) "" else option
+                            }, label = { Text(option) })
+                        }
+                    }
                     OutlinedTextField(reason, { reason = it }, label = { Text("原因（選填）") }, maxLines = 3)
                 }
             },

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="today_screen_title">今日</string>
-    <string name="today_screen_count">%1$d 項</string>
+    <string name="today_screen_count">向右滑可略過 · %1$d 項</string>
     <string name="today_screen_empty">今天還沒有安排。</string>
 </resources>
