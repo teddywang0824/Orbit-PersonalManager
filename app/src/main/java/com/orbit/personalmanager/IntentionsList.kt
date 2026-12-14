@@ -77,31 +77,21 @@ internal fun IntentionsList(
     oneOffIds: Set<Long>,
     onCheck: (Intention) -> Unit,
     checking: Boolean,
-    withActivity: Set<Long>?,
-    onCleanup: (List<Intention>) -> Unit,
     onAdd: (Long) -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var status by rememberSaveable { mutableStateOf<IntentionStatus?>(null) }
-    // Default view: active and paused items; completed and archived wait in a collapsed section below.
-    var current by rememberSaveable { mutableStateOf(true) }
-    var showEnded by rememberSaveable { mutableStateOf(false) }
-    var cleanup by rememberSaveable { mutableStateOf(false) }
+    // Completed and archived items live under Settings, so this list only ever shows current ones.
+    val current = remember(intentions) { intentions.filterNot { it.status.ended } }
     var tag by rememberSaveable { mutableStateOf<String?>(null) }
     var sort by rememberSaveable { mutableStateOf(IntentionSort.CREATED_AT) }
     var recurringOnly by rememberSaveable { mutableStateOf(false) }
     var withoutActivityOnly by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    val tags = remember(intentions) { intentions.flatMap { it.tags }.distinct().sorted() }
-    val filtered = remember(intentions, summaries, query, status, tag, recurringOnly, withoutActivityOnly) {
-        filterIntentions(intentions, query, status, tag, summaries, recurringOnly, withoutActivityOnly)
-    }
-    val results = remember(filtered, summaries, sort, current) {
-        sortIntentions(if (current) filtered.filterNot { it.status.ended } else filtered, summaries, sort)
-    }
-    val ended = remember(filtered, current) { if (current) sortEnded(filtered.filter { it.status.ended }) else emptyList() }
-    val removable = remember(intentions, oneOffIds, withActivity) {
-        withActivity?.let { cleanupCandidates(intentions, oneOffIds, it) }.orEmpty()
+    val tags = remember(current) { current.flatMap { it.tags }.distinct().sorted() }
+    val results = remember(current, summaries, query, status, tag, sort, recurringOnly, withoutActivityOnly) {
+        sortIntentions(filterIntentions(current, query, status, tag, summaries, recurringOnly, withoutActivityOnly),
+            summaries, sort)
     }
     val titleCounts = remember(intentions) { intentions.groupingBy { it.title }.eachCount() }
     val focus = LocalFocusManager.current
@@ -180,25 +170,13 @@ internal fun IntentionsList(
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        IntentionFilterChip(
-                            selected = current,
-                            onClick = {
-                                current = true
-                                status = null
-                                listState.requestScrollToItem(0)
-                            },
-                            label = stringResource(R.string.intentions_list_current),
-                        )
-                    }
-                    items(listOf(null) + IntentionStatus.entries) { option ->
+                    items(listOf(null, IntentionStatus.ACTIVE, IntentionStatus.PAUSED)) { option ->
                         val label = if (option == null) {
                             stringResource(R.string.intentions_list_all)
                         } else statusLabel(option)
                         IntentionFilterChip(
-                            selected = !current && option == status,
+                            selected = option == status,
                             onClick = {
-                                current = false
                                 status = option
                                 listState.requestScrollToItem(0)
                             },
@@ -220,7 +198,7 @@ internal fun IntentionsList(
             item(key = "list-empty") {
                 val emptyLabel = when {
                     intentions.isEmpty() -> R.string.intentions_list_empty
-                    current && ended.isNotEmpty() && query.isBlank() -> R.string.intentions_list_no_current
+                    current.isEmpty() -> R.string.intentions_list_no_current
                     summaries.isEmpty() && (recurringOnly || withoutActivityOnly) -> R.string.intentions_list_summary_loading
                     else -> R.string.intentions_list_no_results
                 }
@@ -261,43 +239,74 @@ internal fun IntentionsList(
             )
             if (!last) HorizontalDivider()
         }
-        if (ended.isNotEmpty()) {
-            item(key = "ended-toggle") {
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { showEnded = !showEnded }) {
-                        Text(stringResource(if (showEnded) R.string.intentions_list_ended_hide
-                            else R.string.intentions_list_ended_show, ended.size))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    if (showEnded && removable.isNotEmpty()) {
-                        TextButton(onClick = { cleanup = true }, enabled = !checking) {
-                            Text(stringResource(R.string.cleanup_action, removable.size))
-                        }
+    }
+}
+
+/**
+ * Completed and archived intentions, reached from Settings so they stay out of everyday views. History is
+ * kept; the only bulk action removes completed one-off items that never had any activity.
+ */
+@Composable
+internal fun EndedIntentions(
+    intentions: List<Intention>,
+    summaries: Map<Long, IntentionSummary>,
+    oneOffIds: Set<Long>,
+    withActivity: Set<Long>?,
+    busy: Boolean,
+    back: () -> Unit,
+    onOpen: (Long) -> Unit,
+    onManage: (Long) -> Unit,
+    onCleanup: (List<Intention>) -> Unit,
+) {
+    var cleanup by rememberSaveable { mutableStateOf(false) }
+    val ended = remember(intentions) { sortEnded(intentions.filter { it.status.ended }) }
+    val removable = remember(intentions, oneOffIds, withActivity) {
+        withActivity?.let { cleanupCandidates(intentions, oneOffIds, it) }.orEmpty()
+    }
+    val titleCounts = remember(intentions) { intentions.groupingBy { it.title }.eachCount() }
+    LazyColumn(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        item(key = "ended-header") {
+            Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconControl(Symbol.BACK, R.string.back, back)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.ended_title), Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge)
+                }
+                Text(stringResource(R.string.ended_hint), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (removable.isNotEmpty()) {
+                    TextButton(onClick = { cleanup = true }, enabled = !busy) {
+                        Text(stringResource(R.string.cleanup_action, removable.size))
                     }
                 }
             }
-            if (showEnded) itemsIndexed(ended, key = { _, intention -> "ended-${intention.id}" }) { index, intention ->
-                val last = index == ended.lastIndex
-                val top = if (index == 0) 16.dp else 0.dp
-                val bottom = if (last) 16.dp else 0.dp
-                IntentionListRow(
-                    modifier = Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)),
-                    intention = intention,
-                    summary = summaries[intention.id],
-                    duplicate = titleCounts.getValue(intention.title) > 1,
-                    showDescription = false,
-                    todayIds = todayIds,
-                    onOpen = {
-                        focus.clearFocus()
-                        onOpen(intention.id)
-                    },
-                    onManage = { onManage(intention.id) },
-                    onCheck = null,
-                    checking = checking,
-                    onAdd = {},
-                )
-                if (!last) HorizontalDivider()
-            }
+        }
+        if (ended.isEmpty()) item(key = "ended-empty") {
+            Text(stringResource(R.string.ended_empty), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium)
+        }
+        itemsIndexed(ended, key = { _, intention -> intention.id }) { index, intention ->
+            val last = index == ended.lastIndex
+            val top = if (index == 0) 16.dp else 0.dp
+            val bottom = if (last) 16.dp else 0.dp
+            IntentionListRow(
+                modifier = Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)),
+                intention = intention,
+                summary = summaries[intention.id],
+                duplicate = titleCounts.getValue(intention.title) > 1,
+                showDescription = false,
+                todayIds = null,
+                onOpen = { onOpen(intention.id) },
+                onManage = { onManage(intention.id) },
+                onCheck = null,
+                checking = busy,
+                onAdd = {},
+            )
+            if (!last) HorizontalDivider()
         }
     }
     if (cleanup && removable.isNotEmpty()) {

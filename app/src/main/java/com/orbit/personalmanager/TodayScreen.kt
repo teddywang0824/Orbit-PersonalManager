@@ -1,5 +1,6 @@
 package com.orbit.personalmanager
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -96,6 +97,9 @@ internal fun IntentionScreen(
         val result = snack.showSnackbar(checkedText!!, undo, duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) manager.undoQuickComplete(item) else manager.clearQuickCompleted()
     }
+    var endedOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(settings) { if (!settings) endedOpen = false }
+    BackHandler(settings && endedOpen && detailId == null) { endedOpen = false }
     val cleaned by manager.cleanupCount.collectAsStateWithLifecycle()
     val cleanedText = cleaned?.let { stringResource(R.string.cleanup_done, it) }
     LaunchedEffect(cleaned) {
@@ -111,11 +115,17 @@ internal fun IntentionScreen(
             if (timer != null) TimerBanner(timer) { onTimer(null) }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    settings -> SettingsPage(appearance, onAppearance, { onSettings(false) }, reminderControls)
+                    // Detail comes first so an item opened from the ended page returns there on back.
                     detailId != null -> key(detailId) {
                         DetailPage(state, today, detailId, manager, logModel, onTimer, play, onOpen, changeMembership, summaries,
                             timing = timer?.intentionId == detailId)
                     }
+                    settings && endedOpen -> EndedIntentions(all, summaries.orEmpty(), oneOffIds,
+                        state.sessions.mapNotNull { it.intentionId }.toSet()
+                            .takeIf { state.activitiesLoaded && !state.activitiesFailed },
+                        change.busy, { endedOpen = false }, onOpen, manager::openPolicies, manager::deleteFinished)
+                    settings -> SettingsPage(appearance, onAppearance, { onSettings(false) }, reminderControls,
+                        all.count { it.status.ended }) { endedOpen = true }
                     else -> holder.SaveableStateProvider(page.name) {
                         when (page) {
                             OrbitPage.TODAY -> TodayPage(state, today, manager, logModel, onTimer, play, playRecommendation, onOpen, changeMembership,
@@ -127,10 +137,7 @@ internal fun IntentionScreen(
                                     if (summaries == null) ReadError(R.string.summary_error, manager::refreshSummaries)
                                     if (state.activitiesFailed) ReadError(R.string.activity_read_error, manager::observeActivities)
                                     IntentionsList(all, summaries.orEmpty(), dailyIds, onOpen, manager::openPolicies,
-                                        oneOffIds, manager::quickComplete, change.busy,
-                                        state.sessions.mapNotNull { it.intentionId }.toSet()
-                                            .takeIf { state.activitiesLoaded && !state.activitiesFailed },
-                                        manager::deleteFinished) {
+                                        oneOffIds, manager::quickComplete, change.busy) {
                                         changeMembership(it, true)
                                     }
                                 }
@@ -568,6 +575,8 @@ private fun SettingsPage(
     onAppearance: (Appearance) -> Unit,
     back: () -> Unit,
     reminders: @Composable () -> Unit,
+    endedCount: Int,
+    openEnded: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
@@ -597,6 +606,15 @@ private fun SettingsPage(
         if (showTest) Panel { reminders() }
         SectionHeading(R.string.data_title)
         SecondaryText(R.string.data_note)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = openEnded)
+            .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.ended_title))
+                Text(stringResource(R.string.ended_entry, endedCount), style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant)
+            }
+            OrbitIcon(Symbol.NEXT, colors.onSurfaceVariant, 16)
+        }
         SectionHeading(R.string.widget_title)
         SecondaryText(R.string.widget_help)
     }
@@ -649,7 +667,7 @@ internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun IconControl(symbol: Symbol, label: Int, action: () -> Unit) {
+internal fun IconControl(symbol: Symbol, label: Int, action: () -> Unit) {
     val description = stringResource(label)
     IconButton(onClick = action, modifier = Modifier.semantics { contentDescription = description }) {
         Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),

@@ -1,5 +1,16 @@
 # Android 測試紀錄
 
+## 已結束事項移到設定｜2026-12-14
+
+對應 INT-03、SPEC §15、§17.2，參見[決策 0010](decisions/0010-completion-and-deletion.md)。
+
+- `.\gradlew.bat --offline --max-workers=2 assembleDebug lintDebug testDebugUnitTest` 成功，95/95 通過。Lint 0 errors、13 warnings、5 hints，與之前相同。
+- 模擬器資料庫有 12 個進行中、2 個已完成、1 個封存。Intentions 顯示「向右滑可管理 · 12 項」，篩選只剩「全部／進行中／暫停」，畫面上找不到已結束的事項。
+- 設定的「資料」段落出現「已結束的事項 · 已完成與封存 · 3 項」。點開後列出 OS HW3、OrbitOneOffMilk（已完成，完成於 12/14）與 test（封存），並有「清除一次性事項（2）」。
+- 從已結束頁點開 OrbitOneOffMilk 進入詳情頁，按系統返回鍵依序回到已結束頁、設定、今日。第一版詳情頁會關閉設定，返回時直接跳回今日，已修正。
+- 驗證過程中 adb 連線中斷重連，有一次點擊誤觸開始了測試事項 OrbitQA 的計時。這是模擬器上的測試資料，已直接清除該計時，沒有產生活動紀錄。
+- 深色模式截圖後已把外觀改回「淺色」。沒有在裝置上執行清理刪除。
+
 ## Intentions 已結束區與一次性事項清理｜2026-12-14
 
 對應 INT-03、INT-07、SPEC §15、§17.2。參見[決策 0010](decisions/0010-completion-and-deletion.md)與[設計檢查](design-review.md)。

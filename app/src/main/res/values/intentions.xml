@@ -4,11 +4,12 @@
     <string name="intentions_list_search">搜尋標題或描述</string>
     <string name="intentions_list_clear">清除</string>
     <string name="intentions_list_all">全部</string>
-    <string name="intentions_list_current">目前</string>
     <string name="intentions_list_no_current">目前沒有進行中或暫停的事項</string>
-    <string name="intentions_list_ended_show">已結束 · %1$d 項</string>
-    <string name="intentions_list_ended_hide">收合已結束 · %1$d 項</string>
     <string name="intentions_list_completed_on">完成於 %1$s</string>
+    <string name="ended_title">已結束的事項</string>
+    <string name="ended_entry">已完成與封存 · %1$d 項</string>
+    <string name="ended_hint">這裡的事項不會出現在今日、清單與推薦中，歷史活動與統計都會保留。可以點開重新開啟或恢復。</string>
+    <string name="ended_empty">目前沒有已完成或封存的事項</string>
     <string name="cleanup_action">清除一次性事項（%1$d）</string>
     <string name="cleanup_title">刪除 %1$d 個已完成的一次性事項？</string>
     <string name="cleanup_body">這些事項已完成且沒有活動紀錄，刪除後無法復原。其他已結束的事項與所有活動都會保留。</string>

@@ -97,8 +97,8 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
             BackHandler(settings || selectedId != null || page != OrbitPage.TODAY) {
                 viewModel.dismissManagement()
                 when {
-                    settings -> settings = false
                     selectedId != null -> selectedId = null
+                    settings -> settings = false
                     else -> page = OrbitPage.TODAY
                 }
             }
@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
                     },
                     onOpen = {
                         viewModel.dismissManagement()
-                        settings = false
+                        // Settings stays underneath: detail draws on top, so back returns to the ended page.
                         selectedId = it
                     },
                     onSettings = { settings = it },
