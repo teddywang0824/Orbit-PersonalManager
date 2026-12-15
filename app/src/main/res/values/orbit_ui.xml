@@ -2,9 +2,10 @@
     <string name="tab_activity">活動</string>
     <string name="tab_insights">回顧</string>
     <string name="capture_open">快速記下想法</string>
-    <string name="capture_shortcut_hint">不用先選事項，記成一般活動。</string>
     <string name="capture_heading">記下想法</string>
-    <string name="capture_hint">只需要名稱，其他之後再補。</string>
+    <string name="capture_hint">只需要名稱，其他之後再補。不會自動加入今日。</string>
+    <string name="capture_name">名稱</string>
+    <string name="capture_one_off_hint">完成時打勾就好，選填</string>
     <string name="capture_submit">記下</string>
     <string name="capture_placeholder">例如：學習 Docker</string>
     <string name="capture_done">已記下，尚未加入今日</string>
@@ -64,5 +65,5 @@
     <string name="check_off_for">標記完成「%1$s」</string>
     <string name="checked_off">已完成「%1$s」</string>
     <string name="undo">復原</string>
-    <string name="capture_one_off">一次性事項，可在清單直接打勾完成</string>
+    <string name="capture_one_off">一次性事項</string>
 </resources>

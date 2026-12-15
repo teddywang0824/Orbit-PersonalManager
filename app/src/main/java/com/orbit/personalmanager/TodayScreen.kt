@@ -1,5 +1,7 @@
 package com.orbit.personalmanager
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -771,21 +773,32 @@ private fun CaptureSheet(
                 CaptureShortcut(Symbol.CLOCK, R.string.activity_start_timer, !busy, startTimer, Modifier.weight(1f))
                 CaptureShortcut(Symbol.LOG, R.string.log_general, !busy, logActivity, Modifier.weight(1f))
             }
-            SecondaryText(R.string.capture_shortcut_hint)
-            HorizontalDivider()
+            // Prototype: the two shortcuts, a rule, then capture; no extra line about general activities.
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
             Text(stringResource(R.string.capture_heading), style = MaterialTheme.typography.titleMedium)
             SecondaryText(R.string.capture_hint)
             OrbitTextField(
                 value = state.title, onValueChange = manager::changeTitle, singleLine = true,
                 fieldModifier = Modifier.focusRequester(focus),
                 placeholder = stringResource(R.string.capture_placeholder),
-                label = stringResource(R.string.intention_title),
+                label = stringResource(R.string.capture_name),
                 enabled = !busy,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (canSave) manager.saveTitle(oneOff) }),
             )
-            // Optional preset only; capture still needs nothing but a title (INT-01).
-            OrbitChip(oneOff, { oneOff = !oneOff }, stringResource(R.string.capture_one_off), enabled = !busy)
+            // Optional preset only; capture still needs nothing but a title (INT-01). A checkbox row like the
+            // prototype, with the note that says it is optional.
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                .toggleable(oneOff, enabled = !busy, role = Role.Checkbox) { oneOff = it }
+                .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = oneOff, onCheckedChange = null, enabled = !busy,
+                    modifier = Modifier.padding(end = 12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.capture_one_off), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.capture_one_off_hint), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             if (state.saveMessage == R.string.intention_save_failed) StatusMessage(state.saveMessage)
             Button(onClick = { manager.saveTitle(oneOff) }, modifier = Modifier.fillMaxWidth(), enabled = canSave) {
                 Text(stringResource(if (busy) R.string.intention_saving else R.string.capture_submit))
