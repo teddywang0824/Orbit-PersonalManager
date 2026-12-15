@@ -10,6 +10,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.semantics.stateDescription
 import com.orbit.personalmanager.data.DayStart
@@ -80,7 +81,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private const val ActivityMillisPerDay = 86_400_000L
-private val ActivityLongDate = DateTimeFormatter.ofPattern("M 月 d 日 EEEE", Locale.TAIWAN)
+private val ActivityLongDate = DateTimeFormatter.ofPattern("M 月 d 日 EEE", Locale.TAIWAN)
 private val ActivityShortDate = DateTimeFormatter.ofPattern("M/d", Locale.TAIWAN)
 private val ActivityClockFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.TAIWAN)
 private val ActivityWeekdays = listOf("一", "二", "三", "四", "五", "六", "日")
@@ -120,12 +121,12 @@ internal fun ActivityScreen(
     today: LocalDate,
     onLog: (LocalDate) -> Unit,
     onEdit: (ActivitySession) -> Unit,
-    onTimer: () -> Unit,
 ) {
     // One record open at a time; it survives rotation and process death.
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    var filter by rememberSaveable { mutableStateOf(ActivityTypeFilter.ALL) }
+    // The prototype has no type chips; search covers finding one activity, so the list shows every type.
+    val filter = ActivityTypeFilter.ALL
     var search by rememberSaveable { mutableStateOf("") }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val selected = selectedEpochDay?.let(LocalDate::ofEpochDay) ?: today
@@ -149,26 +150,16 @@ internal fun ActivityScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "activity-actions") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Prototype: the title and one backfill icon; a general timer starts from the ＋ panel.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.activity_screen_title),
-                    Modifier.semantics { heading() },
+                    Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.headlineMedium,
                 )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = {
-                            focus.clearFocus()
-                            onLog(if (searching) today else selected)
-                        },
-                        modifier = Modifier.weight(1f),
-                    ) { Text(stringResource(R.string.activity_log_title)) }
-                    OrbitOutlinedButton(onClick = {
-                        focus.clearFocus()
-                        onTimer()
-                    }, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.activity_start_timer))
-                    }
+                IconControl(Symbol.LOG, R.string.activity_log_title) {
+                    focus.clearFocus()
+                    onLog(if (searching) today else selected)
                 }
             }
         }
@@ -182,11 +173,6 @@ internal fun ActivityScreen(
                 },
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(ActivityTypeFilter.entries) { option ->
-                    OrbitChip(option == filter, { filter = option }, stringResource(option.label))
-                }
-            }
         }
         if (searching) {
             item(key = "activity-results") {
@@ -197,34 +183,8 @@ internal fun ActivityScreen(
             }
         } else {
             item(key = "activity-week") {
-                ActivityWeek(selected, today, first, last, timeline) {
+                ActivityWeek(selected, today, first, last, timeline, { showDatePicker = true }) {
                     selectedEpochDay = it.toEpochDay()
-                }
-            }
-            item(key = "activity-summary") {
-                Row(
-                    Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            selected.format(ActivityLongDate), Modifier.semantics { heading() },
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        val durations = visible.map { it.dailySeconds[selected] }
-                        if (durations.isNotEmpty()) {
-                            ActivitySummary(durations)
-                        }
-                    }
-                    TextButton(onClick = { showDatePicker = true }) {
-                        Text(stringResource(R.string.activity_choose_date))
-                    }
-                }
-                if (overlaps) {
-                    Text(
-                        stringResource(R.string.activity_overlap), Modifier.padding(top = 4.dp),
-                        style = MaterialTheme.typography.bodySmall, color = theme.onSurfaceVariant,
-                    )
                 }
             }
             item(key = "activity-track") {
@@ -239,6 +199,28 @@ internal fun ActivityScreen(
                 }
             }
         }
+            item(key = "activity-summary") {
+                val durations = visible.map { it.dailySeconds[selected] }
+                val known = durations.filterNotNull()
+                val total = if (known.isEmpty() && durations.isNotEmpty()) stringResource(R.string.activity_unknown_duration)
+                    else stringResource(R.string.activity_recorded_duration,
+                        activityDurationLabel(known.fold(0L) { t, d -> t + d.coerceAtMost(Long.MAX_VALUE - t) }))
+                val unknown = durations.count { it == null }
+                val note = if (unknown > 0 && known.isNotEmpty()) stringResource(R.string.activity_total_unknown, total, unknown)
+                    else total
+                val relative = when (selected) {
+                    today -> stringResource(R.string.activity_today_suffix)
+                    today.minusDays(1) -> stringResource(R.string.activity_yesterday_suffix)
+                    else -> ""
+                }
+                SectionHeader(selected.format(ActivityLongDate) + relative, note = note, top = 16.dp)
+                if (overlaps) {
+                    Text(
+                        stringResource(R.string.activity_overlap), Modifier.padding(top = 8.dp),
+                        style = MaterialTheme.typography.bodySmall, color = theme.onSurfaceVariant,
+                    )
+                }
+            }
         if (visible.isEmpty()) {
             item(key = "activity-empty") {
                 Text(
@@ -273,6 +255,10 @@ internal fun ActivityScreen(
     }
 }
 
+/**
+ * Prototype `.period` and `.week`: "‹ 12 月 14 日 – 20 日（本週） ›" on one line, then seven quiet day buttons.
+ * Only the selected day has a fill; a dot marks days with records. Tapping the title opens a calendar.
+ */
 @Composable
 private fun ActivityWeek(
     selected: LocalDate,
@@ -280,35 +266,23 @@ private fun ActivityWeek(
     first: LocalDate,
     last: LocalDate,
     timeline: List<ActivityTimelineRecord>,
+    onCalendar: () -> Unit,
     onDate: (LocalDate) -> Unit,
 ) {
     val weekStart = selected.minusDays(selected.dayOfWeek.value.toLong() - 1)
     val days = (0L..6).map(weekStart::plusDays)
     val dayCounts = remember(days, timeline) { days.associateWith { day -> timeline.count { day in it.dailySeconds } } }
-    val weekDurations = remember(days, timeline) {
-        timeline.flatMap { row -> row.dailySeconds.filterKeys { it in days }.values }
-    }
     val theme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ActivityWeekArrow(R.string.activity_previous_week, "‹", first < weekStart) {
+            IconControl(Symbol.BACK, R.string.activity_previous_week, enabled = first < weekStart) {
                 onDate(selected.minusWeeks(1).coerceAtLeast(first))
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                val title = if (today in days) stringResource(R.string.activity_this_week) else {
-                    stringResource(
-                        R.string.activity_date_span, weekStart.format(ActivityShortDate), days.last().format(ActivityShortDate),
-                    )
-                }
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                if (weekDurations.isNotEmpty()) {
-                    Text(
-                        activityTotalLabel(weekDurations), style = MaterialTheme.typography.bodySmall,
-                        color = theme.onSurfaceVariant,
-                    )
-                }
-            }
-            ActivityWeekArrow(R.string.activity_next_week, "›", last > days.last()) {
+            val span = weekSpan(weekStart, days.last()) + if (today in days) stringResource(R.string.activity_this_week_suffix) else ""
+            Text(span, Modifier.weight(1f).clickable(onClickLabel = stringResource(R.string.activity_choose_date), onClick = onCalendar)
+                .padding(vertical = 8.dp), style = MaterialTheme.typography.titleMedium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            IconControl(Symbol.NEXT, R.string.activity_next_week, enabled = last > days.last()) {
                 onDate(selected.plusWeeks(1).coerceAtMost(last))
             }
         }
@@ -317,29 +291,29 @@ private fun ActivityWeek(
                 val active = day == selected
                 val count = dayCounts.getValue(day)
                 val description = stringResource(R.string.activity_day_count, day.format(ActivityLongDate), count)
-                val surface = if (active) theme.primaryContainer else theme.surfaceVariant
                 val ink = when {
                     active -> theme.onPrimaryContainer
-                    day > last -> theme.onSurfaceVariant.copy(alpha = 0.55f)
-                    else -> theme.onSurfaceVariant
+                    day > last -> theme.onSurfaceVariant.copy(alpha = 0.45f)
+                    else -> theme.onSurface
                 }
                 Surface(
                     modifier = Modifier.weight(1f)
                         .selectable(active, enabled = day <= last, role = Role.RadioButton) { onDate(day) }
                         .semantics { contentDescription = description },
-                    color = surface, contentColor = ink, shape = RoundedCornerShape(10.dp),
+                    color = if (active) theme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = ink, shape = RoundedCornerShape(12.dp),
                 ) {
                     Column(
-                        Modifier.clearAndSetSemantics {}.heightIn(min = 48.dp).padding(vertical = 4.dp),
+                        Modifier.clearAndSetSemantics {}.heightIn(min = 56.dp).padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                     ) {
-                        Text(ActivityWeekdays[day.dayOfWeek.value - 1], style = MaterialTheme.typography.labelSmall)
-                        Text(
-                            day.dayOfMonth.toString(),
-                            color = if (count > 0 && !active) theme.primary else ink,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
+                        Text(ActivityWeekdays[day.dayOfWeek.value - 1], style = MaterialTheme.typography.bodySmall,
+                            color = if (active) ink else theme.onSurfaceVariant)
+                        Text(day.dayOfMonth.toString(), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
+                        androidx.compose.foundation.layout.Box(Modifier.size(4.dp).background(
+                            if (count > 0 && day <= last) theme.primary else androidx.compose.ui.graphics.Color.Transparent,
+                            CircleShape))
                     }
                 }
             }
@@ -348,12 +322,9 @@ private fun ActivityWeek(
 }
 
 @Composable
-private fun ActivityWeekArrow(@StringRes label: Int, glyph: String, enabled: Boolean, onClick: () -> Unit) {
-    val description = stringResource(label)
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
-        Text(glyph, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
-    }
-}
+internal fun weekSpan(start: LocalDate, end: LocalDate): String =
+    if (start.month == end.month) stringResource(R.string.activity_week_same_month, start.monthValue, start.dayOfMonth, end.dayOfMonth)
+    else stringResource(R.string.activity_week_two_months, start.monthValue, start.dayOfMonth, end.monthValue, end.dayOfMonth)
 
 /**
  * A record as a list row. Tapping opens a small card in place with the full note (line breaks kept);
@@ -445,15 +416,6 @@ private fun ActivityCalendarDialog(
             }, enabled = state.selectedDateMillis != null) { Text(stringResource(R.string.activity_choose_date)) }
         },
     ) { DatePicker(state) }
-}
-
-@Composable
-private fun ActivitySummary(durations: List<Long?>) {
-    Text(activityTotalLabel(durations), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(
-        stringResource(R.string.activity_counts, durations.size, durations.count { it == null }),
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable

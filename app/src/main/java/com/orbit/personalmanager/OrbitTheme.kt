@@ -105,7 +105,7 @@ internal fun OrbitTheme(dark: Boolean, content: @Composable () -> Unit) {
     )
 }
 
-internal enum class Symbol { LOGO, ORBIT, LIST, CLOCK, CHART, PLUS, BACK, SETTINGS, NEXT, PLAY, MORE, LOG, SEARCH, PAUSE, CHECK }
+internal enum class Symbol { LOGO, ORBIT, LIST, CLOCK, CHART, PLUS, BACK, SETTINGS, NEXT, PLAY, MORE, LOG, SEARCH, PAUSE, CHECK, VIEW }
 
 @Composable
 internal fun OrbitIcon(symbol: Symbol, tint: Color = LocalContentColor.current, size: Int = 22) {
@@ -146,6 +146,7 @@ internal fun OrbitIcon(symbol: Symbol, tint: Color = LocalContentColor.current, 
                 }
                 Symbol.NEXT -> { line(9,5,16,12); line(16,12,9,19) }
                 Symbol.SEARCH -> { drawCircle(tint, 6f, Offset(10.5f, 10.5f), style = pen); line(15, 15, 20, 20) }
+                Symbol.VIEW -> { line(4, 7, 20, 7); line(7, 12, 17, 12); line(10, 17, 14, 17) }
                 Symbol.PAUSE -> { line(9, 6, 9, 18); line(15, 6, 15, 18) }
                 Symbol.CHECK -> { line(5, 12, 10, 17); line(10, 17, 19, 7) }
                 Symbol.SETTINGS -> {

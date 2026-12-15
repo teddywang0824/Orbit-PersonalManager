@@ -211,10 +211,10 @@ internal val ColorScheme.track: Color
  * A bare icon action (prototype `.ib`): no fill, secondary text colour. IconButton keeps the 48dp touch target.
  */
 @Composable
-internal fun IconControl(symbol: Symbol, label: Int, action: () -> Unit) {
+internal fun IconControl(symbol: Symbol, label: Int, enabled: Boolean = true, action: () -> Unit) {
     val description = stringResource(label)
-    IconButton(onClick = action, modifier = Modifier.semantics { contentDescription = description }) {
-        OrbitIcon(symbol, MaterialTheme.colorScheme.onSurfaceVariant, 24)
+    IconButton(onClick = action, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
+        OrbitIcon(symbol, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else .38f), 24)
     }
 }
 
@@ -234,7 +234,7 @@ internal fun PlayButton(label: String, enabled: Boolean = true, onClick: () -> U
 @Composable
 internal fun SubPageTitle(title: String?, back: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.offset(x = (-12).dp)) { IconControl(Symbol.BACK, R.string.back, back) }
+        Box(Modifier.offset(x = (-12).dp)) { IconControl(Symbol.BACK, R.string.back, action = back) }
         if (title != null) {
             Text(title, Modifier.weight(1f).offset(x = (-8).dp).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

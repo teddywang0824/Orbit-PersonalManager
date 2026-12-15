@@ -98,6 +98,7 @@ import kotlinx.coroutines.withContext
 
 private val InsightShortDate = DateTimeFormatter.ofPattern("M/d", Locale.TAIWAN)
 private val InsightFullDate = DateTimeFormatter.ofPattern("yyyy/M/d", Locale.TAIWAN)
+private val InsightDayTitle = DateTimeFormatter.ofPattern("M 月 d 日 EEE", Locale.TAIWAN)
 private val InsightCardShape = RoundedCornerShape(16.dp)
 
 private enum class InsightRange(@param:StringRes val label: Int, val span: InsightSpan?) {
@@ -296,6 +297,7 @@ private fun InsightWeekTracks(chart: InsightChart, selected: InsightBucket?, gro
                 day.unknownCount > 0 -> stringResource(R.string.activity_unknown_duration)
                 else -> ""
             }
+            // Prototype `.days`: "一　12/14", one short row per day so the whole week fits without scrolling.
             val label = "${InsightWeekdays[day.date.dayOfWeek.value - 1]} ${day.date.format(InsightShortDate)}"
             val description = stringResource(R.string.insights_track_row, label, dayTrackDescription(day))
             // Later rows start a little later, so the week reads top to bottom as it grows.
@@ -303,11 +305,12 @@ private fun InsightWeekTracks(chart: InsightChart, selected: InsightBucket?, gro
             Row(
                 Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) { onSelect(bucket) }
                     .clearAndSetSemantics { contentDescription = description; this.selected = active }
-                    .heightIn(min = 48.dp),
+                    .heightIn(min = 36.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(label, Modifier.width(76.dp), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                Text(label, Modifier.width(64.dp), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1, softWrap = false,
                     color = if (active) colors.primary else colors.onSurfaceVariant,
                     fontWeight = if (active) FontWeight.SemiBold else null)
                 DayTrack(day.dayStart, day.dayEnd,
@@ -320,7 +323,7 @@ private fun InsightWeekTracks(chart: InsightChart, selected: InsightBucket?, gro
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Spacer(Modifier.width(76.dp))
+            Spacer(Modifier.width(64.dp))
             Box(Modifier.weight(1f)) { DayTrackAxis(DayStart.minutes) }
             Spacer(Modifier.width(72.dp))
         }
@@ -525,43 +528,48 @@ private fun insightDateSpan(dates: InsightDates): String {
     else stringResource(R.string.activity_date_span, first, dates.last.format(InsightFullDate))
 }
 
-/** Period title in serif titleLarge with a plain note ("本週", "上週") under it. */
+/**
+ * Prototype `.period`: "‹  12 月 14 日 – 20 日 / 本週  ›", the title centred in serif titleLarge with the arrows on
+ * either side. "全部" has no arrows; spacers keep its title centred.
+ */
 @Composable
 private fun InsightStepper(
     label: String, note: String, offset: Long?, canForward: Boolean, onBack: () -> Unit, onForward: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        if (offset != null) {
+            val back = stringResource(R.string.insights_previous)
+            IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = back }) {
+                OrbitIcon(Symbol.BACK, colors.onSurfaceVariant, 20)
+            }
+        } else Spacer(Modifier.width(48.dp))
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             AnimatedContent(label, transitionSpec = {
                 // The new period slides in from the side of the arrow that was pressed.
                 val forward = (targetState > initialState)
                 (slideInHorizontally(tween(240)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(240)))
                     .togetherWith(fadeOut(tween(120)))
             }, label = "period") { text ->
-                Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center)
             }
             InsightSecondaryText(note)
         }
         if (offset != null) {
-            val back = stringResource(R.string.insights_previous)
-            IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = back }) {
-                OrbitIcon(Symbol.BACK, colors.onSurfaceVariant, 20)
-            }
             val next = stringResource(R.string.insights_next)
             // The current period is the latest one; there is nothing to show ahead of it.
             IconButton(onClick = onForward, enabled = canForward, modifier = Modifier.semantics { contentDescription = next }) {
                 OrbitIcon(Symbol.NEXT, if (canForward) colors.onSurfaceVariant else colors.outlineVariant, 20)
             }
-        }
+        } else Spacer(Modifier.width(48.dp))
     }
 }
 
 @Composable
 private fun insightWindowLabel(span: InsightSpan, dates: InsightDates): String = when (span) {
-    InsightSpan.DAY -> dates.first.format(InsightFullDate)
-    InsightSpan.WEEK -> stringResource(R.string.activity_date_span,
-        dates.first.format(InsightShortDate), dates.last.format(InsightShortDate))
+    InsightSpan.DAY -> dates.first.format(InsightDayTitle)
+    InsightSpan.WEEK -> weekSpan(dates.first, dates.last)
     InsightSpan.MONTH -> stringResource(R.string.insights_month_label, dates.first.year, dates.first.monthValue)
     InsightSpan.YEAR -> stringResource(R.string.insights_year_label, dates.first.year)
 }
@@ -604,4 +612,4 @@ private fun insightSentence(totals: InsightTotals): AnnotatedString {
     }
 }
 
-private val InsightWeekdays = listOf("週一", "週二", "週三", "週四", "週五", "週六", "週日")
+private val InsightWeekdays = listOf("一", "二", "三", "四", "五", "六", "日")

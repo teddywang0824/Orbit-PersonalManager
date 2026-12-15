@@ -145,9 +145,10 @@ internal fun IntentionsList(
     ) {
         item(key = "list-controls") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Prototype: the title with a count line, and only search and view options on the right.
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -156,10 +157,12 @@ internal fun IntentionsList(
                             Modifier.semantics { heading() },
                             style = MaterialTheme.typography.headlineMedium,
                         )
-                        if (results.isNotEmpty()) {
+                        if (current.isNotEmpty()) {
                             Text(
-                                stringResource(R.string.intentions_list_swipe_hint, results.size),
-                                style = MaterialTheme.typography.bodySmall,
+                                stringResource(R.string.intentions_list_counts,
+                                    current.count { it.status == IntentionStatus.ACTIVE },
+                                    current.count { it.status == IntentionStatus.PAUSED }),
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -180,10 +183,21 @@ internal fun IntentionsList(
                             saveListCompact(context, it)
                         },
                         sort = sort,
+                        status = status,
+                        tags = tags,
+                        tag = tag,
                         recurringOnly = recurringOnly,
                         withoutActivityOnly = withoutActivityOnly,
                         onSort = {
                             sort = it
+                            listState.requestScrollToItem(0)
+                        },
+                        onStatus = {
+                            status = it
+                            listState.requestScrollToItem(0)
+                        },
+                        onTag = {
+                            tag = it
                             listState.requestScrollToItem(0)
                         },
                         onRecurring = {
@@ -221,38 +235,28 @@ internal fun IntentionsList(
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 )
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf(null, IntentionStatus.ACTIVE, IntentionStatus.PAUSED)) { option ->
-                        val label = if (option == null) {
-                            stringResource(R.string.intentions_list_all)
-                        } else statusLabel(option)
-                        IntentionFilterChip(
-                            selected = option == status,
-                            onClick = {
-                                status = option
-                                listState.requestScrollToItem(0)
-                            },
-                            label = label,
-                        )
-                    }
-                    if (tags.isNotEmpty() || tag != null) {
-                        item {
-                            TagFilter(tags = tags, selected = tag, onSelect = {
-                                tag = it
-                                listState.requestScrollToItem(0)
-                            })
-                        }
-                    }
-                    if (customized) item {
-                        TextButton(onClick = {
-                            sort = IntentionSort.DISTANCE
-                            status = null
-                            tag = null
-                            recurringOnly = false
-                            withoutActivityOnly = false
-                            listState.requestScrollToItem(0)
-                        }) { Text(stringResource(R.string.intentions_list_reset)) }
-                    }
+                // What the list is showing, in words; filters and sorting live in the view options.
+                val filters = listOfNotNull(
+                    status?.let { statusLabel(it) },
+                    tag?.let { "#$it" },
+                    stringResource(R.string.intentions_list_recurring).takeIf { recurringOnly },
+                    stringResource(R.string.intentions_list_without_activity).takeIf { withoutActivityOnly },
+                )
+                val order = if (sort == IntentionSort.DISTANCE) stringResource(R.string.intentions_list_by_distance)
+                    else stringResource(R.string.intentions_list_by_sort, stringResource(sort.label))
+                val described = if (filters.isEmpty()) order
+                    else stringResource(R.string.intentions_list_only, order, filters.joinToString("、"))
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(described, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (customized) TextButton(onClick = {
+                        sort = IntentionSort.DISTANCE
+                        status = null
+                        tag = null
+                        recurringOnly = false
+                        withoutActivityOnly = false
+                        listState.requestScrollToItem(0)
+                    }) { Text(stringResource(R.string.intentions_list_reset)) }
                 }
             }
         }
@@ -300,6 +304,7 @@ internal fun IntentionsList(
                 checking = checking,
                 onAdd = { onAdd(intention.id) },
                 compact = compact,
+                inPausedGroup = distance == Distance.PAUSED,
                 onPlay = { onPlay(intention) },
                 onLog = { onLog(intention) },
             )
@@ -466,6 +471,7 @@ private fun IntentionListRow(
     checking: Boolean,
     onAdd: () -> Unit,
     compact: Boolean = false,
+    inPausedGroup: Boolean = false,
     onPlay: (() -> Unit)? = null,
     onLog: (() -> Unit)? = null,
 ) {
@@ -499,7 +505,7 @@ private fun IntentionListRow(
     ) {
         Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
-                .heightIn(min = if (compact) 48.dp else 64.dp),
+                .heightIn(min = if (compact) 48.dp else 56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onCheck != null) CheckOffBox(intention.title, !checking, onCheck = onCheck)
@@ -516,24 +522,12 @@ private fun IntentionListRow(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(intention.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (summary != null) {
-                    val recentLabel = if (summary.lastMillis != null) {
-                        stringResource(R.string.intentions_list_last_activity, summary.lastLabel)
-                    } else summary.lastLabel
-                    IntentionRowText(listOfNotNull(recentLabel, summary.schedule).joinToString(" · "),
-                        maxLines = if (compact) 1 else 2)
-                    // Compact density keeps one line of context; the rest is on the detail page.
-                    if (!compact && summary.lastMillis != null) {
-                        val latest = summary.progress?.takeIf(String::isNotBlank)
-                            ?: summary.note?.takeIf(String::isNotBlank)?.let { note ->
-                                if (summary.noteDate == null) note
-                                else stringResource(R.string.latest_note, note)
-                            }
-                        if (latest != null) IntentionRowText(latest, maxLines = 1)
-                    }
+                // One meta line joined by " · ", cut off at the end (prototype `intRow`); the list density adds
+                // today, progress and schedule, the compact one keeps only how recent.
+                val recentLabel = summary?.let {
+                    if (it.lastMillis != null) stringResource(R.string.intentions_list_last_activity, it.lastLabel) else it.lastLabel
                 }
-                // Active is the default state, so only other states are labelled.
-                val statusText = if (intention.status == IntentionStatus.ACTIVE) null else statusLabel(intention.status)
+                val statusText = if (intention.status == IntentionStatus.ACTIVE || inPausedGroup) null else statusLabel(intention.status)
                 val finished = intention.completedAtMillis?.takeIf { intention.status.ended }?.let {
                     stringResource(R.string.intentions_list_completed_on, ShortListDate.format(
                         java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())))
@@ -542,8 +536,10 @@ private fun IntentionListRow(
                 val onToday = if (todayIds != null && intention.id in todayIds && intention.status == IntentionStatus.ACTIVE) {
                     stringResource(R.string.intentions_list_on_today)
                 } else null
-                val metadata = listOfNotNull(statusText, onToday, finished, duplicateId) + intention.tags
-                if (!compact && metadata.isNotEmpty()) IntentionRowText(metadata.joinToString(" · "))
+                val meta = if (compact) listOfNotNull(statusText, recentLabel, finished, duplicateId)
+                    else listOfNotNull(statusText, recentLabel, onToday, summary?.progress?.takeIf(String::isNotBlank),
+                        summary?.schedule, finished, duplicateId) + intention.tags.map { "#$it" }
+                if (meta.isNotEmpty()) IntentionRowText(meta.joinToString(" · "), maxLines = 1)
                 if (showDescription) {
                     IntentionRowText(intention.description)
                 }
@@ -578,35 +574,41 @@ private fun IntentionRowText(text: String, maxLines: Int = 2) {
     Text(
         text,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyMedium,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun IntentionViewOptions(
     compact: Boolean,
     onCompact: (Boolean) -> Unit,
     sort: IntentionSort,
+    status: IntentionStatus?,
+    tags: List<String>,
+    tag: String?,
     recurringOnly: Boolean,
     withoutActivityOnly: Boolean,
     onSort: (IntentionSort) -> Unit,
+    onStatus: (IntentionStatus?) -> Unit,
+    onTag: (String?) -> Unit,
     onRecurring: () -> Unit,
     onWithoutActivity: () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val appliedFilters = listOf(recurringOnly, withoutActivityOnly).count { it }
-    val label = if (appliedFilters > 0) {
-        stringResource(R.string.intentions_list_options_count, appliedFilters)
-    } else stringResource(R.string.intentions_list_options)
-    Box {
-        IntentionFilterChip(
-            selected = appliedFilters > 0 || sort != IntentionSort.DISTANCE,
-            onClick = { expanded = true },
-            label = label,
-        )
+    val applied = listOf(recurringOnly, withoutActivityOnly, status != null, tag != null, sort != IntentionSort.DISTANCE)
+        .count { it }
+    val label = if (applied > 0) stringResource(R.string.intentions_list_options_count, applied)
+        else stringResource(R.string.intentions_list_options)
+    IconButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = label }) {
+        Box {
+            OrbitIcon(Symbol.VIEW, MaterialTheme.colorScheme.onSurface, 24)
+            // A small teal dot says the view differs from the default without another chip on the page.
+            if (applied > 0) Box(Modifier.align(Alignment.TopEnd).size(6.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape))
+        }
     }
     if (expanded) ModalBottomSheet(onDismissRequest = { expanded = false },
         containerColor = MaterialTheme.colorScheme.surface) {
@@ -629,6 +631,19 @@ private fun IntentionViewOptions(
                 }
             }
             IntentionMenuHeading(R.string.intentions_list_filter_heading)
+            SegmentedChoice(listOf(null, IntentionStatus.ACTIVE, IntentionStatus.PAUSED), status, {
+                if (it == null) stringResource(R.string.intentions_list_all) else statusLabel(it)
+            }, onStatus, height = 40.dp)
+            if (tags.isNotEmpty() || tag != null) androidx.compose.foundation.layout.FlowRow(
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OrbitChip(tag == null, { onTag(null) }, stringResource(R.string.intentions_list_all_tags))
+                for (option in (tags + listOfNotNull(tag)).distinct()) {
+                    OrbitChip(tag == option, { onTag(option) }, "#$option")
+                }
+            }
             IntentionSheetFilter(R.string.intentions_list_recurring, recurringOnly, onRecurring)
             IntentionSheetFilter(R.string.intentions_list_without_activity, withoutActivityOnly, onWithoutActivity)
         }
@@ -653,42 +668,6 @@ private fun IntentionMenuHeading(@StringRes label: Int) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.labelMedium,
     )
-}
-
-@Composable
-private fun IntentionFilterChip(selected: Boolean, onClick: () -> Unit, label: String) {
-    OrbitChip(selected, onClick, label, Modifier.widthIn(max = 180.dp))
-}
-
-@Composable
-private fun TagFilter(tags: List<String>, selected: String?, onSelect: (String?) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        IntentionFilterChip(
-            selected = selected != null,
-            onClick = { expanded = true },
-            label = if (selected == null) stringResource(R.string.intentions_list_all_tags)
-            else stringResource(R.string.intentions_list_tag, selected),
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.intentions_list_all_tags)) },
-                onClick = {
-                    onSelect(null)
-                    expanded = false
-                },
-            )
-            for (tag in tags) {
-                DropdownMenuItem(
-                    text = { Text(tag) },
-                    onClick = {
-                        onSelect(tag)
-                        expanded = false
-                    },
-                )
-            }
-        }
-    }
 }
 
 internal fun filterIntentions(

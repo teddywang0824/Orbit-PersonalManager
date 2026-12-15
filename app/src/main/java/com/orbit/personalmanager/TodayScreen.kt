@@ -170,7 +170,7 @@ internal fun IntentionScreen(
                                 state.activitiesFailed -> Column { ReadError(R.string.activity_read_error, manager::observeActivities) }
                                 !state.activitiesLoaded -> SecondaryText(R.string.intention_loading)
                                 else -> ActivityScreen(state.sessions, today.date, { logModel.log(null, it) },
-                                    logModel::edit, { onTimer(null) })
+                                    logModel::edit)
                             }
                             OrbitPage.INSIGHTS -> when {
                                 state.readFailed -> Column { ReadError(R.string.intention_read_failed, manager::retryRead) }
@@ -300,7 +300,7 @@ private fun TodayPage(
                     Text(today.date?.format(HeaderMonthDay).orEmpty(), style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant)
                 }
-                IconControl(Symbol.SETTINGS, R.string.settings_title, settings)
+                IconControl(Symbol.SETTINGS, R.string.settings_title, action = settings)
             }
             if (activity != null && state.activitiesLoaded && !state.activitiesFailed) {
                 Text(todaySummary(activity), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodyLarge)

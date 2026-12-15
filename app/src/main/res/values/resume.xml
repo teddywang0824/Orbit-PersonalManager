@@ -24,5 +24,4 @@
     <string name="recent_dots_mixed">%1$d 天有活動，其中 %2$d 天時長未知</string>
     <string name="recent_dots_start">8 週前</string>
     <string name="recent_dots_today">今天</string>
-    <string name="latest_note">最近筆記 · %1$s</string>
 </resources>
