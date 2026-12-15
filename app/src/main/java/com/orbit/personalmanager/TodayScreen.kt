@@ -233,6 +233,7 @@ internal fun IntentionScreen(
             TitleEditSheet(state.edit, manager::editTitle, manager::saveEdit)
         change.policy != null ->
             PolicyEditor(change.policy, change.todayPolicy, all.find { it.id == change.policy.intentionId }?.title,
+                today.date, today.days.orEmpty().any { it.intention.id == change.policy.intentionId },
                 change.busy, change.failed, manager::savePolicies, manager::dismissManagement)
         change.details && change.id == detailId -> all.find { it.id == detailId }?.let { item ->
             DetailsEditor(item, all, change.busy, change.failed,

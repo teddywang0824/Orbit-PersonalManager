@@ -65,6 +65,7 @@ internal fun <T> SegmentedChoice(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     height: Dp = 44.dp,
+    enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
     val index = options.indexOf(selected).coerceAtLeast(0)
@@ -75,7 +76,7 @@ internal fun <T> SegmentedChoice(
                     val chosen = option == selected
                     Box(
                         Modifier.weight(1f).height(height)
-                            .selectable(chosen, role = Role.RadioButton) { onSelect(option) }
+                            .selectable(chosen, enabled = enabled, role = Role.RadioButton) { onSelect(option) }
                             .padding(horizontal = 8.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -83,7 +84,8 @@ internal fun <T> SegmentedChoice(
                             label(option),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (chosen) colors.onSurface else colors.onSurfaceVariant,
+                            color = (if (chosen) colors.onSurface else colors.onSurfaceVariant)
+                                .let { if (enabled) it else it.copy(alpha = .5f) },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -110,6 +112,7 @@ internal fun SectionHeader(
     modifier: Modifier = Modifier,
     note: String? = null,
     top: Dp = 32.dp,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth().padding(top = top)) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom,
@@ -123,6 +126,7 @@ internal fun SectionHeader(
             if (note != null) {
                 Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            trailing?.let { Box(Modifier.align(Alignment.CenterVertically)) { it() } }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
