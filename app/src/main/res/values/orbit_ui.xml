@@ -1,6 +1,6 @@
 <resources>
-    <string name="tab_activity">Activity</string>
-    <string name="tab_insights">Insights</string>
+    <string name="tab_activity">活動</string>
+    <string name="tab_insights">回顧</string>
     <string name="capture_open">快速記下想法</string>
     <string name="capture_shortcut_hint">不用先選事項，記成一般活動。</string>
     <string name="capture_heading">記下想法</string>

@@ -147,7 +147,7 @@ internal fun TimerHost(model: TimerViewModel) {
             Modifier.fillMaxWidth()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -276,8 +276,7 @@ private fun ActiveTimer(timer: TimerEntity, reading: TimerReading, busy: Boolean
             Text(
                 timerClockText(reading),
                 color = colors.onSurface,
-                fontWeight = FontWeight.Light,
-                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
             )
             Text(
                 stringResource(timerStatus(timer, reading)),

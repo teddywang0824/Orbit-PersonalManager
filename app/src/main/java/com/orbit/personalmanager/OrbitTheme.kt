@@ -24,7 +24,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.IntOffset
 
 internal enum class OrbitPage(val label: Int, val symbol: Symbol) {
@@ -38,34 +42,64 @@ internal enum class Appearance(val label: Int) {
     AUTO(R.string.theme_auto), LIGHT(R.string.theme_light), DARK(R.string.theme_dark),
 }
 
+// ADR 0012 "journal" tokens: warm neutrals and a single teal accent. Red is reserved for errors and deletion.
 private val Light = lightColorScheme(
-    background = Color(0xFFF5F6F7), onBackground = Color(0xFF161B22),
-    surface = Color.White, onSurface = Color(0xFF161B22),
-    surfaceContainer = Color.White, surfaceContainerHigh = Color(0xFFEBEEF0),
-    surfaceVariant = Color(0xFFEBEEF0), onSurfaceVariant = Color(0xFF566170),
-    primary = Color(0xFF2C6B72), onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCEAEC), onPrimaryContainer = Color(0xFF24595F),
-    secondary = Color(0xFF2C6B72), secondaryContainer = Color(0xFFDCEAEC),
-    onSecondaryContainer = Color(0xFF24595F), outline = Color(0xFF839198), outlineVariant = Color(0xFFE1E5E9),
+    background = Color(0xFFF8F5F0), onBackground = Color(0xFF231F1B),
+    surface = Color(0xFFFFFDF9), onSurface = Color(0xFF231F1B),
+    surfaceContainer = Color(0xFFFFFDF9), surfaceContainerHigh = Color(0xFFEFEAE2),
+    surfaceVariant = Color(0xFFEFEAE2), onSurfaceVariant = Color(0xFF665D54),
+    primary = Color(0xFF17736B), onPrimary = Color.White,
+    primaryContainer = Color(0xFFDCEDE8), onPrimaryContainer = Color(0xFF105C55),
+    secondary = Color(0xFF17736B), secondaryContainer = Color(0xFFDCEDE8),
+    onSecondaryContainer = Color(0xFF105C55), outline = Color(0xFF857B71), outlineVariant = Color(0xFFE5DED4),
+    inverseSurface = Color(0xFF2E2925), inverseOnSurface = Color(0xFFF5F0EA), inversePrimary = Color(0xFF8FD5CB),
+    error = Color(0xFFB3261E), scrim = Color(0xFF231F1B),
 )
 
 private val Dark = darkColorScheme(
-    background = Color(0xFF0A0B0E), onBackground = Color(0xFFECEEF2),
-    surface = Color(0xFF14161B), onSurface = Color(0xFFECEEF2),
-    surfaceContainer = Color(0xFF14161B), surfaceContainerHigh = Color(0xFF1C1F25),
-    surfaceVariant = Color(0xFF1C1F25), onSurfaceVariant = Color(0xFFA9B0BC),
-    primary = Color(0xFF7CC4C0), onPrimary = Color(0xFF08100F),
-    primaryContainer = Color(0xFF18302F), onPrimaryContainer = Color(0xFF99D6D2),
-    secondary = Color(0xFF7CC4C0), secondaryContainer = Color(0xFF18302F),
-    onSecondaryContainer = Color(0xFF99D6D2), outline = Color(0xFF727B88), outlineVariant = Color(0xFF2B2F36),
+    background = Color(0xFF161412), onBackground = Color(0xFFEEE8E0),
+    surface = Color(0xFF201D1A), onSurface = Color(0xFFEEE8E0),
+    surfaceContainer = Color(0xFF201D1A), surfaceContainerHigh = Color(0xFF2A2622),
+    surfaceVariant = Color(0xFF2A2622), onSurfaceVariant = Color(0xFFA89E94),
+    primary = Color(0xFF6FCABF), onPrimary = Color(0xFF08201D),
+    primaryContainer = Color(0xFF1E3532), onPrimaryContainer = Color(0xFF9EDDD4),
+    secondary = Color(0xFF6FCABF), secondaryContainer = Color(0xFF1E3532),
+    onSecondaryContainer = Color(0xFF9EDDD4), outline = Color(0xFF857B71), outlineVariant = Color(0xFF2E2A26),
+    inverseSurface = Color(0xFFEEE8E0), inverseOnSurface = Color(0xFF231F1B), inversePrimary = Color(0xFF17736B),
+    error = Color(0xFFF2B8B5), scrim = Color.Black,
+)
+
+// Headings and summary numbers use the system serif. On most Android builds it falls back to Noto Serif CJK
+// for Chinese; where that font is missing the platform falls back to the sans face (ADR 0012 open item).
+private val Serif = FontFamily.Serif
+
+private fun style(size: Int, line: Int, weight: FontWeight, family: FontFamily? = null) =
+    TextStyle(fontFamily = family, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight)
+
+/** Three weights only: 400, 500, 600 (SPEC §5.5). */
+private val OrbitTypography = Typography(
+    displayMedium = style(45, 52, FontWeight.Normal),
+    displaySmall = style(36, 44, FontWeight.SemiBold, Serif),
+    headlineMedium = style(28, 36, FontWeight.SemiBold, Serif),
+    headlineSmall = style(24, 32, FontWeight.SemiBold, Serif),
+    titleLarge = style(22, 28, FontWeight.SemiBold, Serif),
+    titleMedium = style(16, 24, FontWeight.Medium),
+    titleSmall = style(14, 20, FontWeight.Medium),
+    bodyLarge = style(16, 24, FontWeight.Normal),
+    bodyMedium = style(14, 20, FontWeight.Normal),
+    bodySmall = style(12, 16, FontWeight.Normal),
+    labelLarge = style(14, 20, FontWeight.Medium),
+    labelMedium = style(12, 16, FontWeight.Medium),
+    labelSmall = style(11, 16, FontWeight.Medium),
 )
 
 @Composable
 internal fun OrbitTheme(dark: Boolean, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (dark) Dark else Light,
-        shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(14.dp),
-            extraLarge = RoundedCornerShape(22.dp)),
+        typography = OrbitTypography,
+        shapes = Shapes(small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(16.dp),
+            extraLarge = RoundedCornerShape(16.dp)),
         content = content,
     )
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="intentions_list_title">Intentions</string>
+    <string name="intentions_list_title">事項</string>
     <string name="intentions_list_search">搜尋標題或描述</string>
     <string name="intentions_list_clear">清除</string>
     <string name="intentions_list_all">全部</string>

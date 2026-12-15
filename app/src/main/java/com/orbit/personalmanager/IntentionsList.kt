@@ -6,7 +6,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -116,7 +115,7 @@ internal fun IntentionsList(
     LazyColumn(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         state = listState,
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 100.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp),
     ) {
         item(key = "list-controls") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -129,8 +128,7 @@ internal fun IntentionsList(
                         Text(
                             stringResource(R.string.intentions_list_title),
                             Modifier.semantics { heading() },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.headlineMedium,
                         )
                         if (results.isNotEmpty()) {
                             Text(
@@ -546,20 +544,9 @@ private fun IntentionViewOptions(
             Text(stringResource(R.string.intentions_view_options), Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium)
             IntentionMenuHeading(R.string.intentions_view_density)
-            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
-                .padding(4.dp).selectableGroup()) {
-                listOf(false to R.string.intentions_view_list, true to R.string.intentions_view_compact)
-                    .forEach { (option, label) ->
-                        val chosen = option == compact
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
-                            .background(if (chosen) MaterialTheme.colorScheme.surface
-                                else MaterialTheme.colorScheme.surfaceVariant)
-                            .selectable(chosen, role = Role.RadioButton) { onCompact(option) }
-                            .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-            }
+            SegmentedChoice(listOf(false, true), compact, {
+                stringResource(if (it) R.string.intentions_view_compact else R.string.intentions_view_list)
+            }, onCompact, height = 40.dp)
             IntentionMenuHeading(R.string.intentions_list_sort_heading)
             for (option in IntentionSort.entries) {
                 val active = sort == option

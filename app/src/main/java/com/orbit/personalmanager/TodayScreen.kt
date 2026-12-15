@@ -257,19 +257,15 @@ private fun TodayPage(
                 OrbitIcon(Symbol.LOGO, colors.primary, 28)
                 Column(Modifier.weight(1f)) {
                     Text(today.date.format(HeaderDate), Modifier.semantics { heading() },
-                        fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        style = MaterialTheme.typography.headlineMedium)
                     SecondaryText(R.string.today_prompt)
                 }
                 IconControl(Symbol.SETTINGS, R.string.settings_title, settings)
             }
-            Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween) {
-                SectionHeading(R.string.today_title)
-                if (today.days != null && !today.readFailed) {
-                    Text(stringResource(R.string.today_screen_count, pending.size), style = MaterialTheme.typography.labelMedium,
-                        color = colors.onSurfaceVariant)
-                }
-            }
+            SectionHeader(stringResource(R.string.today_title), Modifier.padding(bottom = 8.dp),
+                note = if (today.days != null && !today.readFailed) {
+                    stringResource(R.string.today_screen_count, pending.size)
+                } else null)
             TodayMessage(today, manager::refreshToday)
             when {
                 today.readFailed -> Unit
@@ -325,7 +321,7 @@ private fun TodayPage(
     }
 }
 
-private val PagePadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 100.dp)
+private val PagePadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp)
 
 @Composable
 private fun RecentRow(item: Intention, busy: Boolean, open: () -> Unit, membership: () -> Unit) {
@@ -335,7 +331,7 @@ private fun RecentRow(item: Intention, busy: Boolean, open: () -> Unit, membersh
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = open)
         .padding(start = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(item.title, fontWeight = FontWeight.Medium, fontSize = 15.sp,
+            Text(item.title, style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             val subtitle = item.description.ifBlank { item.tags.joinToString(" · ") }
                 .ifBlank { stringResource(R.string.short_created, item.created(ShortDate)) }
@@ -369,7 +365,7 @@ private fun DetailPage(
     var more by rememberSaveable { mutableStateOf(false) }
     var completing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconControl(Symbol.BACK, R.string.back) { open(null) }
@@ -386,7 +382,7 @@ private fun DetailPage(
             item == null -> SecondaryText(R.string.intention_unavailable)
             else -> {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(item.title, Modifier.semantics { heading() }, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                    Text(item.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     val created = stringResource(R.string.created_date, item.created(FullDate))
                     Text(listOf(statusLabel(item.status), created, "#${item.id}").joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
@@ -449,7 +445,7 @@ private fun MoreActions(item: Intention, manager: IntentionViewModel, complete: 
     dismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleMedium)
             SecondaryText(R.string.archive_hint)
@@ -483,7 +479,7 @@ private fun CompleteSheet(item: Intention, manager: IntentionViewModel, dismiss:
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding()
-            .padding(start = 18.dp, end = 18.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.complete_title, item.title), style = MaterialTheme.typography.titleMedium)
             SecondaryText(R.string.complete_hint)
             OutlinedTextField(outcome, { outcome = it }, Modifier.fillMaxWidth(),
@@ -508,7 +504,7 @@ private fun DeleteSheet(item: Intention, sessions: List<ActivitySession>?, timin
     var keep by rememberSaveable(item.id) { mutableStateOf(true) }
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.surface) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.delete_title, item.title), style = MaterialTheme.typography.titleMedium)
             val impact = when {
@@ -601,7 +597,8 @@ private fun SettingsPage(
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconControl(Symbol.BACK, R.string.back, back)
-            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.settings_title), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium)
         }
         SectionHeading(R.string.settings_manage)
         Column {
@@ -610,18 +607,7 @@ private fun SettingsPage(
             SettingsLink(stringResource(R.string.ended_title), stringResource(R.string.ended_entry, endedCount), openEnded)
         }
         SectionHeading(R.string.appearance_title)
-        Row(Modifier.fillMaxWidth().background(colors.surfaceVariant, RoundedCornerShape(12.dp))
-            .padding(4.dp).selectableGroup()) {
-            Appearance.entries.forEach { option ->
-                val chosen = option == appearance
-                Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                    .background(if (chosen) colors.surface else colors.surfaceVariant)
-                    .selectable(chosen, role = Role.RadioButton) { onAppearance(option) }.padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center) {
-                    Text(stringResource(option.label), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        }
+        SegmentedChoice(Appearance.entries, appearance, { stringResource(it.label) }, onAppearance)
         DayStartSetting(dayStart, onDayStart)
         SectionHeading(R.string.data_title)
         SecondaryText(R.string.data_note)
@@ -649,7 +635,7 @@ private fun CaptureSheet(
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+            .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CaptureShortcut(Symbol.CLOCK, R.string.activity_start_timer, !busy, startTimer, Modifier.weight(1f))
@@ -701,7 +687,7 @@ internal fun IconControl(symbol: Symbol, label: Int, action: () -> Unit) {
 private fun SmallButton(label: Int, enabled: Boolean, action: () -> Unit) {
     TextButton(onClick = action, enabled = enabled, colors = ButtonDefaults.textButtonColors(
         containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    )) { Text(stringResource(label), fontSize = 13.sp) }
+    )) { Text(stringResource(label), style = MaterialTheme.typography.labelLarge) }
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -747,13 +733,8 @@ private fun TitleEditSheet(edit: TitleEdit, onEdit: (TitleEdit?) -> Unit, onSave
 
 @Composable
 private fun SectionHeading(label: Int, modifier: Modifier = Modifier) {
-    Text(
-        stringResource(label),
-        modifier.semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontWeight = FontWeight.Medium,
-    )
+    // Callers space their children by 12–16dp, so a 16dp top margin keeps the 32dp section rhythm of ADR 0012.
+    SectionHeader(stringResource(label), modifier, top = 16.dp)
 }
 
 @Composable

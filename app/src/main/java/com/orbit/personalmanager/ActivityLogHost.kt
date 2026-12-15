@@ -164,7 +164,7 @@ private fun ActivityLogSheet(
             }
             if (activityEndsNextDay(draft)) ActivityFormHint(R.string.activity_ends_next_day)
         }
-        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 18.dp)) {
+        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp)) {
             val headingLabel = when {
                 !newRecord -> R.string.activity_edit_title
                 draft.intentionId != null -> R.string.activity_quick_log_title
@@ -174,7 +174,6 @@ private fun ActivityLogSheet(
                 stringResource(headingLabel),
                 Modifier.padding(bottom = 12.dp).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
             )
             LazyColumn(
                 Modifier.weight(1f, fill = false),

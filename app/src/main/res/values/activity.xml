@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="activity_screen_title">Activity</string>
+    <string name="activity_screen_title">活動</string>
     <string name="activity_log_title">新增活動</string>
     <string name="activity_quick_log_title">補登活動</string>
     <string name="activity_edit_title">編輯活動</string>

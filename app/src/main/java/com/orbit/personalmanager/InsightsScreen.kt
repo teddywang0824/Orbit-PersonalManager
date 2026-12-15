@@ -76,7 +76,6 @@ import kotlinx.coroutines.withContext
 private val InsightShortDate = DateTimeFormatter.ofPattern("M/d", Locale.TAIWAN)
 private val InsightFullDate = DateTimeFormatter.ofPattern("yyyy/M/d", Locale.TAIWAN)
 private val InsightCardShape = RoundedCornerShape(16.dp)
-private val InsightControlShape = RoundedCornerShape(12.dp)
 
 private enum class InsightRange(@param:StringRes val label: Int, val span: InsightSpan?) {
     DAY(R.string.insights_day, InsightSpan.DAY),
@@ -130,15 +129,14 @@ internal fun InsightsScreen(
     val colors = MaterialTheme.colorScheme
     LazyColumn(
         Modifier.fillMaxSize().background(colors.background),
-        contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 100.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item(key = "insights-title") {
             Text(
                 stringResource(R.string.tab_insights),
                 modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.headlineMedium,
             )
         }
         item(key = "insights-ranges") {
@@ -201,25 +199,7 @@ internal fun InsightsScreen(
 
 @Composable
 private fun InsightRangeChoices(range: InsightRange, onSelect: (InsightRange) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        InsightRange.entries.forEach { choice ->
-            val selected = choice == range
-            Surface(
-                modifier = Modifier.selectable(selected, role = Role.RadioButton, onClick = { onSelect(choice) }),
-                shape = InsightControlShape,
-                color = if (selected) colors.primaryContainer else colors.surfaceVariant,
-                contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
-            ) {
-                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(choice.label), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-        }
-    }
+    SegmentedChoice(InsightRange.entries, range, { stringResource(it.label) }, onSelect)
 }
 
 @Composable
@@ -375,11 +355,8 @@ private fun InsightDailyRow(row: InsightDailyStatus, onOpen: () -> Unit) {
 
 @Composable
 private fun InsightHeading(@StringRes label: Int) {
-    Text(
-        stringResource(label),
-        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-    )
+    // Items are spaced by 8dp, so 24dp more keeps the 32dp section rhythm.
+    SectionHeader(stringResource(label), top = 24.dp)
 }
 
 @Composable

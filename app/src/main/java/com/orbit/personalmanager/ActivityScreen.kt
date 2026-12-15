@@ -132,7 +132,7 @@ internal fun ActivityScreen(
 
     LazyColumn(
         Modifier.fillMaxSize().background(theme.background),
-        contentPadding = PaddingValues(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 100.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 100.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "activity-actions") {
@@ -140,8 +140,7 @@ internal fun ActivityScreen(
                 Text(
                     stringResource(R.string.activity_screen_title),
                     Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.headlineMedium,
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(

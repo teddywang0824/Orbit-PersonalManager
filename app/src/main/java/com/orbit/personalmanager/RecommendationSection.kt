@@ -196,7 +196,7 @@ private fun SuggestionRow(
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f).clickable(onClickLabel = "檢視事項", onClick = review)
                     .padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(reason, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     if (note != null) Text(note, maxLines = 2, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodyMedium)

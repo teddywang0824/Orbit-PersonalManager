@@ -1,5 +1,22 @@
 # Android 測試紀錄
 
+## 介面重新設計第 1 片：設計基礎｜2026-12-15
+
+參見[決策 0012](decisions/0012-ui-redesign.md)。
+
+- 建置與測試：104/104 通過（只改介面）。Lint 0 errors、13 warnings、5 hints，與之前相同。新元件的 `UseOfNonLambdaOffsetOverload` 已改用 lambda 版本。
+- APK：10,391,742 → 10,395,522 bytes（+3.7 KB）。沒有打包字型。
+- 模擬器（Android 15 冷開機）：
+  - 系統字型含 `NotoSerifCJK-Regular.ttc`，`fonts.xml` 的中文 fallback 有它。今日、事項、活動、回顧、設定的標題都是中文襯線字。
+  - 外觀、密度、回顧時段改成底線分頁。深色模式截圖後已改回「淺色」。
+- 一開始發現今日「今日清單」標題下方有一大段空白：右側的數量文字被擠成零寬、一字一行，把高度撐開。已改用 `SectionHeader` 的 `note`。
+- 效能：冷開機後兩次切換分頁出現 ANR，主執行緒停在今日頁第一次 composition（`DailyRow`），不是死結。以 `cmd package compile -m speed` 預先編譯後比較：
+  - 本片：約 3.5 秒、跳過約 100～200 幀。
+  - 改回預設字型：約 5.1 秒。
+  - 本片之前的版本（a3c41dc，在暫時 worktree 建置，量完已移除）：3.3～6.2 秒、跳過約 200 幀。
+  - 結論：本片沒有變慢，是 debug 版本在冷開機的模擬器上本來就慢。啟動與首頁的 composition 效能可以另外改善（例如 baseline profile、release 版本測試），不屬於這一片。
+- 實機未驗證，使用者決定第一版完成後再測。
+
 ## Insights 時段切換｜2026-12-15
 
 參見[決策 0011](decisions/0011-timelog-inspired-interactions.md)。

@@ -118,6 +118,20 @@
 21. 每週期望量只顯示本週累積，不換算成每天該做多少，也不讓今日事項因此變成已達成。
 22. 「次數」追蹤方式放進這一輪（使用者 2026-12-15 決定）：對應 SPEC 的 `tracking_mode = FREQUENCY`，每筆有效活動算一次，可以設每天或每週的期望次數，也可以不設目標。時長未知的活動照樣算一次。今日列和詳情要顯示「今天 N / M 次」或「本週 N / M 次」。
 
+## 實作進度
+
+- **第 1 片 設計基礎（2026-12-15）**：已完成第 1、3、4、16、17 項，以及第 5 項中的 `SegmentedChoice`、`SectionHeader`。
+  - 色票：換成暖色的淺色與深色。App 原本就沒有使用 dynamic color。
+  - 字級：照上表設定，字重只用 400、500、600。原本寫死的 sp 與 `FontWeight.Light` 都改用 typography。
+  - 圓角：small 12、medium 16、extraLarge 16。
+  - 標題：頁面標題改成事項、活動、回顧。
+  - 邊距：每頁左右一律 16dp。
+  - `SegmentedChoice` 已用在外觀、密度與回顧時段。
+  - `DayTrack` 留到第 2 片，與今日頁一起做。
+- **與第 2 項的差異**：沒有打包 Noto Serif TC，改用系統的 `FontFamily.Serif`。
+  - 原因：AOSP 在 `fonts.xml` 把 NotoSerifCJK 設為 serif 的中文 fallback，模擬器（Android 15）上中文標題確實是襯線字。這樣做 APK 只增加約 3.7 KB。如果打包字型，就要下載外部檔案，子集化後也仍有數 MB。
+  - 代價：系統只有 Regular 字重，600 由系統合成粗體。沒有 NotoSerifCJK 的裝置（部分廠商 ROM）會退回黑體。實機驗證時要確認手機上的效果，再決定是否打包。
+
 ## 待決事項
 
 - 襯線字型打包的大小。如果子集化後仍然太大，標題是否改用系統 `FontFamily.Serif`，接受部分裝置會退回黑體。

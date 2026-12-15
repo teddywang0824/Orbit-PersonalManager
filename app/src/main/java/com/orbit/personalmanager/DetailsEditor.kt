@@ -94,7 +94,7 @@ internal fun DetailsEditor(
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
         )
-        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 18.dp)) {
+        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp)) {
             LazyColumn(
                 Modifier.weight(1f, fill = false),
                 contentPadding = PaddingValues(bottom = 12.dp),
@@ -106,7 +106,6 @@ internal fun DetailsEditor(
                             stringResource(R.string.intention_details_edit),
                             Modifier.semantics { heading() },
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
                         )
                         OutlinedTextField(
                             value = description,
