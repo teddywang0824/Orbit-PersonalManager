@@ -59,6 +59,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orbit.personalmanager.data.PolicyEntity
 import com.orbit.personalmanager.data.PolicyIssue
@@ -745,14 +746,14 @@ internal fun recommendationSummary(policy: PolicyEntity): String {
  * opening the policy page. Reads the stored policy, so it shows what is saved, not a draft.
  */
 @Composable
-internal fun PolicyLinks(id: Long, open: () -> Unit) {
+internal fun PolicyLinks(id: Long, top: Dp = 32.dp, open: () -> Unit) {
     val context = LocalContext.current
     val policy by remember(id) {
         IntentionDatabase.get(context.applicationContext).policies().observe(id).catch { emit(null) }
     }.collectAsStateWithLifecycle(initialValue = null)
     val current = policy ?: PolicyEntity(id)
     Column(Modifier.fillMaxWidth()) {
-        SectionHeader(stringResource(R.string.policy_links_title), note = stringResource(R.string.policy_links_note))
+        SectionHeader(stringResource(R.string.policy_links_title), note = stringResource(R.string.policy_links_note), top = top)
         PolicyLink(R.string.policy_tracking, trackingSummary(current), open)
         PolicyLink(R.string.policy_schedule, scheduleSummary(current), open)
         PolicyLink(R.string.policy_reminder,

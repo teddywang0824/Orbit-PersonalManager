@@ -46,4 +46,8 @@
     <string name="widget_open_intention">開啟意圖：%1$s</string>
     <string name="widget_more">另有 %1$d 項</string>
     <string name="recommendation_options">推薦的排序與時間</string>
+    <string name="detail_tab_overview">概覽</string>
+    <string name="detail_tab_records">紀錄</string>
+    <string name="detail_tab_records_count">紀錄 %d</string>
+    <string name="detail_tab_policies">策略</string>
 </resources>
