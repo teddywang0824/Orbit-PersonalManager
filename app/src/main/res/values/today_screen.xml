@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="today_screen_title">今日</string>
-    <string name="today_screen_count">向右滑可略過 · %1$d 項</string>
-    <string name="today_screen_empty">今天還沒有安排。</string>
+    <string name="today_screen_empty">今天還沒有安排。想做什麼的時候，可以從事項挑一件，或用右下角的新增按鈕直接開始計時。</string>
+    <string name="today_wanted">今天想做的</string>
+    <string name="today_nothing_left">今天沒有其他待進行事項。</string>
+    <string name="today_swipe_hint">向右滑可略過</string>
+    <string name="today_summary_known">今天記下 %1$s。</string>
+    <string name="today_summary_mixed">今天記下 %1$s，還有 %2$d 筆沒有時長。</string>
+    <string name="today_summary_unknown">今天記下 %1$d 筆活動，都沒有時長。</string>
+    <string name="today_summary_empty">今天還沒有紀錄。想做的時候，按開始就好。</string>
+    <string name="today_track_open">看今天的活動紀錄</string>
+    <string name="today_track_empty">今天的軌跡，沒有紀錄</string>
+    <string name="today_track_description">今天的軌跡：%1$s</string>
+    <string name="today_done_title">今日已達成與略過 %1$d 項</string>
+    <string name="today_done_show">展開</string>
+    <string name="today_done_hide">收合</string>
+    <string name="today_done_completed">已完成</string>
+    <string name="today_done_reached">已達成 %1$s</string>
+    <string name="today_done_closed">今天到此為止</string>
+    <string name="today_done_skipped">今天略過</string>
+    <string name="today_restore">恢復</string>
+    <string name="today_uncheck_for">取消完成「%1$s」</string>
+    <string name="duration_under_minute">不到 1 分</string>
+    <string name="duration_minutes">%1$d 分</string>
+    <string name="duration_hours">%1$d 小時</string>
+    <string name="duration_hours_minutes">%1$d 小時 %2$d 分</string>
 </resources>

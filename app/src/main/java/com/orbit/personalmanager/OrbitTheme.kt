@@ -1,6 +1,7 @@
 package com.orbit.personalmanager
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -154,29 +155,39 @@ internal fun OrbitIcon(symbol: Symbol, tint: Color = LocalContentColor.current, 
     }
 }
 
+/**
+ * Floating text tabs with a sliding teal indicator, and a solid capture button (ADR 0012). The selected tab
+ * is also bold, so the choice does not rely on colour alone.
+ */
 @Composable
 internal fun OrbitDock(page: OrbitPage, navigate: (OrbitPage) -> Unit, capture: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val border = BorderStroke(1.dp, colors.outlineVariant)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = CircleShape, border = border, shadowElevation = 6.dp) {
-            Box(Modifier.padding(5.dp)) {
-                val offset by animateDpAsState((page.ordinal * 52).dp, label = "tab")
-                Box(Modifier.offset { IntOffset(offset.roundToPx(), 0) }.size(50.dp, 48.dp).background(colors.surfaceVariant, CircleShape))
-                Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    OrbitPage.entries.forEach { tab ->
-                        val label = stringResource(tab.label)
-                        Box(
-                            Modifier.size(50.dp, 48.dp).selectable(tab == page, role = Role.Tab) { navigate(tab) }
-                                .semantics { contentDescription = label },
-                            contentAlignment = Alignment.Center,
-                        ) { OrbitIcon(tab.symbol, if (page == tab) colors.onSurface else colors.onSurfaceVariant) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Surface(Modifier.weight(1f).height(56.dp), shape = CircleShape, color = colors.surface,
+            border = BorderStroke(1.dp, colors.outlineVariant), shadowElevation = 2.dp) {
+            BoxWithConstraints(Modifier.padding(horizontal = 8.dp)) {
+                val tab = maxWidth / OrbitPage.entries.size
+                val center by animateDpAsState(tab * page.ordinal + tab / 2, tween(240), label = "tab")
+                Row(Modifier.fillMaxSize().selectableGroup()) {
+                    OrbitPage.entries.forEach { option ->
+                        val chosen = option == page
+                        Box(Modifier.weight(1f).fillMaxHeight().selectable(chosen, role = Role.Tab) { navigate(option) },
+                            contentAlignment = Alignment.Center) {
+                            Text(stringResource(option.label), style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (chosen) colors.onSurface else colors.onSurfaceVariant)
+                        }
                     }
                 }
+                Box(Modifier.align(Alignment.BottomStart).padding(bottom = 10.dp)
+                    .offset { IntOffset((center - 8.dp).roundToPx(), 0) }
+                    .size(16.dp, 2.dp).background(colors.primary, RoundedCornerShape(2.dp)))
             }
         }
         val label = stringResource(R.string.capture_open)
-        Surface(onClick = capture, shape = CircleShape, border = border, shadowElevation = 6.dp,
+        Surface(onClick = capture, shape = CircleShape, color = colors.inverseSurface,
+            contentColor = colors.inverseOnSurface, shadowElevation = 2.dp,
             modifier = Modifier.size(56.dp).semantics { contentDescription = label }) {
             Box(contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLUS, size = 24) }
         }

@@ -1,10 +1,13 @@
 package com.orbit.personalmanager
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +21,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.FocusRequester
@@ -35,8 +41,8 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 
-private val HeaderDate = DateTimeFormatter.ofPattern("M 月 d 日  EEE", Locale.TAIWAN)
 private val ShortDate = DateTimeFormatter.ofPattern("M 月 d 日", Locale.TAIWAN)
 private val FullDate = DateTimeFormatter.ofPattern("yyyy 年 M 月 d 日", Locale.TAIWAN)
 private fun Intention.created(format: DateTimeFormatter) =
@@ -135,7 +141,7 @@ internal fun IntentionScreen(
                     else -> holder.SaveableStateProvider(page.name) {
                         when (page) {
                             OrbitPage.TODAY -> TodayPage(state, today, manager, logModel, onTimer, play, playRecommendation, onOpen, changeMembership,
-                                { onSettings(true) }, { onTab(OrbitPage.INTENTIONS) })
+                                { onSettings(true) }, { onTab(OrbitPage.INTENTIONS) }, { onTab(OrbitPage.ACTIVITY) })
                             OrbitPage.INTENTIONS -> when {
                                 state.readFailed -> ReadError(R.string.intention_read_failed, manager::retryRead)
                                 state.intentions == null -> SecondaryText(R.string.intention_loading)
@@ -180,7 +186,7 @@ internal fun IntentionScreen(
                             0f to colors.background.copy(alpha = 0f),
                             .55f to colors.background,
                         )))
-                    Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 16.dp)) {
                         OrbitDock(page, onTab) {
                             manager.clearCaptureResult()
                             onCapture(true)
@@ -238,6 +244,7 @@ private fun TodayPage(
     membership: (Long, Boolean) -> Unit,
     settings: () -> Unit,
     browse: () -> Unit,
+    openActivity: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val daily = today.days.orEmpty()
@@ -251,51 +258,102 @@ private fun TodayPage(
         state.intentions.orEmpty().asSequence()
             .filter { it.status == IntentionStatus.ACTIVE && it.id !in ids }.take(3).toList()
     }
+    // Rows the user saw waiting today; when one of them becomes done, its row strikes through and the
+    // done group opens so the user sees where it went (ADR 0012 motion).
+    val seenOpen = remember(today.date) { mutableSetOf<Long>() }
+    var justDone by remember(today.date) { mutableStateOf(emptySet<Long>()) }
+    LaunchedEffect(pending, history) {
+        val moved = history.map { it.intention.id }.filter { it in seenOpen && it !in justDone }
+        val struck = history.filter { it.intention.id in moved && it.disposition != Disposition.SKIPPED }
+        if (struck.isNotEmpty()) expanded = true
+        justDone += moved
+        seenOpen += pending.map { it.intention.id }
+    }
+    val activity = remember(state.sessions, today.date, DayStart.minutes) {
+        today.date?.let { dayActivity(it, state.sessions, java.time.ZoneId.systemDefault()) }
+    }
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(60_000L - System.currentTimeMillis() % 60_000L)
+            value = System.currentTimeMillis()
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PagePadding) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OrbitIcon(Symbol.LOGO, colors.primary, 28)
+        item(key = "today-header") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text(today.date.format(HeaderDate), Modifier.semantics { heading() },
+                    Text(today.date?.format(HeaderWeekday).orEmpty(), Modifier.semantics { heading() },
                         style = MaterialTheme.typography.headlineMedium)
-                    SecondaryText(R.string.today_prompt)
+                    Text(today.date?.format(HeaderMonthDay).orEmpty(), style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant)
                 }
                 IconControl(Symbol.SETTINGS, R.string.settings_title, settings)
             }
-            SectionHeader(stringResource(R.string.today_title), Modifier.padding(bottom = 8.dp),
-                note = if (today.days != null && !today.readFailed) {
-                    stringResource(R.string.today_screen_count, pending.size)
-                } else null)
+            if (activity != null && state.activitiesLoaded && !state.activitiesFailed) {
+                Text(todaySummary(activity), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodyLarge)
+                val description = trackDescription(activity)
+                val openLabel = stringResource(R.string.today_track_open)
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = openLabel, onClick = openActivity).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DayTrack(activity.dayStart, activity.dayEnd,
+                        activity.spans.map { TrackMark(it.start, it.end, it.title) },
+                        now.takeIf { it in activity.dayStart until activity.dayEnd }, description = description)
+                    DayTrackAxis(DayStart.minutes)
+                }
+            }
+            SectionHeader(stringResource(R.string.today_wanted), Modifier.padding(bottom = 4.dp),
+                note = if (pending.isNotEmpty()) stringResource(R.string.today_swipe_hint) else null)
             TodayMessage(today, manager::refreshToday)
             when {
                 today.readFailed -> Unit
                 today.days == null -> SecondaryText(R.string.intention_loading)
-                daily.isEmpty() -> Panel {
-                    SecondaryText(R.string.today_screen_empty)
-                    TextButton(onClick = browse) { Text(stringResource(R.string.today_pick)) }
+                pending.isEmpty() -> Column(Modifier.padding(vertical = 12.dp)) {
+                    SecondaryText(if (daily.isEmpty()) R.string.today_screen_empty else R.string.today_nothing_left)
+                    TextButton(onClick = browse, contentPadding = PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.today_pick))
+                    }
                 }
             }
         }
         if (!today.readFailed) {
-            items(if (showAll) pending else pending.take(3), key = { "today-${today.date}-${it.intention.id}" }) { item ->
+            val shown = if (showAll) pending else pending.take(5)
+            itemsIndexed(shown, key = { _, it -> "today-${today.date}-${it.intention.id}" }) { index, item ->
                 val oneOff = canCheckOff(item.intention, oneOffIds)
-                DailyRow(item, today, manager, logModel, onTimer, play, { open(item.intention.id) },
-                    if (oneOff) {{ manager.quickComplete(item.intention) }} else null)
+                Column(Modifier.animateItem()) {
+                    DailyRow(item, today, manager, logModel, onTimer, play, { open(item.intention.id) },
+                        if (oneOff) {{ manager.quickComplete(item.intention) }} else null)
+                    if (index < shown.lastIndex) HorizontalDivider(color = colors.outlineVariant)
+                }
             }
-            if (pending.size > 3) item {
-                TextButton(onClick = { showAll = !showAll }) {
+            if (pending.size > 5) item(key = "today-more") {
+                TextButton(onClick = { showAll = !showAll }, modifier = Modifier.animateItem()) {
                     Text(if (showAll) stringResource(R.string.today_less)
-                        else stringResource(R.string.today_more, pending.size - 3))
+                        else stringResource(R.string.today_more, pending.size - 5))
                 }
             }
             if (history.isNotEmpty()) {
-                item {
-                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (expanded) "收合今日歷史" else "已達標、結束與略過 · ${history.size}")
+                item(key = "today-done-toggle") {
+                    val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(240), label = "chevron")
+                    Row(Modifier.fillMaxWidth().animateItem().padding(top = 8.dp).heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClickLabel = stringResource(if (expanded) R.string.today_done_hide else R.string.today_done_show)) {
+                            expanded = !expanded
+                        },
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.today_done_title, history.size), Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        Box(Modifier.graphicsLayer { rotationZ = turn + 90f }) {
+                            OrbitIcon(Symbol.NEXT, colors.onSurfaceVariant, 20)
+                        }
                     }
                 }
                 if (expanded) items(history, key = { "history-${today.date}-${it.intention.id}" }) { item ->
-                    DailyRow(item, today, manager, logModel, onTimer, play) { open(item.intention.id) }
+                    Column(Modifier.animateItem()) {
+                        DoneRow(item, today, manager, animateStrike = item.intention.id in justDone) {
+                            open(item.intention.id)
+                        }
+                    }
                 }
             }
         }
@@ -303,9 +361,6 @@ private fun TodayPage(
             suggestionsSection(suggestions, today, manager, logModel, playRecommendation, open)
         }
         if (state.activitiesFailed) item { ReadError(R.string.activity_read_error, manager::observeActivities) }
-        else if (state.activitiesLoaded) item {
-            SessionHistory(state.sessions, today.date, logModel::edit) { logModel.log(null, today.date) }
-        }
         if (state.readFailed) item { ReadError(R.string.intention_read_failed, manager::retryRead) }
         if (!state.readFailed && !today.readFailed && today.days != null && recent.isNotEmpty()) {
             item {
@@ -319,6 +374,51 @@ private fun TodayPage(
             }
         }
     }
+}
+
+private val HeaderWeekday = DateTimeFormatter.ofPattern("EEEE", Locale.TAIWAN)
+private val HeaderMonthDay = DateTimeFormatter.ofPattern("M 月 d 日", Locale.TAIWAN)
+
+/** Minutes precision for summaries (SPEC §5.5). */
+@Composable
+internal fun summaryDuration(seconds: Long): String {
+    val hours = seconds / 3600
+    val minutes = seconds % 3600 / 60
+    return when {
+        seconds in 1 until 60 -> stringResource(R.string.duration_under_minute)
+        hours > 0 && minutes > 0 -> stringResource(R.string.duration_hours_minutes, hours, minutes)
+        hours > 0 -> stringResource(R.string.duration_hours, hours)
+        else -> stringResource(R.string.duration_minutes, minutes)
+    }
+}
+
+/** The header sentence states facts only; numbers use the serif summary style. */
+@Composable
+private fun todaySummary(activity: DayActivity): AnnotatedString {
+    val text = when {
+        activity.knownSeconds > 0 && activity.unknownCount > 0 ->
+            stringResource(R.string.today_summary_mixed, summaryDuration(activity.knownSeconds), activity.unknownCount)
+        activity.knownSeconds > 0 -> stringResource(R.string.today_summary_known, summaryDuration(activity.knownSeconds))
+        activity.unknownCount > 0 -> stringResource(R.string.today_summary_unknown, activity.unknownCount)
+        else -> stringResource(R.string.today_summary_empty)
+    }
+    val number = MaterialTheme.typography.headlineSmall.toSpanStyle()
+    return buildAnnotatedString {
+        append(text)
+        Regex("\\d+").findAll(text).forEach { addStyle(number, it.range.first, it.range.last + 1) }
+    }
+}
+
+@Composable
+private fun trackDescription(activity: DayActivity): String {
+    if (activity.spans.isEmpty()) return stringResource(R.string.today_track_empty)
+    val clock = DateTimeFormatter.ofPattern("HH:mm").withZone(java.time.ZoneId.systemDefault())
+    val unknown = stringResource(R.string.activity_unknown_duration)
+    val parts = activity.spans.map { span ->
+        val length = span.end?.let { summaryDuration((it - span.start) / 1000) } ?: unknown
+        "${clock.format(java.time.Instant.ofEpochMilli(span.start))} ${span.title} $length"
+    }
+    return stringResource(R.string.today_track_description, parts.joinToString("、"))
 }
 
 private val PagePadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 100.dp)

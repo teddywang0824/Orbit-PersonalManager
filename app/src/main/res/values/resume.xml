@@ -1,5 +1,4 @@
 <resources>
-    <string name="quick_record_for">記錄活動，%1$s</string>
     <string name="quick_play_for">開始正向計時，%1$s</string>
     <string name="daily_options_for">今日選項，%1$s</string>
     <string name="timer_options">計時與倒數設定</string>

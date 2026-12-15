@@ -132,6 +132,13 @@
   - 原因：AOSP 在 `fonts.xml` 把 NotoSerifCJK 設為 serif 的中文 fallback，模擬器（Android 15）上中文標題確實是襯線字。這樣做 APK 只增加約 3.7 KB。如果打包字型，就要下載外部檔案，子集化後也仍有數 MB。
   - 代價：系統只有 Regular 字重，600 由系統合成粗體。沒有 NotoSerifCJK 的裝置（部分廠商 ROM）會退回黑體。實機驗證時要確認手機上的效果，再決定是否打包。
 
+- **第 2 片 今日頁與導覽列（2026-12-15）**：已完成第 6、7、14、15 項，以及第 5 項的 `DayTrack`。
+  - 今天完成的一次性事項：查詢不另外改 SQL，而是在 `projectDailyItems` 判斷 `status = COMPLETED` 且 `completed_at` 的 Orbit 日期是今天。今日成員關係本來就不會在完成時刪除，所以事項會留在今日。`DailyItem.open` 成為今日頁、小工具與提醒共用的「待進行」定義。
+  - 取消勾選呼叫既有的 `changeStatus(COMPLETED → ACTIVE)`，不新增用例。
+  - 推薦列也一併去掉卡片，主要動作是開始，其他收進 ⋯。
+  - 軌跡上的時間點與 a11y 描述用 `dayActivity()` 算出，有單元測試。
+  - 與原型的差異：原型的勾選後會先畫勾 240ms、列收合 240ms，再在已達成畫劃線 360ms。App 用 `animateItem()` 處理收合，劃線延遲 240ms 後畫 360ms，總長相同。
+
 ## 待決事項
 
 - 襯線字型打包的大小。如果子集化後仍然太大，標題是否改用系統 `FontFamily.Serif`，接受部分裝置會退回黑體。

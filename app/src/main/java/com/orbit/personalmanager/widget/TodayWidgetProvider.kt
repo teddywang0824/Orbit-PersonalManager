@@ -49,7 +49,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
                         val id = currentWidgetTarget(intent.data?.pathSegments.orEmpty(), date)
                         if (id != null &&
                             repo.observeDays(date).first().any {
-                                it.intention.id == id && it.disposition == Disposition.OPEN && !it.reached
+                                it.intention.id == id && it.open
                             } && repo.decide(date, id, Disposition.OPEN, Disposition.SKIPPED, null)
                         ) ReminderReceiver.refresh(app)
                     } catch (_: SQLiteException) {
@@ -118,9 +118,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
             alarms.set(AlarmManager.RTC, repository.nextDayStartMillis(), pending)
             val snapshot = try {
                 val date = repository.date()
-                date to repository.observeDays(date).first().filter {
-                    it.disposition == Disposition.OPEN && !it.reached
-                }
+                date to repository.observeDays(date).first().filter { it.open }
             } catch (_: SQLiteException) {
                 null
             } catch (_: IllegalStateException) {

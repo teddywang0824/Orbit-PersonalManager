@@ -1,0 +1,47 @@
+package com.orbit.personalmanager.data
+
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Where an activity sits on a day track. A null end means the duration is unknown. */
+internal data class TrackSpan(val start: Long, val end: Long?, val title: String, val seconds: Long?)
+
+/** Facts for the Today header sentence and day track (ADR 0012). Missing records mean nothing more. */
+internal data class DayActivity(
+    val dayStart: Long,
+    val dayEnd: Long,
+    val knownSeconds: Long,
+    val unknownCount: Int,
+    val spans: List<TrackSpan>,
+)
+
+internal fun dayActivity(
+    date: LocalDate,
+    sessions: List<ActivitySession>,
+    zone: ZoneId,
+    offset: Int = DayStart.minutes,
+): DayActivity {
+    val start = date.dayStartMillis(zone, offset)
+    val end = date.plusDays(1).dayStartMillis(zone, offset)
+    var known = 0L
+    var unknown = 0
+    val spans = mutableListOf<TrackSpan>()
+    for (session in sessions) {
+        val byDate = session.dailySeconds(offset)
+        if (date !in byDate) continue
+        val seconds = byDate[date]
+        if (seconds == null) {
+            unknown++
+            // A date-only entry has no time of day, so it is counted but not placed on the track.
+            session.startMillis?.takeIf { it in start until end }?.let { spans += TrackSpan(it, null, session.title, null) }
+        } else {
+            known += seconds
+            session.recordedIntervals().forEach { (from, to) ->
+                val clippedStart = maxOf(from, start)
+                val clippedEnd = minOf(to, end)
+                if (clippedStart < clippedEnd) spans += TrackSpan(clippedStart, clippedEnd, session.title, seconds)
+            }
+        }
+    }
+    return DayActivity(start, end, known, unknown, spans.sortedBy { it.start })
+}

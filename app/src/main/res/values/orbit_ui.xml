@@ -31,7 +31,6 @@
     <string name="insights_error">無法讀取每日進度</string>
     <string name="widget_title">桌面小工具</string>
     <string name="widget_help">長按桌面空白處，從小工具選擇「個人管理」。小工具外觀跟隨系統。</string>
-    <string name="today_prompt">今天想做些什麼？</string>
     <string name="today_pick">從所有事項挑選</string>
     <string name="recent_title">最近記下</string>
     <string name="see_all">所有事項</string>
@@ -63,6 +62,7 @@
     <string name="delete_archive_instead">改為封存</string>
     <string name="delete_records_unknown_count">另有 %1$d 筆時長未知。</string>
     <string name="delete_timer_running">這個事項正在計時，請先停止計時再刪除。</string>
+    <string name="log_activity_short">補登活動</string>
     <string name="check_off_for">標記完成「%1$s」</string>
     <string name="checked_off">已完成「%1$s」</string>
     <string name="undo">復原</string>

@@ -86,7 +86,7 @@ internal class TodayRepository(
     }
 
     fun observe(date: LocalDate): Flow<List<Intention>> = observeDays(date).map { items ->
-        items.filter { it.disposition == Disposition.OPEN && !it.reached }.map { it.intention }
+        items.filter { it.open }.map { it.intention }
     }
 
     suspend fun snapshot(): Pair<LocalDate, List<Intention>> {

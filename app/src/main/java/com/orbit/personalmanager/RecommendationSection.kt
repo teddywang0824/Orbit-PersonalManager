@@ -1,6 +1,8 @@
 package com.orbit.personalmanager
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -120,14 +122,14 @@ internal fun LazyListScope.suggestionsSection(
     }
     val rows = suggestions.rows ?: return
     items(if (suggestions.expanded) rows else rows.take(5), key = { "suggest-${it.intention.id}" }) { row ->
-        SuggestionRow(row, today.writing, suggestions.minutes != null,
+        Box(Modifier.animateItem()) { SuggestionRow(row, today.writing, suggestions.minutes != null,
             review = { manager.review(row); open(row.intention.id) },
             play = { play(row) },
             log = { logModel.log(row.intention, today.date, row.codes()) },
             add = { manager.addRecommendation(today.date, row) },
             snooze = { manager.snoozeRecommendation(today.date, row, it) },
             policy = { manager.openPolicies(row.intention.id) },
-        )
+        ) }
     }
     if (rows.size > 5) item(key = "suggest-more") {
         TextButton(onClick = suggestions.onExpand, modifier = Modifier.fillMaxWidth()) {
@@ -140,10 +142,9 @@ internal fun LazyListScope.suggestionsSection(
 private fun SuggestionOptions(options: Suggestions) {
     var menu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("你可能想回來看看", Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant)
-        Box {
+    Box(Modifier.fillMaxWidth()) {
+        SectionHeader("可以回來看看")
+        Box(Modifier.align(Alignment.BottomEnd).padding(bottom = 2.dp)) {
             val label = if (options.sort == RecommendationSort.SMART) "智慧排序" else "最久未活動"
             TextButton(onClick = { menu = true }) {
                 Text(options.minutes?.let { "$label · ${it} 分" } ?: label)
@@ -170,7 +171,6 @@ private fun SuggestionOptions(options: Suggestions) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SuggestionRow(
     row: Recommendation, busy: Boolean, showDuration: Boolean, review: () -> Unit,
@@ -186,40 +186,39 @@ private fun SuggestionRow(
         age == 0L -> "今天已有活動紀錄"
         else -> "上次活動在 $age 天前"
     }
-    val reason = if (RecommendationReason.PRIORITY in row.reasons) "$recency · 你設為較重要" else recency
     val note = latest?.let { record ->
         listOfNotNull(record.progress?.let { "$it${record.unit.orEmpty()}" }, record.note.takeIf { it.isNotBlank() })
             .joinToString(" · ").ifEmpty { durationText(record.durationSeconds) }
     }
-    Surface(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(14.dp)) {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f).clickable(onClickLabel = "檢視事項", onClick = review)
-                    .padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(reason, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    if (note != null) Text(note, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodyMedium)
-                    if (showDuration) Text(row.typicalDurationSeconds?.let { "通常約 " + durationText(it) } ?: "時長未知",
-                        color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                }
-                Box {
-                    IconButton(onClick = { menu = true }, enabled = !busy,
-                        modifier = Modifier.semantics { contentDescription = "推薦選項，$title" }) {
-                        OrbitIcon(Symbol.MORE, colors.onSurfaceVariant)
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("今天暫不推薦") }, onClick = { menu = false; snooze(1) })
-                        DropdownMenuItem(text = { Text("暫不推薦 7 天") }, onClick = { menu = false; snooze(7) })
-                        DropdownMenuItem(text = { Text("管理策略") }, onClick = { menu = false; policy() })
-                    }
-                }
+    // A list row like Today's: one main action (start), everything else in ⋯ (ADR 0012).
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "檢視事項", onClick = review).heightIn(min = 64.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(recency, note).joinToString(" · "), color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val why = listOfNotNull("你設為較重要".takeIf { RecommendationReason.PRIORITY in row.reasons },
+                if (showDuration) row.typicalDurationSeconds?.let { "通常約 " + durationText(it) } ?: "時長未知" else null)
+            if (why.isNotEmpty()) Text(why.joinToString(" · "), color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall)
+        }
+        IconButton(onClick = play, enabled = !busy, modifier = Modifier.size(48.dp)
+            .semantics { contentDescription = "直接開始，$title" }) {
+            Box(Modifier.size(36.dp).background(colors.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLAY, colors.onPrimaryContainer, 16) }
+        }
+        Box {
+            IconButton(onClick = { menu = true }, enabled = !busy,
+                modifier = Modifier.semantics { contentDescription = "推薦選項，$title" }) {
+                OrbitIcon(Symbol.MORE, colors.onSurfaceVariant, 20)
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("直接開始" to play, "補登" to log, "加入今日" to add).forEach { (label, action) ->
-                    TextButton(onClick = action, enabled = !busy,
-                        modifier = Modifier.semantics { contentDescription = "$label，$title" }) { Text(label) }
-                }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("加入今日") }, onClick = { menu = false; add() })
+                DropdownMenuItem(text = { Text("補登活動") }, onClick = { menu = false; log() })
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text("今天暫不推薦") }, onClick = { menu = false; snooze(1) })
+                DropdownMenuItem(text = { Text("暫不推薦 7 天") }, onClick = { menu = false; snooze(7) })
+                DropdownMenuItem(text = { Text("管理策略") }, onClick = { menu = false; policy() })
             }
         }
     }

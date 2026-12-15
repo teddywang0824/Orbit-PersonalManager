@@ -105,6 +105,24 @@ class TodayRepositoryTest {
     }
 
     @Test
+    fun oneOffCompletedTodayStaysOnTodayAsDoneButNotOpen() {
+        val manual = newDailySnapshot(intention.id, monday, zone, null, false)
+        val noon = monday.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val doneToday = intention.copy(status = IntentionStatus.COMPLETED, completedAtMillis = noon)
+        val item = projectDailyItems(monday, true, listOf(doneToday), listOf(manual), listOf(1L), emptyList(), zone).single()
+        assertTrue(item.completedToday)
+        // Done items never count as waiting, so the widget, reminders and Today's pending list skip them.
+        assertFalse(item.open)
+        assertTrue(item.reminderSuppressed)
+
+        // Completed on an earlier day, or archived, it leaves today's list as before.
+        val doneYesterday = doneToday.copy(completedAtMillis = noon - 86_400_000L)
+        assertTrue(projectDailyItems(monday, true, listOf(doneYesterday), listOf(manual), listOf(1L), emptyList(), zone).isEmpty())
+        val archived = intention.copy(status = IntentionStatus.ARCHIVED)
+        assertTrue(projectDailyItems(monday, true, listOf(archived), listOf(manual), listOf(1L), emptyList(), zone).isEmpty())
+    }
+
+    @Test
     fun unknownDurationDoesNotResolveTheTarget() {
         val snapshot = newDailySnapshot(intention.id, monday, zone, policy.dailyVersion(monday), true)
         val item = project(monday, snapshot, listOf(activity("unknown", null)))

@@ -22,7 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -103,5 +108,74 @@ internal fun SectionHeader(
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+/** One recorded stretch on a day track, or a dot when the start is known but the duration is not. */
+internal data class TrackMark(val start: Long, val end: Long?, val description: String)
+
+/**
+ * A day as a horizontal track from the day start to the next day start (ADR 0012). Known durations are
+ * segments, unknown durations hollow dots, and the line marks the current time. Untracked time is left
+ * as plain track: it is not labelled as wasted or missed.
+ */
+@Composable
+internal fun DayTrack(
+    dayStart: Long,
+    dayEnd: Long,
+    marks: List<TrackMark>,
+    now: Long?,
+    modifier: Modifier = Modifier,
+    description: String,
+) {
+    val colors = MaterialTheme.colorScheme
+    val track = colors.outlineVariant
+    val past = if (colors.background.luminance() < .5f) Color(0xFF4A433D) else Color(0xFFD3CABF)
+    val span = (dayEnd - dayStart).coerceAtLeast(1L).toFloat()
+    androidx.compose.foundation.Canvas(modifier.fillMaxWidth().height(20.dp).semantics { contentDescription = description }) {
+        fun x(millis: Long) = ((millis - dayStart) / span).coerceIn(0f, 1f) * size.width
+        val mid = size.height / 2
+        val thin = 2.dp.toPx()
+        drawLine(track, androidx.compose.ui.geometry.Offset(0f, mid), androidx.compose.ui.geometry.Offset(size.width, mid),
+            thin, StrokeCap.Round)
+        if (now != null) drawLine(past, androidx.compose.ui.geometry.Offset(0f, mid),
+            androidx.compose.ui.geometry.Offset(x(now), mid), thin, StrokeCap.Round)
+        val bar = 10.dp.toPx()
+        marks.forEach { mark ->
+            val start = x(mark.start)
+            if (mark.end == null) {
+                val radius = 5.dp.toPx()
+                drawCircle(colors.background, radius, androidx.compose.ui.geometry.Offset(start, mid))
+                drawCircle(colors.onSurfaceVariant, radius, androidx.compose.ui.geometry.Offset(start, mid),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(thin))
+            } else {
+                val end = maxOf(x(mark.end), start + bar)
+                drawLine(colors.primary, androidx.compose.ui.geometry.Offset(start + bar / 2, mid),
+                    androidx.compose.ui.geometry.Offset(end - bar / 2, mid), bar, StrokeCap.Round)
+            }
+        }
+        if (now != null) {
+            val at = x(now)
+            drawLine(colors.onSurface, androidx.compose.ui.geometry.Offset(at, 0f),
+                androidx.compose.ui.geometry.Offset(at, size.height), thin, StrokeCap.Round)
+        }
+    }
+}
+
+/** Hour labels under a day track, starting at the configured day start. */
+@Composable
+internal fun DayTrackAxis(dayStartMinutes: Int) {
+    val first = dayStartMinutes / 60
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.SpaceBetween) {
+        listOf(0, 6, 12, 18, 24).forEachIndexed { index, step ->
+            val hour = (first + step) % 24
+            val label = when {
+                index == 0 -> "%d:00".format(hour)
+                index == 4 -> (if (hour == 0) 24 else hour).toString()
+                else -> hour.toString()
+            }
+            Text(label, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

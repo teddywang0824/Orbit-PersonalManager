@@ -23,7 +23,14 @@ data class DailyItem(
     val scheduled: Boolean,
     val fraction: Float?,
     val reminderSuppressed: Boolean,
-)
+    /** A one-off item on today's list that was completed today; it stays visible as done (ADR 0012). */
+    val completedToday: Boolean = false,
+    /** The same facts in fewer characters, for rows where the full label would be cut off. */
+    val progressShort: String = progressLabel,
+) {
+    /** Still waiting on the user today: the shared definition for Today, the widget and reminders. */
+    val open: Boolean get() = disposition == Disposition.OPEN && !reached && !completedToday
+}
 
 @Entity(
     tableName = "daily_snapshots",

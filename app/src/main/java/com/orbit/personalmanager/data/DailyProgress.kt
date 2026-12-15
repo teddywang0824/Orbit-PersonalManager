@@ -38,6 +38,7 @@ internal fun projectDailyItems(
     snapshots: List<DailySnapshot>,
     members: List<Long>,
     activities: List<ActivitySession>,
+    zone: ZoneId = ZoneId.systemDefault(),
 ): List<DailyItem> {
     val manual = members.toSet()
     val byId = snapshots.associateBy { it.intentionId }
@@ -49,12 +50,20 @@ internal fun projectDailyItems(
         val records = byIntention[intention.id].orEmpty()
         val progress = dailyProgress(date, snapshot, records)
         val inactive = intention.status != IntentionStatus.ACTIVE
-        if (currentDay && inactive && disposition == Disposition.OPEN && !progress.reached) return@mapNotNull null
+        // Completing a one-off item today keeps it on today's list as done; other ended items leave it.
+        val completedToday = intention.status == IntentionStatus.COMPLETED &&
+            intention.completedAtMillis?.let { logicalDate(it, zone) } == date
+        if (currentDay && inactive && !completedToday && disposition == Disposition.OPEN && !progress.reached) {
+            return@mapNotNull null
+        }
+        val since = daysSinceActivity(date, records)
         DailyItem(
-            intention, disposition, progress.reached, todayLabel(progress, daysSinceActivity(date, records)),
+            intention, disposition, progress.reached, todayLabel(progress, since),
             snapshot?.reason,
             snapshot?.scheduled == true, progress.fraction,
             inactive || disposition != Disposition.OPEN || progress.reached,
+            completedToday,
+            todayShortLabel(progress, since),
         )
     }
 }
@@ -146,6 +155,17 @@ internal fun todayLabel(progress: DailyProgress, days: Long?): String {
         0L -> return progress.label
         1L -> "最近活動 昨天"
         else -> "最近活動 $days 天前"
+    }
+    return if (progress.hasMetric) "${progress.label} · $since" else since
+}
+
+/** Narrow-screen form of [todayLabel]: drops the "最近活動" prefix but keeps every fact. */
+internal fun todayShortLabel(progress: DailyProgress, days: Long?): String {
+    val since = when (days) {
+        null -> "尚無紀錄"
+        0L -> return progress.label
+        1L -> "昨天"
+        else -> "$days 天前"
     }
     return if (progress.hasMetric) "${progress.label} · $since" else since
 }

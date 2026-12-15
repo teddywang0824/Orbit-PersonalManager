@@ -426,7 +426,7 @@ private fun IntentionListRow(
         ) {
             if (onCheck != null) {
                 Spacer(Modifier.width(4.dp))
-                CheckOffBox(intention.title, !checking, onCheck)
+                CheckOffBox(intention.title, !checking, onCheck = onCheck)
             }
             Column(
                 Modifier.weight(1f).clickable(onClick = onOpen)
