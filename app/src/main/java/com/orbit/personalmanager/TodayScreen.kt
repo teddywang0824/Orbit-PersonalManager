@@ -8,6 +8,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
@@ -466,7 +470,7 @@ private fun RecentRow(item: Intention, busy: Boolean, open: () -> Unit, membersh
     }
 }
 
-/** The item page's three parts; records and policies each get a tab so the overview stays short. */
+/** The item page's three parts; records and policies each get a page so the overview stays short. */
 private enum class DetailTab { OVERVIEW, RECORDS, POLICIES }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -490,7 +494,11 @@ private fun DetailPage(
     var more by rememberSaveable { mutableStateOf(false) }
     var completing by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
-    var tab by rememberSaveable(id) { mutableStateOf(DetailTab.OVERVIEW) }
+    val ended = item != null && (item.status == IntentionStatus.COMPLETED || item.status == IntentionStatus.ARCHIVED)
+    val tabs = if (ended) listOf(DetailTab.OVERVIEW, DetailTab.RECORDS) else DetailTab.entries
+    // Pages turn by swiping or by tapping a tab; the page in view is kept per item.
+    val pager = key(id) { rememberPagerState { tabs.size } }
+    val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
     // The title moves into the top bar once the page heading has scrolled out from under it.
     var titleBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
@@ -498,11 +506,11 @@ private fun DetailPage(
         derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > titleBottom }
     }
     val scrolled by remember { derivedStateOf { list.canScrollBackward } }
-    val ended = item != null && (item.status == IntentionStatus.COMPLETED || item.status == IntentionStatus.ARCHIVED)
-    val tabs = if (ended) listOf(DetailTab.OVERVIEW, DetailTab.RECORDS) else DetailTab.entries
-    if (tab !in tabs) tab = DetailTab.OVERVIEW
-    // Switching tabs while the tabs are pinned keeps them pinned instead of jumping back to the heading.
-    LaunchedEffect(tab) { if (list.firstVisibleItemIndex >= 1) list.scrollToItem(1) }
+    // Turning a page while the tabs are pinned keeps them pinned instead of jumping back to the heading.
+    LaunchedEffect(pager.currentPage) { if (list.firstVisibleItemIndex >= 1) list.scrollToItem(1) }
+    // Each page is at least as tall as the space under the pinned tabs, so a short page can still pin them.
+    val viewport by remember { derivedStateOf { list.layoutInfo.viewportSize.height } }
+    val pageMin = (with(LocalDensity.current) { viewport.toDp() } - 48.dp).coerceAtLeast(0.dp)
     val own = remember(state.sessions, id) { state.sessions.filter { it.intentionId == id } }
     Column(Modifier.fillMaxSize()) {
         // Prototype: back and ⋯ only. Policies, today's list and status changes live in the menu.
@@ -510,29 +518,30 @@ private fun DetailPage(
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.offset(x = (-12).dp)) { IconControl(Symbol.BACK, R.string.back, action = { open(null) }) }
             Box(Modifier.weight(1f)) {
-                    androidx.compose.animation.AnimatedVisibility(item != null && titleInBar,
-                        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
-                        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 }) {
-                        Text(item?.title.orEmpty(), Modifier.offset(x = (-8).dp), style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                androidx.compose.animation.AnimatedVisibility(item != null && titleInBar,
+                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
+                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 }) {
+                    Text(item?.title.orEmpty(), Modifier.offset(x = (-8).dp), style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
             if (item != null && !state.readFailed && !change.busy) {
                 IconControl(Symbol.MORE, R.string.intention_more) { more = true }
             }
         }
         HorizontalDivider(color = if (scrolled) colors.outlineVariant else Color.Transparent)
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        // No side padding on the list: pages slide in from the screen edge, and each item pads itself.
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
+            val side = Modifier.padding(horizontal = 16.dp)
             when {
-                state.readFailed -> item("error") { ReadError(R.string.intention_read_failed, manager::retryRead) }
-                state.intentions == null -> item("loading") { SecondaryText(R.string.intention_loading) }
-                item == null -> item("missing") { SecondaryText(R.string.intention_unavailable) }
+                state.readFailed -> item("error") { Box(side) { ReadError(R.string.intention_read_failed, manager::retryRead) } }
+                state.intentions == null -> item("loading") { Box(side) { SecondaryText(R.string.intention_loading) } }
+                item == null -> item("missing") { Box(side) { SecondaryText(R.string.intention_unavailable) } }
                 else -> {
                     val day = today.days?.find { it.intention.id == id }
                     val summary = summaries?.get(id)
                     item("head") {
-                        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(side.padding(top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(item.title, Modifier.semantics { heading() }
                                     .onPlaced { titleBottom = it.boundsInParent().bottom.toInt() },
@@ -552,70 +561,72 @@ private fun DetailPage(
                     }
                     stickyHeader("tabs") {
                         Surface(color = colors.background) {
-                            SegmentedChoice(tabs, tab, { option ->
+                            SegmentedChoice(tabs, tabs.getOrElse(pager.currentPage) { DetailTab.OVERVIEW }, { option ->
                                 when (option) {
                                     DetailTab.OVERVIEW -> stringResource(R.string.detail_tab_overview)
-                                    DetailTab.RECORDS -> if (state.activitiesLoaded && own.isNotEmpty())
-                                        stringResource(R.string.detail_tab_records_count, own.size)
-                                        else stringResource(R.string.detail_tab_records)
+                                    DetailTab.RECORDS -> stringResource(R.string.detail_tab_records)
                                     DetailTab.POLICIES -> stringResource(R.string.detail_tab_policies)
                                 }
-                            }, { tab = it })
+                            }, { option -> scope.launch { pager.animateScrollToPage(tabs.indexOf(option)) } },
+                                modifier = side, position = { pager.currentPage + pager.currentPageOffsetFraction })
                         }
                     }
-                    item("tab-${tab.name}") {
-                        // At least a screen tall, so a short tab can still scroll its tabs up under the bar.
-                        Column(Modifier.fillParentMaxHeight().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            when (tab) {
-                                DetailTab.OVERVIEW -> {
-                                    if (summary != null) TrackingOverview(summary, item.status, day)
-                                    if (item.status == IntentionStatus.ACTIVE) {
-                                        QuickActions(summary?.mode, { play(item) }, { logModel.log(item, today.date) })
-                                    }
-                                    if (summary != null && state.activitiesLoaded && !state.activitiesFailed) {
-                                        val latest = remember(own, today.date) {
-                                            own.filter { java.time.LocalDate.parse(it.localDate) <= today.date }
-                                                .maxWithOrNull(compareBy(ActivitySession::occurredAtMillis, ActivitySession::createdAt, ActivitySession::id))
+                    item("pages") {
+                        HorizontalPager(pager, Modifier.fillMaxWidth().heightIn(min = pageMin),
+                            verticalAlignment = Alignment.Top, key = { tabs[it].name }) { page ->
+                            Column(side.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                when (tabs[page]) {
+                                    DetailTab.OVERVIEW -> {
+                                        // Each part sits on its own block, so the page reads as a few groups, not a run of lines.
+                                        OrbitBlock {
+                                            if (summary != null) TrackingOverview(summary, item.status, day)
+                                            if (item.status == IntentionStatus.ACTIVE) {
+                                                QuickActions(summary?.mode, { play(item) }, { logModel.log(item, today.date) })
+                                            }
                                         }
-                                        LastActivity(summary, latest?.durationSeconds, latest != null)
-                                    }
-                                    // Today's state and reminder sit together as quiet lines, not a card of their own.
-                                    Column(Modifier.fillMaxWidth()) {
-                                        if (day != null && !today.readFailed) {
-                                            key(today.date) { DailyRow(day, today, manager, logModel, onTimer, play) }
+                                        if (summary != null && state.activitiesLoaded && !state.activitiesFailed) {
+                                            val latest = remember(own, today.date) {
+                                                own.filter { java.time.LocalDate.parse(it.localDate) <= today.date }
+                                                    .maxWithOrNull(compareBy(ActivitySession::occurredAtMillis, ActivitySession::createdAt, ActivitySession::id))
+                                            }
+                                            OrbitBlock { LastActivity(summary, latest?.durationSeconds, latest != null) }
                                         }
-                                        if (item.status == IntentionStatus.ACTIVE && today.days != null && !today.readFailed) {
-                                            key(id, today.date) { ReminderDetail(id, today, day, manager) }
+                                        val showDay = day != null && !today.readFailed
+                                        val showReminder = item.status == IntentionStatus.ACTIVE && today.days != null && !today.readFailed
+                                        if (showDay || showReminder) OrbitBlock(spacing = 0.dp) {
+                                            if (showDay) key(today.date) { DailyRow(day!!, today, manager, logModel, onTimer, play) }
+                                            if (showReminder) key(id, today.date) { ReminderDetail(id, today, day, manager) }
                                         }
-                                    }
-                                    if (state.activitiesLoaded && !state.activitiesFailed && !ended) {
-                                        val dots = remember(own, today.date) { recentDots(own, today.date ?: java.time.LocalDate.now()) }
-                                        RecentDots(dots)
-                                    }
-                                    DecisionHistory(id, today.date, manager)
-                                    if (item.relatedIds.isNotEmpty()) Column {
-                                        SectionHeading(R.string.intention_details_related)
-                                        state.intentions.filter { it.id in item.relatedIds }.forEach { related ->
-                                            Row(Modifier.fillMaxWidth().clickable { open(related.id) }.padding(vertical = 12.dp),
-                                                verticalAlignment = Alignment.CenterVertically) {
-                                                Text("${related.title} · #${related.id}", Modifier.weight(1f))
-                                                OrbitIcon(Symbol.NEXT, colors.onSurfaceVariant, 16)
+                                        if (state.activitiesLoaded && !state.activitiesFailed && !ended) {
+                                            val dots = remember(own, today.date) { recentDots(own, today.date ?: java.time.LocalDate.now()) }
+                                            OrbitBlock { RecentDots(dots) }
+                                        }
+                                        DecisionHistory(id, today.date, manager)
+                                        if (item.relatedIds.isNotEmpty()) OrbitBlock(spacing = 0.dp) {
+                                            Text(stringResource(R.string.intention_details_related),
+                                                style = MaterialTheme.typography.titleSmall)
+                                            state.intentions.filter { it.id in item.relatedIds }.forEach { related ->
+                                                Row(Modifier.fillMaxWidth().clickable { open(related.id) }.padding(vertical = 12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("${related.title} · #${related.id}", Modifier.weight(1f))
+                                                    OrbitIcon(Symbol.NEXT, colors.onSurfaceVariant, 16)
+                                                }
                                             }
                                         }
                                     }
+                                    DetailTab.RECORDS ->
+                                        if (state.activitiesFailed) ReadError(R.string.activity_read_error, manager::observeActivities)
+                                        else if (state.activitiesLoaded) ActivityTree(own, logModel)
+                                        else SecondaryText(R.string.intention_loading)
+                                    DetailTab.POLICIES -> PolicyLinks(id, top = 0.dp) { manager.openPolicies(id) }
                                 }
-                                DetailTab.RECORDS ->
-                                    if (state.activitiesFailed) ReadError(R.string.activity_read_error, manager::observeActivities)
-                                    else if (state.activitiesLoaded) ActivityTree(own, logModel)
-                                    else SecondaryText(R.string.intention_loading)
-                                DetailTab.POLICIES -> PolicyLinks(id, top = 0.dp) { manager.openPolicies(id) }
+                                if (change.failed && !change.details && change.policy == null) StatusMessage(R.string.management_failed)
                             }
-                            if (change.failed && !change.details && change.policy == null) StatusMessage(R.string.management_failed)
                         }
                     }
                 }
             }
-            item("message") { TodayMessage(today, manager::refreshToday) }
+            item("message") { Box(side) { TodayMessage(today, manager::refreshToday) } }
         }
     }
     if (item != null) {

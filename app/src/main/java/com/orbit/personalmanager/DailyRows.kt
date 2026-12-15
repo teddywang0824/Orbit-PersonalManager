@@ -86,9 +86,10 @@ internal fun DailyRow(
             day.scheduled -> "依排程"
             else -> "手動加入"
         }
-        // List rows sit straight on the page (no card); the solid page colour hides the swipe background.
+        // List rows sit straight on the page (no card); on the detail page the row sits in an OrbitBlock.
+        // Either way the solid colour hides the swipe background.
         Row(Modifier.fillMaxWidth()
-            .background(colors.background)
+            .background(if (isDetail) colors.surface else colors.background)
             .then(if (open != null) Modifier.clickable(onClick = open) else Modifier)
             .heightIn(min = if (isDetail) 48.dp else 64.dp),
             verticalAlignment = Alignment.CenterVertically) {

@@ -69,4 +69,6 @@
     <string name="intention_details_related">關聯事項</string>
     <string name="intention_details_no_relations">沒有其他可關聯的事項</string>
     <string name="intention_details_save_failed">無法儲存補充資料，請再試一次</string>
+    <string name="intentions_list_empty_hint">按右下角的＋，寫下名稱就好，其他之後再補。</string>
+    <string name="intentions_list_no_results_hint">換個關鍵字，或重設篩選。</string>
 </resources>

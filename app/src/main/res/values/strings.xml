@@ -48,6 +48,5 @@
     <string name="recommendation_options">推薦的排序與時間</string>
     <string name="detail_tab_overview">概覽</string>
     <string name="detail_tab_records">紀錄</string>
-    <string name="detail_tab_records_count">紀錄 %d</string>
     <string name="detail_tab_policies">策略</string>
 </resources>

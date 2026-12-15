@@ -753,17 +753,21 @@ internal fun PolicyLinks(id: Long, top: Dp = 32.dp, open: () -> Unit) {
     }.collectAsStateWithLifecycle(initialValue = null)
     val current = policy ?: PolicyEntity(id)
     Column(Modifier.fillMaxWidth()) {
-        SectionHeader(stringResource(R.string.policy_links_title), note = stringResource(R.string.policy_links_note), top = top)
-        PolicyLink(R.string.policy_tracking, trackingSummary(current), open)
-        PolicyLink(R.string.policy_schedule, scheduleSummary(current), open)
-        PolicyLink(R.string.policy_reminder,
-            reminderSummary(current, current.reminderLocalMinute != null || current.reminderIdleDays != null), open)
-        PolicyLink(R.string.policy_recommendation, recommendationSummary(current), open)
+        SectionHeader(stringResource(R.string.policy_links_title), note = stringResource(R.string.policy_links_note),
+            top = top, divider = false)
+        // The four links are one group: a block around them, lines only between them.
+        OrbitBlock(Modifier.padding(top = 4.dp), spacing = 0.dp) {
+            PolicyLink(R.string.policy_tracking, trackingSummary(current), open)
+            PolicyLink(R.string.policy_schedule, scheduleSummary(current), open)
+            PolicyLink(R.string.policy_reminder,
+                reminderSummary(current, current.reminderLocalMinute != null || current.reminderIdleDays != null), open)
+            PolicyLink(R.string.policy_recommendation, recommendationSummary(current), open, last = true)
+        }
     }
 }
 
 @Composable
-private fun PolicyLink(@StringRes title: Int, value: String, open: () -> Unit) {
+private fun PolicyLink(@StringRes title: Int, value: String, open: () -> Unit, last: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
         Row(
@@ -777,6 +781,6 @@ private fun PolicyLink(@StringRes title: Int, value: String, open: () -> Unit) {
             }
             OrbitIcon(Symbol.NEXT, colors.onSurfaceVariant, 20)
         }
-        HorizontalDivider(color = colors.outlineVariant)
+        if (!last) HorizontalDivider(color = colors.outlineVariant)
     }
 }

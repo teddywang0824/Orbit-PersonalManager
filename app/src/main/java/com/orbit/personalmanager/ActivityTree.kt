@@ -66,8 +66,7 @@ internal fun ActivityTree(sessions: List<ActivitySession>, model: ActivityLogVie
         SectionHeader(stringResource(R.string.tree_title), top = 8.dp,
             note = if (records.isEmpty()) null else stringResource(R.string.tree_count, records.size))
         if (records.isEmpty()) {
-            Text(stringResource(R.string.tree_no_records), Modifier.padding(vertical = 12.dp),
-                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            EmptyState(stringResource(R.string.tree_no_records), body = stringResource(R.string.tree_no_records_hint))
             return@Column
         }
         val shown = records.take(count)

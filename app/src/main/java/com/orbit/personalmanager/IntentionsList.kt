@@ -268,12 +268,20 @@ internal fun IntentionsList(
                     summaries.isEmpty() && (recurringOnly || withoutActivityOnly) -> R.string.intentions_list_summary_loading
                     else -> R.string.intentions_list_no_results
                 }
-                Text(
-                    stringResource(emptyLabel),
-                    Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                if (emptyLabel == R.string.intentions_list_summary_loading) {
+                    Text(
+                        stringResource(emptyLabel),
+                        Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                } else {
+                    EmptyState(stringResource(emptyLabel), body = when (emptyLabel) {
+                        R.string.intentions_list_empty -> stringResource(R.string.intentions_list_empty_hint)
+                        R.string.intentions_list_no_results -> stringResource(R.string.intentions_list_no_results_hint)
+                        else -> null
+                    })
+                }
             }
         }
         groups.forEach { (distance, members) ->

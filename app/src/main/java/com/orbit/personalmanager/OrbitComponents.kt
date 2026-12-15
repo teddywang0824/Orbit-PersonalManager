@@ -1,5 +1,14 @@
 package com.orbit.personalmanager
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -66,6 +75,8 @@ internal fun <T> SegmentedChoice(
     modifier: Modifier = Modifier,
     height: Dp = 44.dp,
     enabled: Boolean = true,
+    /** A pager's live position (page plus offset): the underline then follows the finger instead of animating. */
+    position: (() -> Float)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val index = options.indexOf(selected).coerceAtLeast(0)
@@ -99,7 +110,10 @@ internal fun <T> SegmentedChoice(
             val width = (maxWidth - gap * (options.size - 1)) / options.size
             val start by animateDpAsState((width + gap) * index, tween(240), label = "segment")
             HorizontalDivider(Modifier.align(Alignment.Center), color = colors.outlineVariant)
-            Box(Modifier.offset { IntOffset(start.roundToPx(), 0) }.width(width).height(2.dp)
+            Box(Modifier.offset {
+                val at = position?.let { (width + gap) * it().coerceIn(0f, (options.size - 1).toFloat()) } ?: start
+                IntOffset(at.roundToPx(), 0)
+            }.width(width).height(2.dp)
                 .background(colors.primary, RoundedCornerShape(2.dp)))
         }
     }
@@ -113,6 +127,8 @@ internal fun SectionHeader(
     note: String? = null,
     top: Dp = 32.dp,
     trailing: (@Composable () -> Unit)? = null,
+    /** False inside an [OrbitBlock], whose own edge already marks the group. */
+    divider: Boolean = true,
 ) {
     Column(modifier.fillMaxWidth().padding(top = top)) {
         // A trailing control is taller than the text, so the row centres on it instead of sitting on the baseline.
@@ -130,7 +146,73 @@ internal fun SectionHeader(
             }
             trailing?.let { Box(Modifier.align(Alignment.CenterVertically)) { it() } }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (divider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+/**
+ * One group of related content on a raised sheet: the page background shows between groups, so a page
+ * reads as a few blocks instead of a run of separator lines. Use for a handful of groups, not every row.
+ */
+@Composable
+internal fun OrbitBlock(
+    modifier: Modifier = Modifier,
+    spacing: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.fillMaxWidth().clip(shape).background(colors.surface).border(1.dp, colors.outlineVariant, shape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
+/**
+ * Nothing recorded yet: an empty orbit with one small body waiting on its path, a plain statement and,
+ * when it helps, what would fill the space. It never suggests the user has fallen behind.
+ */
+@Composable
+internal fun EmptyState(title: String, modifier: Modifier = Modifier, body: String? = null) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        EmptyOrbit(Modifier.padding(bottom = 8.dp).size(96.dp))
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface, textAlign = TextAlign.Center)
+        if (body != null) {
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun EmptyOrbit(modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Canvas(modifier.clearAndSetSemantics { }) {
+        val middle = center
+        val outer = size.minDimension / 2 - 6.dp.toPx()
+        val inner = outer * 0.62f
+        val line = 1.5.dp.toPx()
+        // An empty centre, a quiet inner orbit and a dashed outer one.
+        drawCircle(colors.surfaceVariant, outer * 0.3f, middle)
+        drawCircle(colors.outlineVariant, inner, middle, style = Stroke(line))
+        drawCircle(colors.outline.copy(alpha = .55f), outer, middle,
+            style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 6.dp.toPx()))))
+        fun on(radius: Float, degrees: Double) = Offset(
+            middle.x + radius * kotlin.math.cos(Math.toRadians(degrees)).toFloat(),
+            middle.y + radius * kotlin.math.sin(Math.toRadians(degrees)).toFloat(),
+        )
+        // The accent body on the outer path, and a hollow one on the inner path still to be filled.
+        drawCircle(colors.primary, 5.dp.toPx(), on(outer, -40.0))
+        val hollow = on(inner, 150.0)
+        drawCircle(colors.background, 4.dp.toPx(), hollow)
+        drawCircle(colors.onSurfaceVariant, 3.5.dp.toPx(), hollow, style = Stroke(line))
     }
 }
 

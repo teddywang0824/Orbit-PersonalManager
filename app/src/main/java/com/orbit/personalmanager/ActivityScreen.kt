@@ -223,10 +223,9 @@ internal fun ActivityScreen(
             }
         if (visible.isEmpty()) {
             item(key = "activity-empty") {
-                Text(
+                EmptyState(
                     stringResource(if (searching) R.string.activity_no_results else R.string.activity_no_records),
-                    Modifier.padding(vertical = 8.dp),
-                    color = theme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                    body = stringResource(if (searching) R.string.activity_no_results_hint else R.string.activity_no_records_hint),
                 )
             }
         }

@@ -71,7 +71,7 @@
     <string name="tree_note">備註</string>
     <string name="tree_title">活動紀錄</string>
     <string name="tree_count">%1$d 筆</string>
-    <string name="tree_no_records">還沒有活動紀錄。</string>
+    <string name="tree_no_records">還沒有活動紀錄</string>
     <string name="tree_no_note">沒有備註</string>
     <string name="tree_month">%1$d 年 %2$d 月</string>
     <string name="tree_more">顯示更多紀錄</string>
@@ -83,4 +83,7 @@
     <string name="tree_saved">已更新活動紀錄</string>
     <string name="tree_expand">展開</string>
     <string name="tree_collapse">收合</string>
+    <string name="tree_no_records_hint">在概覽按「開始計時」或「補登活動」，紀錄會依時間排在這裡。</string>
+    <string name="activity_no_records_hint">想補記的話，按右上角的補登。</string>
+    <string name="activity_no_results_hint">換個關鍵字試試。</string>
 </resources>

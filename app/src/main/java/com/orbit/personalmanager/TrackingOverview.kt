@@ -44,7 +44,7 @@ internal fun TrackingOverview(summary: IntentionSummary, status: IntentionStatus
         else -> if (summary.progress != null) day?.progressLabel ?: summary.progress
             else if (summary.recordedToday) "今天已記錄" else "本期尚無紀錄"
     }
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         Text(stringResource(type), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         Text(main, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = MaterialTheme.typography.titleLarge.fontFamily),
             fontWeight = FontWeight.SemiBold)
@@ -56,15 +56,14 @@ internal fun TrackingOverview(summary: IntentionSummary, status: IntentionStatus
 }
 
 /**
- * The last activity, framed by two lines instead of a card (prototype `.last`): when, its note, and how long.
+ * The last activity (prototype `.last`): when, its note, and how long. It sits in its own [OrbitBlock].
  * Without any record it says so plainly, with no sense of falling behind.
  */
 @Composable
 internal fun LastActivity(summary: IntentionSummary, durationSeconds: Long?, hasRecord: Boolean) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
-        HorizontalDivider(color = colors.outlineVariant)
-        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!hasRecord) {
                 Text(stringResource(R.string.no_activity_yet), style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant)
@@ -78,7 +77,6 @@ internal fun LastActivity(summary: IntentionSummary, durationSeconds: Long?, has
                     color = colors.onSurfaceVariant)
             }
         }
-        HorizontalDivider(color = colors.outlineVariant)
     }
 }
 
@@ -112,7 +110,7 @@ internal fun RecentDots(dots: List<ActivityDot>) {
         else -> stringResource(R.string.recent_dots_mixed, dots.size, unknown)
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionHeader(stringResource(R.string.recent_dots_title), top = 0.dp, note = description)
+        SectionHeader(stringResource(R.string.recent_dots_title), top = 0.dp, note = description, divider = false)
         Canvas(Modifier.fillMaxWidth().height(20.dp).clearAndSetSemantics { contentDescription = description }) {
             val mid = size.height / 2
             val radius = 4.dp.toPx()
@@ -128,7 +126,7 @@ internal fun RecentDots(dots: List<ActivityDot>) {
                 val center = Offset(x(dot.daysAgo), mid)
                 if (dot.known) drawCircle(colors.primary, radius, center)
                 else {
-                    drawCircle(colors.background, radius, center)
+                    drawCircle(colors.surface, radius, center)
                     drawCircle(colors.onSurfaceVariant, radius - 1.dp.toPx(), center, style = Stroke(1.5.dp.toPx()))
                 }
             }
