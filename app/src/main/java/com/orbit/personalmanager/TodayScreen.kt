@@ -45,6 +45,7 @@ import kotlinx.coroutines.delay
 
 private val ShortDate = DateTimeFormatter.ofPattern("M 月 d 日", Locale.TAIWAN)
 private val FullDate = DateTimeFormatter.ofPattern("yyyy 年 M 月 d 日", Locale.TAIWAN)
+private val MonthDay = DateTimeFormatter.ofPattern("M 月 d 日", Locale.TAIWAN)
 private fun Intention.created(format: DateTimeFormatter) =
     Instant.ofEpochMilli(createdAtMillis).atZone(ZoneId.systemDefault()).format(format)
 
@@ -481,10 +482,10 @@ private fun DetailPage(
     var deleting by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // Prototype: back and ⋯ only. Policies, today's list and status changes live in the menu.
         SubPageTitle(null, { open(null) }) {
-            if (item != null && !state.readFailed) {
-                SmallButton(R.string.manage_policy, !change.busy) { manager.openPolicies(id) }
-                SmallButton(R.string.intention_more, !change.busy) { more = true }
+            if (item != null && !state.readFailed && !change.busy) {
+                IconControl(Symbol.MORE, R.string.intention_more) { more = true }
             }
         }
         when {
@@ -492,42 +493,53 @@ private fun DetailPage(
             state.intentions == null -> SecondaryText(R.string.intention_loading)
             item == null -> SecondaryText(R.string.intention_unavailable)
             else -> {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(item.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                    val created = stringResource(R.string.created_date, item.created(FullDate))
-                    Text(listOf(statusLabel(item.status), created, "#${item.id}").joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    if (item.tags.isNotEmpty()) Text(item.tags.joinToString("   ") { "#$it" }, color = colors.primary)
-                }
                 val day = today.days?.find { it.intention.id == id }
                 val summary = summaries?.get(id)
+                val ended = item.status == IntentionStatus.COMPLETED || item.status == IntentionStatus.ARCHIVED
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(item.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    val created = stringResource(R.string.created_date, item.created(MonthDay))
+                    val schedule = summary?.schedule?.let { stringResource(R.string.policy_sum_schedule_days, it) }
+                    Text(listOfNotNull(statusLabel(item.status).takeIf { item.status != IntentionStatus.ACTIVE },
+                        schedule, created).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    if (item.tags.isNotEmpty()) Text(item.tags.joinToString("   ") { "#$it" }, color = colors.primary)
+                    if (item.description.isNotBlank()) Text(item.description, Modifier.padding(top = 4.dp),
+                        style = MaterialTheme.typography.bodyLarge)
+                }
                 if (summaries == null) ReadError(R.string.summary_error, manager::refreshSummaries)
                 if (item.status == IntentionStatus.COMPLETED || item.status == IntentionStatus.ARCHIVED) {
                     CompletionPanel(item)
                 }
                 if (summary != null) TrackingOverview(summary, item.status, day)
                 if (item.status == IntentionStatus.ACTIVE) {
-                    QuickActions(summary?.mode, { play(item) }, { onTimer(item) }, { logModel.log(item, today.date) })
+                    QuickActions(summary?.mode, { play(item) }, { logModel.log(item, today.date) })
                 }
-                if (day != null && !today.readFailed) {
-                    key(today.date) { DailyRow(day, today, manager, logModel, onTimer, play) }
-                }
-                if (item.status == IntentionStatus.ACTIVE && today.days != null && !today.readFailed) {
-                    key(id, today.date) { ReminderDetail(id, today, day, manager) }
-                }
-                if (item.status == IntentionStatus.ACTIVE && today.days != null && !today.readFailed &&
-                    (day == null || (!day.scheduled && day.pending))) {
-                    TextButton(onClick = { membership(id, day == null) }, enabled = !today.writing) {
-                        Text(stringResource(if (day != null) R.string.today_remove else R.string.today_add))
+                val own = remember(state.sessions, id) { state.sessions.filter { it.intentionId == id } }
+                if (summary != null && state.activitiesLoaded && !state.activitiesFailed) {
+                    val latest = remember(own, today.date) {
+                        own.filter { java.time.LocalDate.parse(it.localDate) <= today.date }
+                            .maxWithOrNull(compareBy(ActivitySession::occurredAtMillis, ActivitySession::createdAt, ActivitySession::id))
                     }
-                    if (day != null) SecondaryText(R.string.remove_hint)
+                    LastActivity(summary, latest?.durationSeconds, latest != null)
                 }
-                if (item.description.isNotBlank()) Panel { Text(item.description) }
-                if (state.activitiesLoaded && !state.activitiesFailed) {
-                    val own = remember(state.sessions, id) { state.sessions.filter { it.intentionId == id } }
+                // Today's state and reminder sit together as quiet lines, not a card of their own.
+                Column(Modifier.fillMaxWidth()) {
+                    if (day != null && !today.readFailed) {
+                        key(today.date) { DailyRow(day, today, manager, logModel, onTimer, play) }
+                    }
+                    if (item.status == IntentionStatus.ACTIVE && today.days != null && !today.readFailed) {
+                        key(id, today.date) { ReminderDetail(id, today, day, manager) }
+                    }
+                }
+                val canChangeToday = item.status == IntentionStatus.ACTIVE && today.days != null && !today.readFailed &&
+                    !today.writing && (day == null || (!day.scheduled && day.pending))
+                if (state.activitiesLoaded && !state.activitiesFailed && !ended) {
                     val dots = remember(own, today.date) { recentDots(own, today.date ?: java.time.LocalDate.now()) }
                     RecentDots(dots)
                 }
+                if (!ended) PolicyLinks(id) { manager.openPolicies(id) }
+
                 if (state.activitiesFailed) ReadError(R.string.activity_read_error, manager::observeActivities)
                 else if (state.activitiesLoaded) ActivityTree(state.sessions.filter { it.intentionId == id }, logModel)
                 DecisionHistory(id, today.date, manager)
@@ -542,7 +554,11 @@ private fun DetailPage(
                         }
                     }
                 }
-                if (more) MoreActions(item, manager, { completing = true }, { deleting = true }) { more = false }
+                if (more) MoreActions(item, manager, { completing = true }, { deleting = true },
+                    policies = { manager.openPolicies(id) }.takeUnless { ended },
+                    timerOptions = { onTimer(item) }.takeIf { item.status == IntentionStatus.ACTIVE },
+                    todayChange = if (canChangeToday) (day == null) else null,
+                    changeToday = { membership(id, day == null) }) { more = false }
                 if (deleting) DeleteSheet(item, state.sessions.filter { it.intentionId == id }.takeIf { state.activitiesLoaded },
                     timing, manager, { deleting = false }) { open(null) }
                 if (completing) CompleteSheet(item, manager) { completing = false }
@@ -555,6 +571,7 @@ private fun DetailPage(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MoreActions(item: Intention, manager: IntentionViewModel, complete: () -> Unit, delete: () -> Unit,
+    policies: (() -> Unit)?, timerOptions: (() -> Unit)?, todayChange: Boolean?, changeToday: () -> Unit,
     dismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface) {
@@ -562,6 +579,10 @@ private fun MoreActions(item: Intention, manager: IntentionViewModel, complete: 
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleMedium)
             SecondaryText(R.string.archive_hint)
+            policies?.let { Action(R.string.manage_policy) { dismiss(); it() } }
+            // Adding or removing by hand; a scheduled item is added by its policy, so it is not offered here.
+            todayChange?.let { add -> Action(if (add) R.string.today_add else R.string.today_remove) { dismiss(); changeToday() } }
+            timerOptions?.let { Action(R.string.timer_options) { dismiss(); it() } }
             Action(R.string.intention_edit_title) { dismiss(); manager.editTitle(TitleEdit(item.id, item.title)) }
             Action(R.string.edit_details) { dismiss(); manager.openDetailsEditor(item.id) }
             IntentionStatus.entries.filter { item.status.canTransitionTo(it) }.forEach { target ->
@@ -782,13 +803,6 @@ internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
 }
 
 
-@Composable
-private fun SmallButton(label: Int, enabled: Boolean, action: () -> Unit) {
-    // Prototype `.tbtn`: accent text with no fill, so the page's one filled button stays the main action.
-    TextButton(onClick = action, enabled = enabled, shape = RoundedCornerShape(12.dp)) {
-        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
-    }
-}
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TitleEditSheet(edit: TitleEdit, onEdit: (TitleEdit?) -> Unit, onSave: () -> Unit) {

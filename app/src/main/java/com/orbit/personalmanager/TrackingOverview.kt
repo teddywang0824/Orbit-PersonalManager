@@ -24,11 +24,15 @@ import com.orbit.personalmanager.data.DailyItem
 import com.orbit.personalmanager.data.IntentionStatus
 import com.orbit.personalmanager.data.TrackingMode
 
+/**
+ * The detail page's progress head (prototype `detailPage`): what is measured, the current figure in the
+ * headline serif, and a 4dp bar when there is an expectation. No frame: the buttons below close it.
+ */
 @Composable
 internal fun TrackingOverview(summary: IntentionSummary, status: IntentionStatus, day: DailyItem?) {
     val colors = MaterialTheme.colorScheme
     val type = when (summary.mode) {
-        TrackingMode.FREE -> R.string.last_activity
+        TrackingMode.FREE -> R.string.free_overview
         TrackingMode.DURATION -> R.string.duration_overview
         TrackingMode.FREQUENCY -> R.string.frequency_overview
         TrackingMode.QUANTITY -> R.string.quantity_overview
@@ -40,51 +44,55 @@ internal fun TrackingOverview(summary: IntentionSummary, status: IntentionStatus
         else -> if (summary.progress != null) day?.progressLabel ?: summary.progress
             else if (summary.recordedToday) "今天已記錄" else "本期尚無紀錄"
     }
-    // A block framed by two lines instead of a card (ADR 0012).
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text(stringResource(type), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        Text(main, style = MaterialTheme.typography.headlineSmall.copy(fontFamily = MaterialTheme.typography.titleLarge.fontFamily),
+            fontWeight = FontWeight.SemiBold)
+        (if (day != null) day.fraction else summary.fraction)?.let {
+            LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp),
+                trackColor = colors.surfaceVariant, strokeCap = StrokeCap.Round, drawStopIndicator = {}, gapSize = 0.dp)
+        }
+    }
+}
+
+/**
+ * The last activity, framed by two lines instead of a card (prototype `.last`): when, its note, and how long.
+ * Without any record it says so plainly, with no sense of falling behind.
+ */
+@Composable
+internal fun LastActivity(summary: IntentionSummary, durationSeconds: Long?, hasRecord: Boolean) {
+    val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth()) {
         HorizontalDivider(color = colors.outlineVariant)
-        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(listOfNotNull(stringResource(type), summary.schedule).joinToString(" · "),
-                style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-            Text(main, style = MaterialTheme.typography.headlineSmall)
-            (if (day != null) day.fraction else summary.fraction)?.let {
-                LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().height(2.dp),
-                    trackColor = colors.outlineVariant, drawStopIndicator = {}, gapSize = 0.dp)
-            }
-            if (summary.mode != TrackingMode.FREE) {
-                Text(if (summary.lastMillis == null) summary.lastLabel
-                    else stringResource(R.string.recent_activity_at, summary.lastLabel),
-                    color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-            summary.note?.let { note ->
-                if (summary.noteDate != null) {
-                    Text(stringResource(R.string.latest_note, summary.noteDate),
-                        style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-                }
-                Text(note, style = MaterialTheme.typography.bodyMedium,
+        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!hasRecord) {
+                Text(stringResource(R.string.no_activity_yet), style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant)
+                Text(stringResource(R.string.no_activity_hint), style = MaterialTheme.typography.bodyLarge)
+            } else {
+                Text(stringResource(R.string.last_activity_at, summary.lastLabel), style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant)
+                Text(summary.note ?: stringResource(R.string.no_activity_note), style = MaterialTheme.typography.bodyLarge,
                     maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(activityDurationLabel(durationSeconds), style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant)
             }
         }
         HorizontalDivider(color = colors.outlineVariant)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Start and log share the row equally (prototype `.btns`); countdown settings live in the ⋯ menu. */
 @Composable
-internal fun QuickActions(mode: TrackingMode?, play: () -> Unit, setup: () -> Unit, log: () -> Unit) {
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Button(onClick = play, contentPadding = PaddingValues(horizontal = 14.dp)) {
+internal fun QuickActions(mode: TrackingMode?, play: () -> Unit, log: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = play, modifier = Modifier.weight(1f).heightIn(min = 44.dp)) {
             OrbitIcon(Symbol.PLAY, size = 16)
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.timer_start))
         }
-        OrbitOutlinedButton(onClick = log) {
+        OrbitOutlinedButton(onClick = log, modifier = Modifier.weight(1f)) {
             Text(stringResource(if (mode == TrackingMode.QUANTITY) R.string.update_quantity else R.string.log_general))
-        }
-        val options = stringResource(R.string.timer_options)
-        IconButton(onClick = setup, modifier = Modifier.semantics { contentDescription = options }) {
-            OrbitIcon(Symbol.CLOCK, MaterialTheme.colorScheme.primary, 22)
         }
     }
 }

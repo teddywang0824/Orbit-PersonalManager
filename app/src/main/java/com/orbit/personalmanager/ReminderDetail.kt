@@ -1,5 +1,9 @@
 package com.orbit.personalmanager
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,29 +37,35 @@ internal fun ReminderDetail(id: Long, today: TodayScreenState, day: DailyItem?, 
     val (policy, state, sent) = info ?: return
     if (policy == null || (policy.reminderLocalMinute == null && policy.reminderIdleDays == null)) return
     val clock = DateTimeFormatter.ofPattern("HH:mm")
-    Panel {
+    // Today's reminder state as plain lines; the policy itself is summarised in the policy section below.
+    val note = MaterialTheme.typography.bodyMedium
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val action = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 8.dp)
+    Column(Modifier.fillMaxWidth()) {
         policy.reminderLocalMinute?.let {
             val condition = when (policy.reminderCondition) {
                 ReminderCondition.ALWAYS -> R.string.policy_reminder_always
                 ReminderCondition.NO_ACTIVITY -> R.string.policy_reminder_no_activity
                 ReminderCondition.BELOW_TARGET -> R.string.policy_reminder_below_target
             }
-            Text("提醒 · " + LocalTime.of(it / 60, it % 60).format(clock) + " · " + stringResource(condition))
+            Text("提醒 · " + LocalTime.of(it / 60, it % 60).format(clock) + " · " + stringResource(condition),
+                style = note, color = muted)
         }
-        policy.reminderIdleDays?.let { Text("連續 ${it} 天無活動紀錄時提醒 · 每日 12:00 檢查") }
+        policy.reminderIdleDays?.let { Text("連續 ${it} 天無活動紀錄時提醒 · 每日 12:00 檢查", style = note, color = muted) }
         when {
-            day != null && day.disposition != Disposition.OPEN -> Text("今天已停止提醒")
+            day != null && day.disposition != Disposition.OPEN -> Text("今天已停止提醒", style = note, color = muted)
             state?.mutedAt != null -> TextButton(
-                onClick = { manager.unmuteReminder(date, id) }, enabled = !today.writing,
+                onClick = { manager.unmuteReminder(date, id) }, enabled = !today.writing, contentPadding = action,
             ) { Text("恢復今日提醒") }
             else -> {
                 if (state?.snoozedUntil != null) {
                     val time = Instant.ofEpochMilli(state.snoozedUntil).atZone(ZoneId.systemDefault())
                     Text("已延後至 ${time.format(clock)}", style = MaterialTheme.typography.bodySmall)
                 } else if (sent && LocalTime.now().isBefore(LocalTime.of(23, 45))) {
-                    TextButton(onClick = { ReminderReceiver.snooze(context, id, date) }) { Text("稍後 15 分鐘") }
+                    TextButton(onClick = { ReminderReceiver.snooze(context, id, date) }, contentPadding = action) { Text("稍後 15 分鐘") }
                 }
-                TextButton(onClick = { ReminderReceiver.mute(context, id, date) }, enabled = !today.writing) {
+                TextButton(onClick = { ReminderReceiver.mute(context, id, date) }, enabled = !today.writing,
+                    contentPadding = action) {
                     Text(if (day == null) "今天停止提醒" else "今天先不做，停止提醒")
                 }
             }

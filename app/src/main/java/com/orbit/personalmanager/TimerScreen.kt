@@ -1,5 +1,11 @@
 package com.orbit.personalmanager
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextAlign
+
+import androidx.compose.foundation.layout.BoxWithConstraints
+
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
@@ -212,25 +218,38 @@ internal fun TimerHost(model: TimerViewModel, origin: TapOrigin, itemFor: (Long)
         // Surface blocks touches, so nothing underneath reacts while the timer is open.
         color = colors.background,
     ) {
+        val running = status == TimerLoadStatus.READY && timer != null && reading != null
+        BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+        // A running timer spreads over the screen like the prototype: status on top, the ring in the middle and
+        // the buttons at the bottom. It still scrolls when hints or a large font need more room.
         Column(
-            Modifier.fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
+            Modifier.fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .heightIn(min = maxHeight)
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+            verticalArrangement = if (running) Arrangement.SpaceBetween else Arrangement.spacedBy(12.dp),
         ) {
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    stringResource(R.string.timer_heading),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.headlineMedium,
-                )
+                if (running) {
+                    // Prototype: a small "計時中" label instead of a heading; it also announces pause and expiry.
+                    Text(
+                        stringResource(timerStatus(timer!!, reading!!)),
+                        Modifier.weight(1f).semantics { heading(); liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        stringResource(R.string.timer_heading),
+                        Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                }
+                // Kept although the prototype has none: the timer keeps running in the background with a banner.
                 TextButton(onClick = model::close, enabled = !busy) {
                     Text(stringResource(if (timer == null) R.string.intention_cancel else R.string.timer_close))
                 }
@@ -251,6 +270,7 @@ internal fun TimerHost(model: TimerViewModel, origin: TapOrigin, itemFor: (Long)
                 }
             }
             if (failed) TimerHint(R.string.timer_operation_failed, error = true)
+        }
         }
     }
 }
@@ -343,28 +363,37 @@ private fun ActiveTimer(timer: TimerEntity, reading: TimerReading, busy: Boolean
     val elapsed = reading.elapsedMillis / 1_000
     val ring = timerRing(item, timer.plannedSeconds, elapsed)
     val expectation = when {
-        timer.plannedSeconds != null -> stringResource(R.string.timer_ring_countdown, formatTimer(timer.plannedSeconds))
+        timer.plannedSeconds != null -> stringResource(R.string.timer_ring_countdown, (timer.plannedSeconds / 60).toInt())
         item?.targetSeconds != null -> stringResource(R.string.timer_ring_duration,
             ((item.durationSeconds ?: 0L) + elapsed) / 60, item.targetSeconds / 60)
         ring != null -> item?.progressLabel
         else -> null
     }
+    val planned = timer.plannedSeconds?.let { (it / 60).toInt() }
+    val mode = when {
+        planned == null -> stringResource(R.string.timer_mode_stopwatch)
+        reading.expired -> stringResource(R.string.timer_mode_over, planned)
+        else -> stringResource(R.string.timer_mode_countdown, planned)
+    }
     Column(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
+        Modifier.fillMaxWidth().padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(timer.title, style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+        Text(timer.title, style = MaterialTheme.typography.titleLarge, color = colors.onSurface,
+            textAlign = TextAlign.Center)
+        Text(if (timer.intentionId == null) stringResource(R.string.timer_mode_general, mode) else mode,
+            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         val ringDescription = expectation?.let { stringResource(R.string.timer_ring_description, it) }
         Box(
-            Modifier.size(264.dp).then(
+            Modifier.padding(vertical = 16.dp).size(232.dp).then(
                 if (ringDescription != null) Modifier.semantics { contentDescription = ringDescription } else Modifier,
             ),
             contentAlignment = Alignment.Center,
         ) {
             // The ring moves once a second with the clock: it is the expectation, not decoration.
             Canvas(Modifier.fillMaxSize()) {
-                val stroke = 6.dp.toPx()
+                val stroke = 4.dp.toPx()
                 val inset = stroke / 2
                 val arc = Size(size.width - stroke, size.height - stroke)
                 drawArc(colors.outlineVariant, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
@@ -375,21 +404,20 @@ private fun ActiveTimer(timer: TimerEntity, reading: TimerReading, busy: Boolean
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    timerClockText(reading),
+                    (if (reading.expired && timer.plannedSeconds != null) "+" else "") + timerClockText(reading),
                     color = colors.onSurface,
                     style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
                 )
-                Text(
-                    stringResource(timerStatus(timer, reading)),
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                )
+                Text(expectation ?: stringResource(R.string.timer_ring_none),
+                    style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
         }
-        if (expectation != null) {
-            Text(expectation, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-        }
+        TimerHint(when {
+            reading.needsRecovery -> R.string.timer_recover_hint
+            reading.interrupted -> R.string.timer_uncertain_hint
+            reading.expired && reading.running -> R.string.timer_expired_hint
+            else -> R.string.timer_stop_hint
+        }, center = true)
         if (timer.plannedSeconds != null) {
             Text(
                 stringResource(R.string.timer_elapsed, formatTimer(elapsed)),
@@ -398,32 +426,29 @@ private fun ActiveTimer(timer: TimerEntity, reading: TimerReading, busy: Boolean
             )
         }
     }
-    if (reading.needsRecovery) {
-        TimerHint(R.string.timer_recover_hint)
-    } else if (reading.interrupted) {
-        TimerHint(R.string.timer_uncertain_hint)
-    } else if (reading.expired && reading.running) {
-        TimerHint(R.string.timer_expired_hint)
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OrbitOutlinedButton(
-            modifier = Modifier.weight(1f),
-            onClick = { if (reading.running) model.pause(timer.id) else model.resume(timer.id) },
-            enabled = !busy,
-        ) {
-            Text(stringResource(if (reading.running) R.string.timer_pause else R.string.timer_resume))
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (timer.plannedSeconds != null && reading.running && !reading.expired) CountdownNotifications(model)
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OrbitOutlinedButton(
+                modifier = Modifier.weight(1f),
+                onClick = { if (reading.running) model.pause(timer.id) else model.resume(timer.id) },
+                enabled = !busy,
+            ) {
+                OrbitIcon(if (reading.running) Symbol.PAUSE else Symbol.PLAY, size = 16)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (reading.running) R.string.timer_pause else R.string.timer_resume))
+            }
+            Button(
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                onClick = { model.stop(timer.id) },
+                enabled = !busy,
+            ) {
+                Text(stringResource(if (reading.needsRecovery) R.string.timer_save_confirmed else R.string.timer_stop_save))
+            }
         }
-        Button(
-            modifier = Modifier.weight(1f),
-            onClick = { model.stop(timer.id) },
-            enabled = !busy,
-        ) {
-            Text(stringResource(if (reading.needsRecovery) R.string.timer_save_confirmed else R.string.timer_stop_save))
+        TextButton(onClick = { confirmDiscard = true }, enabled = !busy, modifier = Modifier.padding(top = 8.dp)) {
+            Text(stringResource(R.string.timer_discard))
         }
-    }
-    if (timer.plannedSeconds != null && reading.running && !reading.expired) CountdownNotifications(model)
-    TextButton(onClick = { confirmDiscard = true }, enabled = !busy) {
-        Text(stringResource(R.string.timer_discard))
     }
     if (confirmDiscard) {
         AlertDialog(
@@ -488,10 +513,11 @@ private fun CountdownNotifications(model: TimerViewModel) {
 }
 
 @Composable
-private fun TimerHint(resource: Int, error: Boolean = false) {
+private fun TimerHint(resource: Int, error: Boolean = false, center: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Text(
         stringResource(resource),
+        textAlign = if (center) TextAlign.Center else null,
         style = MaterialTheme.typography.bodySmall,
         color = if (error) colors.error else colors.onSurfaceVariant,
         modifier = if (error) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,

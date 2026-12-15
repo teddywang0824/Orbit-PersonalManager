@@ -37,7 +37,6 @@
     <string name="created_date">建立於 %1$s</string>
     <string name="short_created">%1$s 記下</string>
     <string name="back">返回</string>
-    <string name="remove_hint">從今日移除不會刪除原事項。</string>
     <string name="archive_hint">封存後仍能搜尋、查看和恢復。</string>
     <string name="daily_widget_item">%1$s\n%2$s</string>
     <string name="activity_read_error">無法讀取活動紀錄</string>

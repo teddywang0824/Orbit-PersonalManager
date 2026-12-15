@@ -6,8 +6,13 @@
     <string name="summary_error">無法讀取活動摘要</string>
     <string name="today_less">收合今日清單</string>
     <string name="today_more">顯示另外 %1$d 項</string>
-    <string name="last_activity">上次活動</string>
-    <string name="recent_activity_at">上次紀錄 · %1$s</string>
+    <string name="last_activity_at">上次活動 · %1$s</string>
+    <string name="free_overview">自由紀錄</string>
+    <string name="no_activity_yet">尚無活動紀錄</string>
+    <string name="no_activity_hint">準備好的時候再開始就好。</string>
+    <string name="no_activity_note">沒有備註</string>
+    <string name="policy_links_title">管理策略</string>
+    <string name="policy_links_note">都是選填</string>
     <string name="duration_overview">投入時間</string>
     <string name="frequency_overview">活動次數</string>
     <string name="quantity_overview">目前進度</string>

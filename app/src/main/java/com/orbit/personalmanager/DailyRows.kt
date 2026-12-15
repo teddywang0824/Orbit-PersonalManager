@@ -88,13 +88,12 @@ internal fun DailyRow(
         }
         // List rows sit straight on the page (no card); the solid page colour hides the swipe background.
         Row(Modifier.fillMaxWidth()
-            .then(if (isDetail) Modifier.background(colors.surface, RoundedCornerShape(12.dp)).padding(start = 12.dp)
-                else Modifier.background(colors.background))
+            .background(colors.background)
             .then(if (open != null) Modifier.clickable(onClick = open) else Modifier)
-            .heightIn(min = 64.dp),
+            .heightIn(min = if (isDetail) 48.dp else 64.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (checkOff != null && day.pending) CheckOffBox(item.title, enabled, onCheck = checkOff)
-            Column(Modifier.weight(1f).padding(vertical = 12.dp),
+            Column(Modifier.weight(1f).padding(vertical = if (isDetail) 4.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!isDetail) Text(item.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)

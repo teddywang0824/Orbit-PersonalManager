@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbit.personalmanager.data.IntentionDatabase
+import kotlinx.coroutines.flow.catch
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -658,7 +663,7 @@ private fun periodWord(period: TrackingPeriod) = stringResource(
 )
 
 @Composable
-private fun trackingSummary(policy: PolicyEntity): String {
+internal fun trackingSummary(policy: PolicyEntity): String {
     val target = policy.trackingTarget
     return when (policy.trackingMode) {
         TrackingMode.FREE -> stringResource(R.string.policy_sum_free)
@@ -700,7 +705,7 @@ private fun trackingNote(policy: PolicyEntity): String {
 }
 
 @Composable
-private fun scheduleSummary(policy: PolicyEntity): String = when (policy.scheduleMode) {
+internal fun scheduleSummary(policy: PolicyEntity): String = when (policy.scheduleMode) {
     ScheduleMode.DAILY -> stringResource(R.string.policy_sum_schedule_daily)
     ScheduleMode.WEEKLY -> if (policy.scheduleWeekdays == 0) stringResource(R.string.policy_sum_schedule_manual)
     else stringResource(R.string.policy_sum_schedule_days, dayNames(policy.scheduleWeekdays))
@@ -708,7 +713,7 @@ private fun scheduleSummary(policy: PolicyEntity): String = when (policy.schedul
 }
 
 @Composable
-private fun reminderSummary(policy: PolicyEntity, on: Boolean): String {
+internal fun reminderSummary(policy: PolicyEntity, on: Boolean): String {
     if (!on) return stringResource(R.string.policy_sum_reminder_off)
     val parts = mutableListOf<String>()
     policy.reminderLocalMinute?.let { minute ->
@@ -725,7 +730,7 @@ private fun reminderSummary(policy: PolicyEntity, on: Boolean): String {
 }
 
 @Composable
-private fun recommendationSummary(policy: PolicyEntity): String {
+internal fun recommendationSummary(policy: PolicyEntity): String {
     if (!policy.recommendationEnabled) return stringResource(R.string.policy_sum_recommendation_off)
     val importance = stringResource(
         ImportanceChoices.firstOrNull { it.first == policy.recommendationImportance }?.second ?: R.string.priority_default,
@@ -733,4 +738,44 @@ private fun recommendationSummary(policy: PolicyEntity): String {
     val through = policy.recommendationSnoozedThrough?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     return if (through == null) stringResource(R.string.policy_sum_recommendation, importance)
     else stringResource(R.string.policy_sum_recommendation_snoozed, importance, shortDate(through))
+}
+
+/**
+ * The detail page's policy section (prototype `polLink`): one row per policy with its current setting, each
+ * opening the policy page. Reads the stored policy, so it shows what is saved, not a draft.
+ */
+@Composable
+internal fun PolicyLinks(id: Long, open: () -> Unit) {
+    val context = LocalContext.current
+    val policy by remember(id) {
+        IntentionDatabase.get(context.applicationContext).policies().observe(id).catch { emit(null) }
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val current = policy ?: PolicyEntity(id)
+    Column(Modifier.fillMaxWidth()) {
+        SectionHeader(stringResource(R.string.policy_links_title), note = stringResource(R.string.policy_links_note))
+        PolicyLink(R.string.policy_tracking, trackingSummary(current), open)
+        PolicyLink(R.string.policy_schedule, scheduleSummary(current), open)
+        PolicyLink(R.string.policy_reminder,
+            reminderSummary(current, current.reminderLocalMinute != null || current.reminderIdleDays != null), open)
+        PolicyLink(R.string.policy_recommendation, recommendationSummary(current), open)
+    }
+}
+
+@Composable
+private fun PolicyLink(@StringRes title: Int, value: String, open: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = open).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(title), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.bodyLarge)
+            }
+            OrbitIcon(Symbol.NEXT, colors.onSurfaceVariant, 20)
+        }
+        HorizontalDivider(color = colors.outlineVariant)
+    }
 }
