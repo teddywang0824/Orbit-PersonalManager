@@ -1,5 +1,25 @@
 # Android 測試紀錄
 
+## 介面重新設計：管理策略頁、每週選日、今天就套用｜2026-12-15
+
+參見[決策 0012](decisions/0012-ui-redesign.md) 第 19～21 項，以及 INT-06、DAY-01、資料模型 B。
+
+- 建置與測試：120/120 通過，Lint 0 errors、10 warnings、5 hints（與上一片相同）。APK 11,371,520 bytes（debug）。
+- 新增測試：
+  - `PolicyTest.applyingTodayReplacesAChangeWaitingForTomorrow`：今天就套用時，寫入今天生效的版本，並取代先前「從明天開始」留下的明天版本；昨天以前的版本不動。
+  - `TodayRepositoryTest.applyingTodayRevisesTargetButKeepsDecisionAndAddsOnlyWhenScheduledToday`：今天的列換成新的追蹤設定，但保留略過與原因。還沒在清單上時，只有新排程包含今天才加入。新排程不含今天時，手動加入的列留著，也不會被標成依排程。
+  - `TodayRepositoryTest.weeklyExpectationShowsTheWeekSoFarWithoutADailyShare`：每週 300 分、週三看到「本週 60 / 300 分」，不換算每天的量，也沒有因此算成已達成。
+- 沒有資料庫遷移：每週選日（`schedule_mode = WEEKLY`、`schedule_weekdays`）和版本表 `daily_policy_versions` 在之前的切片已經存在。這片只多了一個 DAO 刪除查詢和快照的 upsert。
+- 模擬器（Android 15，合成資料）：
+  - 管理策略改成全螢幕頁，標題下寫事項名稱。四段各自在右側標示「明天生效」或「立即生效」。淺色、深色都截圖看過；深色是改 App 設定切的，之後已改回淺色。
+  - 每週選日用七個圓形日期鈕（一～日）。一天都沒選時，存檔鈕停用並顯示「請至少選擇一天」。
+  - 追蹤或排程和今天使用的設定不同時，頁尾出現「從明天開始」（預設）和「今天就套用」，並各自說明影響。選今天就套用時，兩段的標示改成「今天生效」。
+  - 「test」改成每週二並選今天就套用：今日清單立刻多了「test」，詳情頁寫「每週二」「今日 · 依排程」。資料庫中 daily_snapshots 多一列（scheduled = 1），版本表多一筆 2026-12-15 生效的版本（WEEKLY、星期遮罩 2）。
+  - 再改一次（加上週三）後按系統返回鍵：頁面關閉，沒有存檔。
+  - 測試結束時 activity_sessions 仍是 6 筆，active_timer 0 筆。
+- 測試過程的副作用：App 還在啟動畫面時，我送出的點擊落在別的位置，替合成事項「OrbitM3Skip」按了今天的「加入今日」。手動加入不會延續到明天（DAY-06），沒有改到活動紀錄，所以沒有手動刪除資料庫。之後每次點擊前都先截圖確認畫面。
+- 沒有在模擬器驗證：「從明天開始」存檔後隔天的畫面（用單元測試涵蓋）、TalkBack 朗讀日期鈕、大字型下七個日期鈕的寬度。
+
 ## 介面重新設計：Widget｜2026-12-15
 
 參見[決策 0012](decisions/0012-ui-redesign.md) 第 18 項，以及 WID-01～04、T24～T26。

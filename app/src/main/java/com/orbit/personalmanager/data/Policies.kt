@@ -178,15 +178,28 @@ abstract class PolicyDao {
     abstract suspend fun effectiveVersions(date: String): List<DailyPolicyVersion>
 
     @Transaction
-    open suspend fun save(policy: PolicyEntity, today: LocalDate = logicalDate(System.currentTimeMillis(), java.time.ZoneId.systemDefault())) {
+    open suspend fun save(
+        policy: PolicyEntity,
+        today: LocalDate = logicalDate(System.currentTimeMillis(), java.time.ZoneId.systemDefault()),
+        applyToday: Boolean = false,
+    ) {
         val issues = policy.validationIssues()
         require(issues.isEmpty()) { "Invalid policy settings: $issues" }
-        val tomorrow = today.plusDays(1)
-        val current = get(policy.intentionId) ?: PolicyEntity(policy.intentionId)
-        val nextVersion = policy.dailyVersion(tomorrow)
-        if (current.dailyVersion(tomorrow) != nextVersion) upsertVersion(nextVersion)
+        if (applyToday) {
+            // A change pending from an earlier "從明天開始" is replaced by this one, which starts today.
+            deleteVersionsAfter(policy.intentionId, today.toString())
+            upsertVersion(policy.dailyVersion(today))
+        } else {
+            val tomorrow = today.plusDays(1)
+            val current = get(policy.intentionId) ?: PolicyEntity(policy.intentionId)
+            val nextVersion = policy.dailyVersion(tomorrow)
+            if (current.dailyVersion(tomorrow) != nextVersion) upsertVersion(nextVersion)
+        }
         upsert(policy)
     }
+
+    @Query("DELETE FROM daily_policy_versions WHERE intention_id = :id AND effective_date > :date")
+    protected abstract suspend fun deleteVersionsAfter(id: Long, date: String)
 
     @Upsert
     protected abstract suspend fun upsert(policy: PolicyEntity)

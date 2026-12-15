@@ -9,6 +9,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
@@ -94,6 +95,9 @@ interface DailyDao {
 
     @Query("UPDATE daily_snapshots SET scheduled = 1 WHERE intention_id = :id AND local_date = :date")
     suspend fun markScheduled(id: Long, date: String)
+
+    @Upsert
+    suspend fun upsert(snapshot: DailySnapshot)
 
     @Query(
         """

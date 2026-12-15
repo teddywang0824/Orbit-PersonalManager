@@ -53,6 +53,8 @@ data class IntentionScreenState(
 data class ManagementState(
     val id: Long? = null,
     val policy: PolicyEntity? = null,
+    /** The tracking and schedule settings today's list uses, which differ from [policy] while a change waits for tomorrow. */
+    val todayPolicy: PolicyEntity? = null,
     val details: Boolean = false,
     val busy: Boolean = false,
     val failed: Boolean = false,
@@ -294,21 +296,22 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
         val loading = ManagementState(id, busy = true)
         manage(loading)
         viewModelScope.launch {
-            val policy = try {
-                policies.observe(id).first() ?: PolicyEntity(id)
+            val loaded = try {
+                val policy = policies.observe(id).first() ?: PolicyEntity(id)
+                policy to todayRepository.effectivePolicy(id, todayRepository.date())
             } catch (_: SQLiteException) {
                 null
             } catch (_: IllegalStateException) {
                 null
             }
             if (state.value.management === loading) {
-                manage(ManagementState(id, policy = policy, failed = policy == null))
+                manage(ManagementState(id, policy = loaded?.first, todayPolicy = loaded?.second, failed = loaded == null))
             }
         }
     }
 
-    fun savePolicies(policy: PolicyEntity) = writeChange(policy.intentionId, refreshWidget = true) {
-        policies.save(policy, today = todayRepository.date())
+    fun savePolicies(policy: PolicyEntity, applyToday: Boolean) = writeChange(policy.intentionId, refreshWidget = true) {
+        todayRepository.savePolicy(policy, applyToday)
         true
     }
 

@@ -1,37 +1,43 @@
 package com.orbit.personalmanager
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,9 +55,11 @@ import com.orbit.personalmanager.data.PolicyIssue
 import com.orbit.personalmanager.data.QuantityMode
 import com.orbit.personalmanager.data.ReminderCondition
 import com.orbit.personalmanager.data.ScheduleMode
+import com.orbit.personalmanager.data.dailyVersion
 import com.orbit.personalmanager.data.TrackingMode
 import com.orbit.personalmanager.data.TrackingPeriod
 import com.orbit.personalmanager.data.validationIssues
+import java.time.LocalDate
 import java.util.Locale
 
 private val TrackingChoices = listOf(
@@ -85,19 +93,29 @@ private val WeekdayLabels = listOf(
     R.string.policy_thursday, R.string.policy_friday, R.string.policy_saturday,
     R.string.policy_sunday,
 )
+private val WeekdayShortLabels = listOf(
+    R.string.policy_monday_short, R.string.policy_tuesday_short, R.string.policy_wednesday_short,
+    R.string.policy_thursday_short, R.string.policy_friday_short, R.string.policy_saturday_short,
+    R.string.policy_sunday_short,
+)
 private val TimePattern = Regex("[0-9]{2}:[0-9]{2}")
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The policy page (ADR 0012 item 19): a full screen of four sections. Tracking and schedule changes start
+ * tomorrow unless the user picks "今天就套用" in the footer; reminders and recommendations apply on save.
+ */
 @Composable
 internal fun PolicyEditor(
     policy: PolicyEntity,
+    todayPolicy: PolicyEntity?,
+    title: String?,
     saving: Boolean,
     error: Boolean,
-    onSave: (PolicyEntity) -> Unit,
+    onSave: (PolicyEntity, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val id = policy.intentionId
-    val currentSaving by rememberUpdatedState(saving)
+    var applyToday by rememberSaveable(id) { mutableStateOf(false) }
     var tracking by rememberSaveable(id) { mutableStateOf(policy.trackingMode) }
     var period by rememberSaveable(id) { mutableStateOf(policy.trackingPeriod) }
     var target by rememberSaveable(id) { mutableStateOf(policy.trackingTarget.orEmpty()) }
@@ -142,36 +160,39 @@ internal fun PolicyEditor(
     val issues = draft.validationIssues()
     val invalidTime = timeEnabled && (draft.reminderLocalMinute == null || PolicyIssue.REMINDER_TIME in issues)
     val invalidIdle = idleEnabled && (draft.reminderIdleDays == null || PolicyIssue.IDLE_DAYS in issues)
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true) {
-        it != SheetValue.Hidden || !currentSaving
-    }
+    // Asked only when today's list would read differently: tracking or schedule, compared with what today uses.
+    val changesToday = todayPolicy != null &&
+        draft.dailyVersion(LocalDate.MIN) != todayPolicy.dailyVersion(LocalDate.MIN)
+    val dailyNote = stringResource(
+        if (changesToday && applyToday) R.string.policy_effective_today else R.string.policy_effective_tomorrow,
+    )
+    val immediateNote = stringResource(R.string.policy_effective_now)
 
-    ModalBottomSheet(
-        onDismissRequest = { if (!saving) onDismiss() },
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        Column(Modifier.fillMaxWidth().imePadding()) {
+    // Drawn over the whole app like the timer screen; Surface keeps touches from reaching the page underneath.
+    BackHandler { if (!saving) onDismiss() }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(
-                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     stringResource(R.string.policy_title),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.semantics { heading() },
                 )
-                PolicyHint(R.string.policy_daily_effective)
+                if (title != null) {
+                    Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            HorizontalDivider()
             Column(
                 Modifier
-                    .weight(1f, fill = false)
+                    .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PolicySection(R.string.policy_tracking) {
+                PolicySection(R.string.policy_tracking, dailyNote, first = true) {
                     PolicyChoices(TrackingChoices, tracking, !saving) {
                         if (tracking != it) {
                             tracking = it
@@ -205,8 +226,7 @@ internal fun PolicyEditor(
                         PolicyChoices(QuantityChoices, quantityMode, !saving) { quantityMode = it }
                     }
                 }
-                HorizontalDivider()
-                PolicySection(R.string.policy_schedule) {
+                PolicySection(R.string.policy_schedule, dailyNote) {
                     PolicyChoices(ScheduleChoices, schedule, !saving) { schedule = it }
                     if (schedule == ScheduleMode.WEEKLY) {
                         WeekdayChoices(scheduleDays, !saving) { scheduleDays = it }
@@ -215,8 +235,7 @@ internal fun PolicyEditor(
                         }
                     }
                 }
-                HorizontalDivider()
-                PolicySection(R.string.policy_reminder) {
+                PolicySection(R.string.policy_reminder, immediateNote) {
                     PolicyHint(R.string.policy_reminder_hint)
                     PolicyToggle(R.string.policy_timed_reminder, timeEnabled, !saving) { timeEnabled = it }
                     if (timeEnabled) {
@@ -251,8 +270,7 @@ internal fun PolicyEditor(
                         PolicyHint(R.string.policy_reminder_snooze_hint)
                     }
                 }
-                HorizontalDivider()
-                PolicySection(R.string.policy_recommendation) {
+                PolicySection(R.string.policy_recommendation, immediateNote) {
                     PolicyToggle(R.string.policy_allow_recommendation, recommendation, !saving) {
                         recommendation = it
                     }
@@ -270,8 +288,11 @@ internal fun PolicyEditor(
                     PolicyHint(R.string.policy_snooze_hint)
                 }
             }
-            HorizontalDivider()
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp)) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
+                if (changesToday) {
+                    ApplyChoice(applyToday, !saving) { applyToday = it }
+                }
                 if (error) {
                     PolicyHint(R.string.policy_save_error, error = true)
                 }
@@ -284,7 +305,7 @@ internal fun PolicyEditor(
                         Text(stringResource(R.string.intention_cancel))
                     }
                     Button(
-                        onClick = { onSave(draft) },
+                        onClick = { onSave(draft, changesToday && applyToday) },
                         enabled = !saving && issues.isEmpty() && !invalidTime && !invalidIdle,
                     ) {
                         Text(stringResource(if (saving) R.string.intention_saving else R.string.intention_save))
@@ -292,6 +313,29 @@ internal fun PolicyEditor(
                 }
             }
         }
+    }
+}
+
+/** The footer question for tracking and schedule changes: tomorrow is the default (INT-06). */
+@Composable
+private fun ApplyChoice(applyToday: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+      Row(Modifier.fillMaxWidth().selectableGroup()) {
+        for ((value, label) in listOf(false to R.string.policy_apply_tomorrow, true to R.string.policy_apply_today)) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .selectable(applyToday == value, enabled = enabled, role = Role.RadioButton) { onChange(value) },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                RadioButton(selected = applyToday == value, onClick = null, enabled = enabled)
+                Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+      }
+        PolicyHint(if (applyToday) R.string.policy_apply_today_hint else R.string.policy_apply_tomorrow_hint)
     }
 }
 
@@ -303,13 +347,14 @@ private fun String.toMinuteOfDay(): Int? {
 }
 
 @Composable
-private fun PolicySection(@StringRes title: Int, content: @Composable () -> Unit) {
+private fun PolicySection(
+    @StringRes title: Int,
+    note: String,
+    first: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() },
-        )
+        SectionHeader(stringResource(title), note = note, top = if (first) 8.dp else 24.dp)
         content()
     }
 }
@@ -341,25 +386,39 @@ private fun <T> PolicyChoices(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Seven round day buttons, Monday first; each fills its share of the row so the touch target stays 48dp tall. */
 @Composable
 private fun WeekdayChoices(mask: Int, enabled: Boolean, onChange: (Int) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth()) {
         WeekdayLabels.forEachIndexed { index, label ->
             val bit = 1 shl index
-            FilterChip(
-                shape = CircleShape,
-                border = null,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                ),
-                selected = mask and bit != 0,
-                onClick = { onChange(mask xor bit) },
-                label = { Text(stringResource(label)) },
-                enabled = enabled,
-            )
+            val selected = mask and bit != 0
+            val name = stringResource(label)
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .toggleable(selected, enabled = enabled, role = Role.Checkbox) { onChange(mask xor bit) }
+                    .semantics { contentDescription = name },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape)
+                        .background(if (selected) colors.primary else colors.surfaceVariant),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(WeekdayShortLabels[index]),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = when {
+                            !enabled -> colors.onSurfaceVariant.copy(alpha = 0.5f)
+                            selected -> colors.onPrimary
+                            else -> colors.onSurfaceVariant
+                        },
+                    )
+                }
+            }
         }
     }
 }

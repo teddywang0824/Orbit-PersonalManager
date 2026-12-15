@@ -152,6 +152,25 @@ class PolicyTest {
         assertEquals(null, dao.get(1)?.reminderLocalMinute)
     }
 
+    @Test
+    fun applyingTodayReplacesAChangeWaitingForTomorrow() = runBlocking {
+        val dao = RecordingPolicyDao()
+        val today = java.time.LocalDate.parse("2026-12-14")
+        val daily = PolicyEntity(
+            intentionId = 1, trackingMode = TrackingMode.DURATION, trackingPeriod = TrackingPeriod.DAILY,
+            trackingTarget = "60", scheduleMode = ScheduleMode.DAILY,
+        )
+        dao.save(daily, today)
+        val weekly = daily.copy(trackingPeriod = TrackingPeriod.WEEKLY, trackingTarget = "300")
+        dao.save(weekly, today, applyToday = true)
+
+        assertEquals(weekly.dailyVersion(today), dao.effectiveVersion(1, today.toString()))
+        assertEquals(weekly.dailyVersion(today), dao.effectiveVersion(1, today.plusDays(1).toString()))
+        assertEquals(1, dao.versions.size)
+        // Yesterday's version is history and stays untouched.
+        assertEquals(null, dao.effectiveVersion(1, today.minusDays(1).toString()))
+    }
+
     private class RecordingPolicyDao : PolicyDao() {
         val writes = mutableListOf<PolicyEntity>()
         val versions = mutableListOf<DailyPolicyVersion>()
@@ -168,6 +187,10 @@ class PolicyTest {
 
         override suspend fun upsert(policy: PolicyEntity) {
             writes += policy
+        }
+
+        override suspend fun deleteVersionsAfter(id: Long, date: String) {
+            versions.removeAll { it.intentionId == id && it.effectiveDate > date }
         }
 
         override suspend fun upsertVersion(version: DailyPolicyVersion) {

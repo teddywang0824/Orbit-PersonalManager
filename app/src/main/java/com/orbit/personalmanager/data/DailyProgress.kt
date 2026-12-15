@@ -26,6 +26,29 @@ internal fun newDailySnapshot(
     policy?.trackingTarget, policy?.quantityUnit, policy?.quantityMode, scheduled,
 )
 
+/**
+ * "今天就套用" (ADR 0012 item 20): today's row takes the new tracking settings but keeps the user's decision
+ * and reason. A row appears only when the new schedule includes today; a schedule that no longer includes
+ * today leaves an existing row alone, because removing it would erase what the user already saw and did.
+ */
+internal fun revisedTodaySnapshot(
+    prior: DailySnapshot?,
+    version: DailyPolicyVersion,
+    date: LocalDate,
+    zone: ZoneId,
+): DailySnapshot? {
+    val scheduled = version.matches(date)
+    if (prior == null) return if (scheduled) newDailySnapshot(version.intentionId, date, zone, version, true) else null
+    return prior.copy(
+        trackingMode = version.trackingMode,
+        trackingPeriod = version.trackingPeriod,
+        trackingTarget = version.trackingTarget,
+        quantityUnit = version.quantityUnit,
+        quantityMode = version.quantityMode,
+        scheduled = prior.scheduled || scheduled,
+    )
+}
+
 internal fun canDecide(from: Disposition, to: Disposition): Boolean = when (from) {
     Disposition.OPEN -> to != Disposition.OPEN
     Disposition.SKIPPED, Disposition.CLOSED -> to == Disposition.OPEN

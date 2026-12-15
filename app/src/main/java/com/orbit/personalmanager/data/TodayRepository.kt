@@ -139,6 +139,19 @@ internal class TodayRepository(
     fun observeDecisions(date: LocalDate, id: Long): Flow<List<DailyDecision>> =
         daily.observeDecisions(id, date.toString())
 
+    /**
+     * Saves settings. Tracking and schedule changes start tomorrow unless [applyToday]; then today's row takes
+     * the new settings too, and is added if the new schedule includes today (ADR 0012 item 20, INT-06).
+     */
+    suspend fun savePolicy(policy: PolicyEntity, applyToday: Boolean) = db.withTransaction {
+        val date = date()
+        policies.save(policy, date, applyToday)
+        if (applyToday && policy.intentionId in dao.activeIds()) {
+            val prior = daily.forDate(date.toString()).firstOrNull { it.intentionId == policy.intentionId }
+            revisedTodaySnapshot(prior, policy.dailyVersion(date), date, zone())?.let { daily.upsert(it) }
+        }
+    }
+
     suspend fun effectivePolicy(id: Long, date: LocalDate): PolicyEntity = db.withTransaction {
         val current = policies.get(id) ?: PolicyEntity(id)
         current.withDailyVersion(policies.effectiveVersion(id, date.toString()))

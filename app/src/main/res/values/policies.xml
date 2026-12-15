@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="policy_title">管理策略</string>
-    <string name="policy_daily_effective">追蹤與今日清單規則從明天起生效。提醒和推薦設定儲存後生效。</string>
+    <string name="policy_effective_tomorrow">明天生效</string>
+    <string name="policy_effective_today">今天生效</string>
+    <string name="policy_effective_now">立即生效</string>
+    <string name="policy_apply_tomorrow">從明天開始</string>
+    <string name="policy_apply_today">今天就套用</string>
+    <string name="policy_apply_tomorrow_hint">今天的清單和期望維持原樣，明天起用新的設定。</string>
+    <string name="policy_apply_today_hint">今天的期望改成新的設定，已記錄的時間都保留；新排程包含今天時，會加入今天的清單。</string>
     <string name="policy_tracking">追蹤方式</string>
     <string name="policy_tracking_free">自由紀錄</string>
     <string name="policy_tracking_duration">時長</string>
@@ -30,6 +36,13 @@
     <string name="policy_friday">週五</string>
     <string name="policy_saturday">週六</string>
     <string name="policy_sunday">週日</string>
+    <string name="policy_monday_short">一</string>
+    <string name="policy_tuesday_short">二</string>
+    <string name="policy_wednesday_short">三</string>
+    <string name="policy_thursday_short">四</string>
+    <string name="policy_friday_short">五</string>
+    <string name="policy_saturday_short">六</string>
+    <string name="policy_sunday_short">日</string>
     <string name="policy_missing_weekdays">請至少選擇一天</string>
     <string name="policy_reminder">提醒</string>
     <string name="policy_reminder_hint">定時與閒置提醒可同時開啟。通知權限與全域限制可在 Orbit 設定調整。</string>

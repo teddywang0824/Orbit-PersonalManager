@@ -149,6 +149,40 @@ class TodayRepositoryTest {
     private fun project(date: LocalDate, snapshot: DailySnapshot, sessions: List<ActivitySession>): DailyItem =
         projectDailyItems(date, true, listOf(intention), listOf(snapshot), emptyList(), sessions).single()
 
+    @Test
+    fun applyingTodayRevisesTargetButKeepsDecisionAndAddsOnlyWhenScheduledToday() {
+        val skipped = newDailySnapshot(intention.id, monday, zone, policy.dailyVersion(monday), true)
+            .copy(disposition = Disposition.SKIPPED, reason = "tired")
+        val weekly = policy.copy(trackingPeriod = TrackingPeriod.WEEKLY, trackingTarget = "300").dailyVersion(monday)
+        val revised = revisedTodaySnapshot(skipped, weekly, monday, zone)!!
+        assertEquals(TrackingPeriod.WEEKLY, revised.trackingPeriod)
+        assertEquals("300", revised.trackingTarget)
+        assertEquals(Disposition.SKIPPED, revised.disposition)
+        assertEquals("tired", revised.reason)
+
+        // Not on today's list yet: added only when the new schedule includes today.
+        val mondaysOnly = policy.copy(scheduleMode = ScheduleMode.WEEKLY, scheduleWeekdays = 1).dailyVersion(monday)
+        assertTrue(revisedTodaySnapshot(null, mondaysOnly, monday, zone)!!.scheduled)
+        assertEquals(null, revisedTodaySnapshot(null, mondaysOnly, monday.plusDays(1), zone))
+
+        // A schedule that leaves out today keeps a manually added row and does not mark it scheduled.
+        val manual = newDailySnapshot(intention.id, monday, zone, null, false)
+        val manualOnly = policy.copy(scheduleMode = ScheduleMode.MANUAL_ONLY).dailyVersion(monday)
+        val kept = revisedTodaySnapshot(manual, manualOnly, monday, zone)!!
+        assertFalse(kept.scheduled)
+        assertEquals("60", kept.trackingTarget)
+    }
+
+    @Test
+    fun weeklyExpectationShowsTheWeekSoFarWithoutADailyShare() {
+        val weekly = policy.copy(trackingPeriod = TrackingPeriod.WEEKLY, trackingTarget = "300").dailyVersion(monday)
+        val wednesday = monday.plusDays(2)
+        val snapshot = newDailySnapshot(intention.id, wednesday, zone, weekly, true)
+        val item = project(wednesday, snapshot, listOf(activity("a", 60 * 60)))
+        assertEquals("本週 60 / 300 分 · 最近活動 2 天前", item.progressLabel)
+        assertFalse(item.reached)
+    }
+
     private fun activity(id: String, duration: Long?) = ActivitySession(
         id = id, intentionId = intention.id, title = intention.title, localDate = monday.toString(),
         zoneId = zone.id, durationSeconds = duration, createdAt = 0,
