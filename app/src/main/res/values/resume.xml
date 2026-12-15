@@ -3,7 +3,6 @@
     <string name="daily_options_for">今日選項，%1$s</string>
     <string name="timer_options">計時與倒數設定</string>
     <string name="log_general">補登活動</string>
-    <string name="no_activity_yet">還沒有活動紀錄</string>
     <string name="summary_error">無法讀取活動摘要</string>
     <string name="today_less">收合今日清單</string>
     <string name="today_more">顯示另外 %1$d 項</string>
@@ -14,10 +13,11 @@
     <string name="quantity_overview">目前進度</string>
     <string name="completion_overview">事項狀態</string>
     <string name="update_quantity">更新進度</string>
-    <string name="recent_week">最近七日投入時間</string>
-    <string name="week_unknown">時長未知</string>
-    <string name="week_missing">無紀錄</string>
-    <string name="week_unknown_count">另有 %1$d 筆時長未知</string>
-    <string name="week_caption">長條顯示已知時長，空白代表沒有紀錄，圓點代表含未知時長。</string>
+    <string name="recent_dots_title">最近八週</string>
+    <string name="recent_dots_none">最近八週沒有活動紀錄</string>
+    <string name="recent_dots_known">%1$d 天有活動</string>
+    <string name="recent_dots_mixed">%1$d 天有活動，其中 %2$d 天時長未知</string>
+    <string name="recent_dots_start">8 週前</string>
+    <string name="recent_dots_today">今天</string>
     <string name="latest_note">最近筆記 · %1$s</string>
 </resources>

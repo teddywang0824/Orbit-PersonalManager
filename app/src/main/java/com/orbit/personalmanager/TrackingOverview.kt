@@ -1,5 +1,10 @@
 package com.orbit.personalmanager
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -35,14 +40,16 @@ internal fun TrackingOverview(summary: IntentionSummary, status: IntentionStatus
         else -> if (summary.progress != null) day?.progressLabel ?: summary.progress
             else if (summary.recordedToday) "今天已記錄" else "本期尚無紀錄"
     }
-    Surface(shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // A block framed by two lines instead of a card (ADR 0012).
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = colors.outlineVariant)
+        Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(listOfNotNull(stringResource(type), summary.schedule).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
-            Text(main, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
+            Text(main, style = MaterialTheme.typography.headlineSmall)
             (if (day != null) day.fraction else summary.fraction)?.let {
-                LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth(),
-                    trackColor = colors.primaryContainer)
+                LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().height(2.dp),
+                    trackColor = colors.outlineVariant, drawStopIndicator = {}, gapSize = 0.dp)
             }
             if (summary.mode != TrackingMode.FREE) {
                 Text(if (summary.lastMillis == null) summary.lastLabel
@@ -58,6 +65,7 @@ internal fun TrackingOverview(summary: IntentionSummary, status: IntentionStatus
                     maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
+        HorizontalDivider(color = colors.outlineVariant)
     }
 }
 
@@ -81,47 +89,47 @@ internal fun QuickActions(mode: TrackingMode?, play: () -> Unit, setup: () -> Un
     }
 }
 
+/**
+ * Last eight weeks as one line with a dot per activity (ADR 0012). Hollow dots have unknown duration.
+ * Days without activity stay plain line: there are no empty cells to read as a broken streak.
+ */
 @Composable
-internal fun WeekEffort(week: List<DayEffort>) {
+internal fun RecentDots(dots: List<ActivityDot>) {
     val colors = MaterialTheme.colorScheme
-    val scale = week.maxOf { it.seconds ?: 0L }.coerceAtLeast(1)
-    var selected by rememberSaveable(week.last().date) { mutableIntStateOf(6) }
+    val known = dots.count { it.known }
+    val unknown = dots.size - known
+    val description = when {
+        dots.isEmpty() -> stringResource(R.string.recent_dots_none)
+        unknown == 0 -> stringResource(R.string.recent_dots_known, dots.size)
+        else -> stringResource(R.string.recent_dots_mixed, dots.size, unknown)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.recent_week), style = MaterialTheme.typography.titleSmall)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            week.forEachIndexed { index, day ->
-                val label = day.label()
-                val tint = if (index == selected) colors.primary else colors.onSurfaceVariant
-                Column(Modifier.weight(1f).semantics { contentDescription = label }.clickable { selected = index },
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.BottomCenter) {
-                        day.seconds?.let { seconds ->
-                            Box(Modifier.width(16.dp).height((48f * seconds / scale).coerceAtLeast(2f).dp)
-                                .background(if (index == selected) tint else tint.copy(alpha = .4f),
-                                    RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
-                        }
-                        if (day.unknown > 0) Box(Modifier.align(Alignment.TopCenter).size(6.dp)
-                            .background(tint, CircleShape))
-                    }
-                    HorizontalDivider(color = if (index == selected) colors.primary else colors.outlineVariant)
-                    Text("一二三四五六日"[day.date.dayOfWeek.value - 1].toString(),
-                        Modifier.padding(vertical = 6.dp), color = tint, style = MaterialTheme.typography.labelMedium)
+        SectionHeader(stringResource(R.string.recent_dots_title), top = 0.dp, note = description)
+        Canvas(Modifier.fillMaxWidth().height(20.dp).clearAndSetSemantics { contentDescription = description }) {
+            val mid = size.height / 2
+            val radius = 4.dp.toPx()
+            val usable = size.width - radius * 2
+            fun x(daysAgo: Int) = radius + usable * (RECENT_DAYS - 1 - daysAgo) / (RECENT_DAYS - 1)
+            drawLine(colors.outlineVariant, Offset(0f, mid), Offset(size.width, mid), 2.dp.toPx(), StrokeCap.Round)
+            // Week ticks, so a reader can count back without labelling every day.
+            for (week in 0..8) {
+                val at = x((week * 7).coerceAtMost(RECENT_DAYS - 1))
+                drawLine(colors.outlineVariant, Offset(at, mid - 4.dp.toPx()), Offset(at, mid + 4.dp.toPx()), 1.dp.toPx())
+            }
+            dots.forEach { dot ->
+                val center = Offset(x(dot.daysAgo), mid)
+                if (dot.known) drawCircle(colors.primary, radius, center)
+                else {
+                    drawCircle(colors.background, radius, center)
+                    drawCircle(colors.onSurfaceVariant, radius - 1.dp.toPx(), center, style = Stroke(1.5.dp.toPx()))
                 }
             }
         }
-        Text(week[selected].label(), style = MaterialTheme.typography.bodyMedium)
-        if (week.any { it.unknown > 0 }) Text(stringResource(R.string.week_caption),
-            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
+            Text(stringResource(R.string.recent_dots_start), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
+            Text(stringResource(R.string.recent_dots_today), style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
+        }
     }
-}
-
-@Composable
-private fun DayEffort.label(): String {
-    val duration = when {
-        seconds != null -> activityDurationLabel(seconds)
-        unknown > 0 -> stringResource(R.string.week_unknown)
-        else -> stringResource(R.string.week_missing)
-    }
-    val more = if (unknown > 0 && seconds != null) stringResource(R.string.week_unknown_count, unknown) else null
-    return listOfNotNull("${date.monthValue}/${date.dayOfMonth}", duration, more).joinToString(" · ")
 }

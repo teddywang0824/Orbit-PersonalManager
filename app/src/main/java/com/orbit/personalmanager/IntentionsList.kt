@@ -77,6 +77,21 @@ import androidx.compose.ui.unit.dp
 import com.orbit.personalmanager.data.Intention
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.time.LocalDate
+import java.time.ZoneId
+import com.orbit.personalmanager.data.logicalDate
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.drawscope.Stroke
 import com.orbit.personalmanager.data.IntentionStatus
 
 @Composable
@@ -92,6 +107,7 @@ internal fun IntentionsList(
     onAdd: (Long) -> Unit,
     onPlay: (Intention) -> Unit,
     onLog: (Intention) -> Unit,
+    today: LocalDate? = null,
 ) {
     val context = LocalContext.current
     var compact by remember { mutableStateOf(listCompact(context)) }
@@ -100,7 +116,7 @@ internal fun IntentionsList(
     // Completed and archived items live under Settings, so this list only ever shows current ones.
     val current = remember(intentions) { intentions.filterNot { it.status.ended } }
     var tag by rememberSaveable { mutableStateOf<String?>(null) }
-    var sort by rememberSaveable { mutableStateOf(IntentionSort.CREATED_AT) }
+    var sort by rememberSaveable { mutableStateOf(IntentionSort.DISTANCE) }
     var recurringOnly by rememberSaveable { mutableStateOf(false) }
     var withoutActivityOnly by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -109,6 +125,16 @@ internal fun IntentionsList(
         sortIntentions(filterIntentions(current, query, status, tag, summaries, recurringOnly, withoutActivityOnly),
             summaries, sort)
     }
+    val zone = remember { ZoneId.systemDefault() }
+    val date = today ?: logicalDate(System.currentTimeMillis(), zone)
+    // Distance groups only change the display; the stored items and their order are untouched.
+    val groups = remember(results, summaries, sort, date) {
+        if (sort == IntentionSort.DISTANCE) groupByDistance(results, summaries, date, zone)
+        else listOf(null to results)
+    }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val searchOpen = searching || query.isNotEmpty()
+    val customized = sort != IntentionSort.DISTANCE || status != null || tag != null || recurringOnly || withoutActivityOnly
     val titleCounts = remember(intentions) { intentions.groupingBy { it.title }.eachCount() }
     val focus = LocalFocusManager.current
 
@@ -138,6 +164,15 @@ internal fun IntentionsList(
                             )
                         }
                     }
+                    IconControl(Symbol.SEARCH, if (searchOpen) R.string.intentions_list_search_close
+                        else R.string.intentions_list_search_open) {
+                        if (searchOpen) {
+                            searching = false
+                            query = ""
+                            focus.clearFocus()
+                            listState.requestScrollToItem(0)
+                        } else searching = true
+                    }
                     IntentionViewOptions(
                         compact = compact,
                         onCompact = {
@@ -161,13 +196,17 @@ internal fun IntentionsList(
                         },
                     )
                 }
+                val searchFocus = remember { FocusRequester() }
+                LaunchedEffect(searching) { if (searching && query.isEmpty()) searchFocus.requestFocus() }
+                AnimatedVisibility(searchOpen, enter = expandVertically(tween(240)) + fadeIn(tween(240)),
+                    exit = shrinkVertically(tween(240)) + fadeOut(tween(240))) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = {
                         query = it
                         listState.requestScrollToItem(0)
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
                     label = { Text(stringResource(R.string.intentions_list_search)) },
                     trailingIcon = if (query.isEmpty()) null else {
                         {
@@ -189,6 +228,7 @@ internal fun IntentionsList(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 )
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(listOf(null, IntentionStatus.ACTIVE, IntentionStatus.PAUSED)) { option ->
                         val label = if (option == null) {
@@ -211,6 +251,16 @@ internal fun IntentionsList(
                             })
                         }
                     }
+                    if (customized) item {
+                        TextButton(onClick = {
+                            sort = IntentionSort.DISTANCE
+                            status = null
+                            tag = null
+                            recurringOnly = false
+                            withoutActivityOnly = false
+                            listState.requestScrollToItem(0)
+                        }) { Text(stringResource(R.string.intentions_list_reset)) }
+                    }
                 }
             }
         }
@@ -224,20 +274,21 @@ internal fun IntentionsList(
                 }
                 Text(
                     stringResource(emptyLabel),
-                    Modifier.fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
-                        .padding(14.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 16.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
-        itemsIndexed(results, key = { _, intention -> intention.id }) { index, intention ->
-            val last = index == results.lastIndex
-            val top = if (index == 0) 16.dp else 0.dp
-            val bottom = if (last) 16.dp else 0.dp
+        groups.forEach { (distance, members) ->
+            if (distance != null) item(key = "group-${distance.name}") {
+                DistanceHeader(distance, members.size, Modifier.animateItem())
+            }
+            itemsIndexed(members, key = { _, intention -> intention.id }) { index, intention ->
+            val last = index == members.lastIndex
+            Column(Modifier.animateItem()) {
             IntentionListRow(
-                modifier = Modifier.clip(RoundedCornerShape(top, top, bottom, bottom)),
+                modifier = Modifier,
                 intention = intention,
                 summary = summaries[intention.id],
                 duplicate = titleCounts.getValue(intention.title) > 1,
@@ -260,8 +311,48 @@ internal fun IntentionsList(
                 onPlay = { onPlay(intention) },
                 onLog = { onLog(intention) },
             )
-            if (!last) HorizontalDivider()
+            if (!last) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            }
         }
+    }
+}
+
+/** Group heading: concentric rings where the lit ring is the distance; paused items use a pause mark. */
+@Composable
+private fun DistanceHeader(distance: Distance, count: Int, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val (title, hint) = when (distance) {
+        Distance.NEAR -> R.string.distance_near to R.string.distance_near_hint
+        Distance.MONTH -> R.string.distance_month to R.string.distance_month_hint
+        Distance.FAR -> R.string.distance_far to R.string.distance_far_hint
+        Distance.PAUSED -> R.string.distance_paused to R.string.distance_paused_hint
+    }
+    val name = stringResource(title)
+    val note = stringResource(hint)
+    val description = stringResource(R.string.distance_group, name, note, count)
+    Column(modifier.fillMaxWidth().padding(top = 24.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clearAndSetSemantics {
+            heading()
+            contentDescription = description
+        }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (distance == Distance.PAUSED) OrbitIcon(Symbol.PAUSE, colors.onSurfaceVariant, 20)
+            else Canvas(Modifier.size(20.dp)) {
+                val stroke = Stroke(1.5.dp.toPx())
+                listOf(3.dp, 6.dp, 9.dp).forEachIndexed { index, radius ->
+                    val lit = index + 1 == distance.rings
+                    drawCircle(if (lit) colors.primary else colors.onSurfaceVariant.copy(alpha = .35f), radius.toPx(), center,
+                        style = stroke)
+                }
+            }
+            Text(name, style = MaterialTheme.typography.titleMedium.copy(
+                fontFamily = MaterialTheme.typography.titleLarge.fontFamily, fontWeight = FontWeight.SemiBold))
+            Text(note, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(count.toString(), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = colors.onSurfaceVariant)
+        }
+        HorizontalDivider(color = colors.outlineVariant)
     }
 }
 
@@ -420,14 +511,11 @@ private fun IntentionListRow(
         },
     ) {
         Row(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
-                .heightIn(min = if (compact) 48.dp else 64.dp).padding(end = 4.dp),
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+                .heightIn(min = if (compact) 48.dp else 64.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onCheck != null) {
-                Spacer(Modifier.width(4.dp))
-                CheckOffBox(intention.title, !checking, onCheck = onCheck)
-            }
+            if (onCheck != null) CheckOffBox(intention.title, !checking, onCheck = onCheck)
             Column(
                 Modifier.weight(1f).clickable(onClick = onOpen)
                     .semantics {
@@ -436,11 +524,11 @@ private fun IntentionListRow(
                             true
                         })
                     }
-                    .padding(start = if (onCheck != null) 0.dp else 16.dp, top = if (compact) 8.dp else 12.dp,
+                    .padding(start = 0.dp, top = if (compact) 8.dp else 12.dp,
                         end = 8.dp, bottom = if (compact) 8.dp else 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(intention.title, style = MaterialTheme.typography.titleMedium)
+                Text(intention.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (summary != null) {
                     val recentLabel = if (summary.lastMillis != null) {
                         stringResource(R.string.intentions_list_last_activity, summary.lastLabel)
@@ -477,9 +565,9 @@ private fun IntentionListRow(
             val active = intention.status == IntentionStatus.ACTIVE
             if (active && onPlay != null) {
                 val startLabel = stringResource(R.string.quick_play_for, intention.title)
-                IconButton(onClick = onPlay, modifier = Modifier.semantics { contentDescription = startLabel }) {
-                    Box(Modifier.size(36.dp).background(colors.primaryContainer, RoundedCornerShape(12.dp)),
-                        contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLAY, colors.primary, 18) }
+                IconButton(onClick = onPlay, modifier = Modifier.size(48.dp).semantics { contentDescription = startLabel }) {
+                    Box(Modifier.size(36.dp).background(colors.primaryContainer, CircleShape),
+                        contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLAY, colors.onPrimaryContainer, 16) }
                 }
             }
             val canAdd = todayIds != null && active && intention.id !in todayIds
@@ -532,7 +620,7 @@ private fun IntentionViewOptions(
     } else stringResource(R.string.intentions_list_options)
     Box {
         IntentionFilterChip(
-            selected = appliedFilters > 0 || sort != IntentionSort.CREATED_AT,
+            selected = appliedFilters > 0 || sort != IntentionSort.DISTANCE,
             onClick = { expanded = true },
             label = label,
         )
@@ -656,9 +744,11 @@ internal fun filterIntentions(
 }
 
 internal enum class IntentionSort(@param:StringRes val label: Int) {
+    DISTANCE(R.string.intentions_list_distance),
     RECENT_ACTIVITY(R.string.intentions_list_recent_activity),
     OLDEST_ACTIVITY(R.string.intentions_list_oldest_activity),
     CREATED_AT(R.string.intentions_list_created_at),
+    NAME(R.string.intentions_list_name),
 }
 
 internal fun sortIntentions(
@@ -668,12 +758,15 @@ internal fun sortIntentions(
 ): List<Intention> {
     val newestFirst = compareByDescending<Intention> { it.createdAtMillis }.thenByDescending { it.id }
     val order = when (sort) {
-        IntentionSort.RECENT_ACTIVITY -> compareByDescending<Intention> { summaries[it.id]?.lastMillis }
+        // Grouping happens in the list; as a flat order, distance reads like recent activity.
+        IntentionSort.DISTANCE, IntentionSort.RECENT_ACTIVITY -> compareByDescending<Intention> { summaries[it.id]?.lastMillis }
             .then(newestFirst)
         IntentionSort.OLDEST_ACTIVITY -> compareBy<Intention> { summaries[it.id]?.lastMillis == null }
             .thenBy { summaries[it.id]?.lastMillis }
             .then(newestFirst)
         IntentionSort.CREATED_AT -> newestFirst
+        IntentionSort.NAME -> compareBy<Intention, String>(java.text.Collator.getInstance(Locale.TAIWAN)) { it.title }
+            .then(newestFirst)
     }
     return intentions.sortedWith(order)
 }

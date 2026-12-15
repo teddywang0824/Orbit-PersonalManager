@@ -106,6 +106,13 @@ internal fun IntentionScreen(
         val result = snack.showSnackbar(checkedText!!, undo, duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) manager.undoQuickComplete(item) else manager.clearQuickCompleted()
     }
+    val edited by logModel.undo.collectAsStateWithLifecycle()
+    val editedText = stringResource(R.string.tree_saved)
+    LaunchedEffect(edited) {
+        if (edited == null) return@LaunchedEffect
+        val result = snack.showSnackbar(editedText, undo, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) logModel.undoInlineEdit() else logModel.clearUndo()
+    }
     // Settings sub-pages: null is the main list. Back returns one level at a time.
     var settingsPage by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(settings) { if (!settings) settingsPage = null }
@@ -152,7 +159,8 @@ internal fun IntentionScreen(
                                         oneOffIds, manager::quickComplete, change.busy,
                                         onAdd = { changeMembership(it, true) },
                                         onPlay = play,
-                                        onLog = { logModel.log(it, today.date) })
+                                        onLog = { logModel.log(it, today.date) },
+                                        today = today.date)
                                 }
                             }
                             OrbitPage.ACTIVITY -> when {
@@ -364,9 +372,11 @@ private fun TodayPage(
         if (state.readFailed) item { ReadError(R.string.intention_read_failed, manager::retryRead) }
         if (!state.readFailed && !today.readFailed && today.days != null && recent.isNotEmpty()) {
             item {
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SectionHeading(R.string.recent_title, Modifier.weight(1f))
-                    TextButton(onClick = browse) { Text(stringResource(R.string.see_all)) }
+                Box(Modifier.fillMaxWidth()) {
+                    SectionHeader(stringResource(R.string.recent_title))
+                    TextButton(onClick = browse, Modifier.align(Alignment.BottomEnd).padding(bottom = 2.dp)) {
+                        Text(stringResource(R.string.see_all))
+                    }
                 }
             }
             items(recent, key = { "recent-${it.id}" }) { item ->
@@ -428,19 +438,19 @@ private fun RecentRow(item: Intention, busy: Boolean, open: () -> Unit, membersh
     val colors = MaterialTheme.colorScheme
     val label = stringResource(R.string.today_add)
     val action = stringResource(R.string.today_membership_action, label, item.title)
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = open)
-        .padding(start = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 64.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.title, style = MaterialTheme.typography.bodyLarge,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
             val subtitle = item.description.ifBlank { item.tags.joinToString(" · ") }
                 .ifBlank { stringResource(R.string.short_created, item.created(ShortDate)) }
-            Text(subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+            Text(subtitle, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconButton(onClick = membership, enabled = !busy, modifier = Modifier.semantics { contentDescription = action }) {
-            Box(Modifier.size(38.dp).background(colors.primaryContainer, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLUS, colors.primary, 18) }
+        IconButton(onClick = membership, enabled = !busy, modifier = Modifier.size(48.dp).semantics { contentDescription = action }) {
+            Box(Modifier.size(36.dp).background(colors.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLUS, colors.onPrimaryContainer, 16) }
         }
     }
 }
@@ -512,11 +522,13 @@ private fun DetailPage(
                     if (day != null) SecondaryText(R.string.remove_hint)
                 }
                 if (item.description.isNotBlank()) Panel { Text(item.description) }
-                if (summary != null && summary.week.isNotEmpty()) WeekEffort(summary.week)
+                if (state.activitiesLoaded && !state.activitiesFailed) {
+                    val own = remember(state.sessions, id) { state.sessions.filter { it.intentionId == id } }
+                    val dots = remember(own, today.date) { recentDots(own, today.date ?: java.time.LocalDate.now()) }
+                    RecentDots(dots)
+                }
                 if (state.activitiesFailed) ReadError(R.string.activity_read_error, manager::observeActivities)
-                else if (state.activitiesLoaded) SessionHistory(
-                    state.sessions.filter { it.intentionId == id }, null, logModel::edit,
-                )
+                else if (state.activitiesLoaded) ActivityTree(state.sessions.filter { it.intentionId == id }, logModel)
                 DecisionHistory(id, today.date, manager)
                 if (change.failed && !change.details && change.policy == null) StatusMessage(R.string.management_failed)
                 if (item.relatedIds.isNotEmpty()) {

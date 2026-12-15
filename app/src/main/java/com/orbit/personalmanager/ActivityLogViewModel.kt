@@ -34,6 +34,8 @@ internal data class ActivityEditorState(
     val saving: Boolean = false,
     val issue: ActivityInputIssue? = null,
     val writeFailed: Boolean = false,
+    /** Edited in place on the item's time tree instead of the bottom sheet (ADR 0012 §10). */
+    val inline: Boolean = false,
 )
 
 class ActivityLogViewModel(application: Application) : AndroidViewModel(application) {
@@ -61,6 +63,41 @@ class ActivityLogViewModel(application: Application) : AndroidViewModel(applicat
             zone = ZoneId.of(session.zoneId),
             draft = ActivityDraft.from(session),
         )
+    }
+
+    /** Same draft and save path as [edit]; only the surface differs. */
+    fun editInline(session: ActivitySession) {
+        if (mutableEditor.value?.saving == true) return
+        mutableEditor.value = ActivityEditorState(
+            id = session.id,
+            original = session,
+            zone = ZoneId.of(session.zoneId),
+            draft = ActivityDraft.from(session),
+            inline = true,
+        )
+    }
+
+    private val mutableUndo = MutableStateFlow<ActivitySession?>(null)
+
+    /** The record as it was before the last in-place save, offered for undo until the snackbar goes away. */
+    internal val undo = mutableUndo.asStateFlow()
+
+    internal fun undoInlineEdit() {
+        val previous = mutableUndo.value ?: return
+        mutableUndo.value = null
+        viewModelScope.launch {
+            try {
+                if (db.activities().update(previous) == 1) refreshOrbitSurfaces(getApplication())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // The edited record stays; nothing is lost.
+            }
+        }
+    }
+
+    internal fun clearUndo() {
+        mutableUndo.value = null
     }
 
     internal fun change(draft: ActivityDraft) {
@@ -106,6 +143,7 @@ class ActivityLogViewModel(application: Application) : AndroidViewModel(applicat
                 }
             } else dao.update(record) == 1
             if (!written) mutableEditor.value = editing.copy(writeFailed = true)
+            else if (editing.inline && editing.original != null) mutableUndo.value = editing.original
             written
         }
     }

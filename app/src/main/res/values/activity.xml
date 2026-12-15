@@ -60,4 +60,21 @@
     <string name="activity_duration_mismatch">輸入時長與起訖不一致，請修正其中一項</string>
     <string name="activity_progress_invalid">請依關聯事項的進度設定輸入有效數字</string>
     <string name="activity_write_failed">無法更新活動紀錄，請再試一次</string>
+    <string name="tree_date">日期</string>
+    <string name="tree_duration">時長（分）</string>
+    <string name="tree_note">備註</string>
+    <string name="tree_title">活動紀錄</string>
+    <string name="tree_count">%1$d 筆</string>
+    <string name="tree_no_records">還沒有活動紀錄。</string>
+    <string name="tree_no_note">沒有備註</string>
+    <string name="tree_month">%1$d 年 %2$d 月</string>
+    <string name="tree_more">顯示更多紀錄</string>
+    <string name="tree_edit">編輯</string>
+    <string name="tree_save">儲存</string>
+    <string name="tree_cancel">取消</string>
+    <string name="tree_general">一般活動</string>
+    <string name="tree_timing_hint">改時長會移除這筆的開始與結束時間。</string>
+    <string name="tree_saved">已更新活動紀錄</string>
+    <string name="tree_expand">展開</string>
+    <string name="tree_collapse">收合</string>
 </resources>

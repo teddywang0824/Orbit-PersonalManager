@@ -125,7 +125,7 @@ internal fun DailyRow(
                         OrbitIcon(Symbol.MORE, colors.onSurfaceVariant, 20)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        if (!isDetail) DropdownMenuItem(text = { Text(stringResource(R.string.log_activity_short)) },
+                        if (!isDetail) DropdownMenuItem(text = { Text(stringResource(R.string.log_general)) },
                             onClick = { menu = false; logModel.log(item, today.date) })
                         if (!isDetail) DropdownMenuItem(text = { Text(stringResource(R.string.timer_options)) },
                             onClick = { menu = false; timer(item) })
@@ -199,62 +199,6 @@ internal fun durationText(seconds: Long?): String = when {
     seconds < 60 -> "$seconds 秒"
     seconds % 60 == 0L -> "${seconds / 60} 分"
     else -> "${seconds / 60} 分 ${seconds % 60} 秒"
-}
-
-@Composable
-internal fun SessionHistory(sessions: List<ActivitySession>, date: LocalDate?, edit: (ActivitySession) -> Unit,
-    log: (() -> Unit)? = null,
-) {
-    val records = remember(sessions, date) {
-        sessions.mapNotNull { session ->
-            if (date == null) session to session.durationSeconds
-            else session.dailySeconds().let { if (date in it) session to it[date] else null }
-        }.sortedWith(compareByDescending<Pair<ActivitySession, Long?>> { it.first.occurredAtMillis() }
-            .thenByDescending { it.first.createdAt })
-    }
-    val known = records.mapNotNull { it.second }
-    val unknown = records.size - known.size
-    val heading = if (date == null) "活動紀錄" else "今日活動"
-    var count by rememberSaveable(date) { mutableIntStateOf(3) }
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (records.isEmpty()) heading else "$heading · ${records.size} 筆",
-                Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            if (log != null) TextButton(onClick = log) { Text(stringResource(R.string.log_general)) }
-        }
-        if (records.isEmpty()) {
-            Text(stringResource(R.string.no_activity_yet), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            return@Column
-        }
-        Text(listOfNotNull(known.takeIf { it.isNotEmpty() }?.let { "已知時長合計 ${durationText(it.sum())}" },
-            if (unknown > 0) "時長未知 $unknown 筆" else null).joinToString(" · "),
-            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        val overlaps = remember(records) {
-            if (date != null) activitiesOverlapOn(date, records.map { it.first })
-            else {
-                val spans = records.flatMap { it.first.recordedIntervals() }.sortedBy { it.first }
-                spans.zipWithNext().any { (previous, next) -> previous.second > next.first }
-            }
-        }
-        if (overlaps) Text(androidx.compose.ui.res.stringResource(R.string.activity_overlap),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        records.take(count).forEach { (session, seconds) ->
-            Row(Modifier.fillMaxWidth().clickable { edit(session) }.padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(session.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val subtitle = listOfNotNull(if (date == null) session.localDate else null,
-                        session.progress?.let { it + session.unit.orEmpty() }, session.note.ifBlank { null })
-                    if (subtitle.isNotEmpty()) Text(subtitle.joinToString(" · "), maxLines = 2,
-                        overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(durationText(seconds), style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        if (records.size > count) TextButton(onClick = { count += 10 }) { Text("顯示更多紀錄") }
-    }
 }
 
 /** Uses the full text unless it would be cut off, then the short form with the same facts (ADR 0012). */

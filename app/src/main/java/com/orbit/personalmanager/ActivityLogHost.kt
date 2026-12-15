@@ -72,6 +72,7 @@ internal fun ActivityLogHost(
 ) {
     val state by model.editor.collectAsStateWithLifecycle()
     val editor = state ?: return
+    if (editor.inline) return
     key(editor.id) { ActivityLogSheet(editor, intentions, sessions, model) }
 }
 
@@ -503,7 +504,7 @@ private fun ActivityFormHint(@StringRes label: Int) {
 }
 
 @StringRes
-private fun ActivityInputIssue.message(): Int = when (this) {
+internal fun ActivityInputIssue.message(): Int = when (this) {
     ActivityInputIssue.TITLE -> R.string.activity_name_required
     ActivityInputIssue.DATE -> R.string.activity_date_invalid
     ActivityInputIssue.DURATION -> R.string.activity_duration_invalid
