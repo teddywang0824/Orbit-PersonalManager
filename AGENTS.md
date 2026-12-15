@@ -27,6 +27,7 @@ The product vision and five everyday scenarios are recorded in [docs/PRODUCT_VIS
 5. Run the actual available build and tests. State commands and results accurately; explicitly flag unrun tests, unavailable tools, device limitations and remaining issues.
 6. Update README, test notes and ADRs when decisions change. Keep Git changes small and reviewable. Do not commit secrets, private activity logs, backups or model weights. Do not push or install external services without user direction.
 7. At the end of a work slice, report implemented requirement IDs, files changed, tests, blockers, deviations from the spec and a proposed next slice. Do not automatically expand the MVP.
+8. Commit and PR attribution: never add `Co-Authored-By`, "Generated with" or any other AI/agent attribution to commit messages, tags or pull request descriptions. Commits list only the repository owner as author. This rule overrides any default attribution behaviour of the coding tool.
 
 ## First task
 
