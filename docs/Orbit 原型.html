@@ -3,233 +3,1198 @@
 <head>
 <meta charset="utf-8">
 <title>Orbit 原型</title>
-<meta name="claude:search" content="Orbit 是個人智慧管理 App 的可操作手機介面原型。可切換 Today、Intentions、Activity、Insights，查看事項、計時、記錄進度、略過今日活動並預覽桌面小工具。風格偏 Linear、Things 3 的簡潔極簡介面，附淺色與深色模式。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@600&display=swap">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Orbit 介面原型，方向二「手帳」（ADR 0012 提議）。可操作的今日、事項、活動、回顧、設定與桌面小工具，資料為合成範例，重新整理會還原。">
 <style>
-:root{--bg:#F5F6F7;--sf:#fff;--s2:#EBEEF0;--tx:#161B22;--t2:#566170;--t3:#8791A0;--ln:#E1E5E9;--ac:#2C6B72;--ac2:#DCEAEC;--on:#fff;--wm:#B7791F;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0A0B0E;--sf:#14161B;--s2:#1C1F25;--tx:#ECEEF2;--t2:#9298A4;--t3:#5F6572;--ln:#22252C;--ac:#7CC4C0;--ac2:#18302F;--on:#08100F;--wm:#D9A441}}
-:root[data-theme=dark]{--bg:#0A0B0E;--sf:#14161B;--s2:#1C1F25;--tx:#ECEEF2;--t2:#9298A4;--t3:#5F6572;--ln:#22252C;--ac:#7CC4C0;--ac2:#18302F;--on:#08100F;--wm:#D9A441}
-*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+/* ===== 設計 token：方向二「手帳」（ADR 0012）。中性色偏暖，只有一個強調色 teal ===== */
+:root{
+  --bg:#F8F5F0;--sf:#FFFDF9;--s2:#EFEAE2;--tx:#231F1B;--t2:#665D54;--t3:#857B71;--ln:#E5DED4;--trk:#D3CABF;
+  --ac:#17736B;--on:#FFFFFF;--ac2:#DCEDE8;--onac2:#105C55;--err:#B3261E;
+  --inv:#2E2925;--oninv:#F5F0EA;--iac:#8FD5CB;--scrim:rgba(35,31,27,.36);
+  /* 間距只用 4 的倍數 */
+  --s1:4px;--s2x:8px;--s3:12px;--s4:16px;--s6:24px;--s8:32px;
+  /* 圓角只有三種：容器 16、內層 12、全圓 */
+  --r-c:16px;--r-i:12px;--r-f:999px;
+  --w:360px;
+  /* 動態：只用來說明狀態改變 */
+  --e:cubic-bezier(.2,.8,.2,1);--d1:160ms;--d2:240ms;--d3:360ms;
+  --serif:"Noto Serif TC","Source Han Serif TC","Songti TC",serif;
+}
+:root[data-theme=dark]{
+  --bg:#161412;--sf:#201D1A;--s2:#2A2622;--tx:#EEE8E0;--t2:#A89E94;--t3:#857B71;--ln:#2E2A26;--trk:#4A433D;
+  --ac:#6FCABF;--on:#08201D;--ac2:#1E3532;--onac2:#9EDDD4;--err:#F2B8B5;
+  --inv:#EEE8E0;--oninv:#231F1B;--iac:#17736B;--scrim:rgba(0,0,0,.56);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{background:var(--s2);color:var(--tx);font:15px/1.45 "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;display:grid;place-items:center}
-button,input,select{font:inherit;color:inherit}
+body{background:#D9D2C8;color:var(--tx);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  font-size:16px;line-height:24px;font-weight:400;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 0}
+:root[data-theme=dark] body{background:#302B27}
+button,input,select,textarea{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer}
-.phone{position:relative;width:min(100vw,400px);height:min(100%,820px);background:var(--bg);display:flex;flex-direction:column;overflow:hidden;border-radius:clamp(0px,(100vw - 400px)*99,28px);box-shadow:0 10px 40px #0003}
-.scr{flex:1;overflow-y:auto;padding:14px 18px 96px;scrollbar-width:none}
-.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.hd h1{font-size:19px;font-weight:600;letter-spacing:.01em}
-.sub{color:var(--t3);font-size:12.5px}
-.ic{width:22px;height:22px;flex:none}.sm{width:16px;height:16px}
-.sec{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 6px;color:var(--t2);font-size:13px;font-weight:500}
-.card{background:var(--sf);border:1px solid var(--ln);border-radius:14px}
-.row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--ln)}.row:last-child{border:0}
+button:disabled{cursor:default}
+
+/* ===== 字級（Material3）：字重只有 400／500／600。標題與摘要數字用襯線 ===== */
+.hm{font-family:var(--serif);font-size:28px;line-height:36px;font-weight:600}  /* headlineMedium：主分頁標題 */
+.tl{font-family:var(--serif);font-size:22px;line-height:28px;font-weight:600}  /* titleLarge：子頁標題、時段標題 */
+.tm{font-size:16px;line-height:24px;font-weight:500}   /* titleMedium：面板標題 */
+.ts{font-size:14px;line-height:20px;font-weight:500}   /* titleSmall：面板內小標 */
+.bl{font-size:16px;line-height:24px;font-weight:400}   /* bodyLarge：列標題、頁首句子 */
+.bm{font-size:14px;line-height:20px;font-weight:400}   /* bodyMedium：次要文字 */
+.bs{font-size:12px;line-height:16px;font-weight:400}   /* bodySmall：說明 */
+.lm{font-size:12px;line-height:16px;font-weight:500}   /* labelMedium：圖表標籤 */
+.ll{font-size:14px;line-height:20px;font-weight:500}   /* labelLarge：按鈕 */
+.hs{font-family:var(--serif);font-size:24px;line-height:32px;font-weight:600}  /* headlineSmall：句中數字 */
+.dl{font-family:var(--serif);font-size:36px;line-height:44px;font-weight:600}  /* displaySmall：摘要數字 */
+.dm{font-size:45px;line-height:52px;font-weight:400}   /* displayMedium：計時 */
+.c2{color:var(--t2)}.c3{color:var(--t3)}.cac{color:var(--ac)}.cerr{color:var(--err)}
+.num{font-variant-numeric:tabular-nums}
+
+/* ===== 原型外框（不屬於 App） ===== */
+.proto{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;font-size:12px;line-height:16px;color:#2E2925;max-width:760px;padding:0 12px}
+:root[data-theme=dark] .proto{color:#E2DBD2}
+.proto b{font-weight:500}
+.proto button{padding:4px 12px;border-radius:var(--r-f);border:1px solid currentColor;opacity:.7}
+.proto button.on{opacity:1;background:#2E2925;color:#fff;border-color:#2E2925}
+:root[data-theme=dark] .proto button.on{background:#E2DBD2;color:#161412;border-color:#E2DBD2}
+.phone{position:relative;width:var(--w);height:780px;max-height:calc(100vh - 80px);background:var(--bg);overflow:hidden;
+  border-radius:24px;box-shadow:0 4px 24px rgba(0,0,0,.18);display:flex;flex-direction:column;flex:none}
+
+/* ===== 版面：不用卡片，靠留白與細分隔線 ===== */
+.scr{flex:1;overflow-y:auto;padding:var(--s6) var(--s4) 112px;scrollbar-width:none}
+.scr::-webkit-scrollbar{display:none}
+.top{display:flex;align-items:flex-start;gap:var(--s3);min-height:48px;margin-bottom:var(--s2x)}
+.top .grow{min-width:0}
+.top .ib{margin-top:-4px}
 .grow{flex:1;min-width:0}
-.nm{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mt{font-size:12.5px;color:var(--t2)}
-.bar{height:3px;background:var(--s2);border-radius:2px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac);border-radius:2px;transition:width .5s}
-.pl{width:38px;height:38px;border-radius:12px;background:var(--ac2);color:var(--ac);display:grid;place-items:center;flex:none;transition:transform .15s}
-.pl:active,.btn:active,.fab:active{transform:scale(.94)}
-.lk{font-size:12.5px;color:var(--t2);padding:6px 10px 2px 0}
-.lk b{font-weight:500;color:var(--ac)}
-.btn{padding:10px 16px;border-radius:12px;background:var(--ac);color:var(--on);font-weight:500;transition:transform .15s}
-.btn.g{background:var(--s2);color:var(--tx)}
-.chip{padding:6px 12px;border-radius:99px;background:var(--s2);color:var(--t2);font-size:13px;white-space:nowrap;flex:none}
-.chip.on{background:var(--ac2);color:var(--ac)}
-.chips{display:flex;gap:8px;overflow-x:auto;margin:10px 0;scrollbar-width:none}
-.tag{font-size:11.5px;color:var(--t3);border:1px solid var(--ln);padding:0 6px;border-radius:6px}
-nav{position:relative;overflow:hidden;display:flex;gap:2px;background:var(--sf);border:1px solid var(--ln);border-radius:28px;padding:5px;box-shadow:0 10px 28px #0005}nav:before{content:"";position:absolute;top:5px;left:5px;width:50px;height:44px;border-radius:22px;background:color-mix(in srgb,var(--tx) 12%,var(--sf));transform:translateX(calc(var(--i,0)*52px));transition:transform .32s cubic-bezier(.3,.8,.3,1)}
-.dock{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;display:flex;align-items:center;gap:10px;z-index:10}
-.fade{position:absolute;left:0;right:0;bottom:0;height:96px;background:linear-gradient(transparent,var(--bg) 65%);pointer-events:none;z-index:9}
-.cap2{width:56px;height:56px;border-radius:50%;background:var(--sf);color:var(--tx);border:1px solid var(--ln);display:grid;place-items:center;box-shadow:0 8px 24px #0004;flex:none;transition:transform .15s}.cap2:active{transform:scale(.92)}
-.card:has(.row){background:transparent;border:0;border-radius:0}.row{border-bottom:0;padding:11px 8px;border-radius:12px}.row:active{background:var(--s2)}
-.pb{display:flex;background:var(--s2);border-radius:99px;padding:2px}.pb button{width:40px;height:36px;display:grid;place-items:center;border-radius:99px;color:var(--t2)}
-.swr{position:relative;overflow:hidden;border-radius:14px}.swa{position:absolute;left:0;top:4px;bottom:4px;width:132px;border-radius:14px;background:var(--ac);color:var(--on);display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:500}.sw{background:var(--bg);position:relative;touch-action:pan-y;user-select:none}
-.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ac);margin-right:8px;vertical-align:1px}
-nav button{position:relative;flex:none;width:50px;height:44px;display:grid;place-items:center;border-radius:22px;color:var(--t3);transition:color .2s}nav button span{display:none}
-nav .on{color:var(--tx)}
-.fab{position:absolute;right:18px;bottom:78px;width:48px;height:48px;border-radius:15px;background:var(--ac);color:var(--on);display:grid;place-items:center;box-shadow:0 6px 18px #0003;transition:transform .2s,opacity .2s}.fab.fh{transform:translateY(80px) scale(.8);opacity:0;pointer-events:none}
-.shade{position:absolute;inset:0;background:#0007;z-index:20}.shade.an{animation:f .2s}.sheet.an{animation:u .25s ease-out}
-.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--sf);border-radius:22px 22px 0 0;padding:10px 18px 22px;z-index:21;max-height:85%;overflow:auto}
-.sheet:before{content:"";display:block;width:36px;height:4px;border-radius:2px;background:var(--ln);margin:0 auto 14px}
-.sheet h2{font-size:16px;font-weight:600;margin-bottom:4px}
-@keyframes u{from{transform:translateY(100%)}}@keyframes f{from{opacity:0}}
-.inp{width:100%;padding:12px;border-radius:12px;border:1px solid var(--ln);background:var(--bg);margin:6px 0;outline:0}.inp:focus{border-color:var(--ac)}
-.lb{font-size:12.5px;color:var(--t2);margin-top:10px;display:block}
-.tm{position:absolute;inset:0;background:var(--bg);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;animation:f .25s}
-.big{font-size:60px;font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:.02em}
-.toast{position:absolute;left:50%;bottom:90px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:9px 16px;border-radius:99px;font-size:13px;z-index:40;white-space:nowrap;animation:f .2s}
-.cols{display:flex;align-items:flex-end;gap:8px;height:90px;margin-top:10px}.cols div{flex:1;text-align:center;font-size:11px;color:var(--t3);display:flex;flex-direction:column;justify-content:flex-end;height:100%}.cols i{display:block;background:var(--ac);border-radius:4px 4px 0 0;opacity:.85;margin-bottom:4px;min-height:2px}
-.tg{width:42px;height:24px;border-radius:12px;background:var(--s2);position:relative;flex:none;transition:.2s}.tg:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--t3);transition:.2s}.tg.on{background:var(--ac2)}.tg.on:after{left:21px;background:var(--ac)}
-.sg{display:flex;background:var(--s2);border-radius:10px;padding:3px;gap:2px}.sg button{flex:1;padding:6px;border-radius:8px;font-size:13px;color:var(--t2)}.sg .on{background:var(--sf);color:var(--tx);box-shadow:0 1px 3px #0002}
-.wg{background:var(--sf);border:1px solid var(--ln);border-radius:24px;padding:14px;margin-bottom:12px}
-.ds{border-top:1px dashed var(--ln)}
+/* 區段標題：襯線、下方一條分隔線，各段一致 */
+.sec{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s2x);padding:var(--s8) 0 var(--s2x);border-bottom:1px solid var(--ln)}
+.sec.first{padding-top:var(--s4)}
+.sec .ts,.sec .st{font-family:var(--serif);font-size:16px;line-height:24px;font-weight:600}
+.sec .bs{color:var(--t2)}
+.sec.plain{border-bottom:0}
+.hint{color:var(--t2);padding:var(--s3) 0}
+.ib{width:40px;height:40px;border-radius:var(--r-f);display:grid;place-items:center;color:var(--t2);flex:none}
+.ib:active{background:var(--s2)}
+.ib.play{color:var(--ac)}
+.ib.play:active{background:var(--ac2)}
+.ib:disabled{color:var(--trk)}
+.ic{width:24px;height:24px;flex:none}.ic.s20{width:20px;height:20px}.ic.s16{width:16px;height:16px}
+/* 共用列元件 OrbitRow：標題、一行次要文字、右側最多一個主要動作 */
+.row{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) 0;border-bottom:1px solid var(--ln);min-height:64px;position:relative;background:var(--bg)}
+.row .ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta.wrap{white-space:normal}
+.row.tap{cursor:pointer}
+.row.ended .ttl{color:var(--t2)}
+/* 今日已達成：像待辦清單一樣劃掉。剛完成的那一列，線從左畫到右 */
+.row.struck .ttl{display:inline-block;max-width:100%;vertical-align:top;color:var(--t2);background:linear-gradient(var(--t2),var(--t2)) 0 55%/100% 1px no-repeat}
+.row.struck.fx .ttl{animation:strike var(--d3) var(--e) .12s backwards}
+@keyframes strike{from{background-size:0 1px}}
+.row.skipped .ttl{color:var(--t2)}
+.trk-btn{display:block;width:100%;text-align:left;padding:var(--s2x) 0;margin-top:var(--s2x);border-radius:var(--r-i)}
+.row.ended .lead{color:var(--t2)}
+.bar{height:4px;border-radius:var(--r-f);background:var(--s2);margin-top:var(--s2x);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac);border-radius:var(--r-f);transform-origin:left;transition:width var(--d3) var(--e)}
+.tbtn{padding:var(--s2x) var(--s3);border-radius:var(--r-i);color:var(--ac);font-size:14px;line-height:20px;font-weight:500;flex:none}
+.tbtn:active{background:var(--s2)}
+.tbtn.err{color:var(--err)}
+.btn{height:44px;padding:0 var(--s6);border-radius:var(--r-f);background:var(--ac);color:var(--on);font-size:14px;line-height:20px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:var(--s2x)}
+.btn.tonal{background:transparent;color:var(--tx);border:1px solid var(--trk)}
+.btn.danger{background:var(--err);color:var(--bg)}
+.btn.full{width:100%}
+.btn:disabled{opacity:.38}
+.btns{display:flex;gap:var(--s2x);margin-top:var(--s4)}
+.btns .btn{flex:1;padding:0 var(--s4)}
+/* 勾選框：打勾時畫出勾號 */
+.cb{width:40px;height:40px;display:grid;place-items:center;flex:none;margin-left:-8px}
+.cb span{width:20px;height:20px;border:2px solid var(--t2);border-radius:4px;display:grid;place-items:center;transition:background var(--d1),border-color var(--d1)}
+.cb svg{opacity:0}
+.cb.on svg{opacity:1}
+.cb.on span{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.cb.on svg path{stroke-dasharray:24;stroke-dashoffset:24;animation:draw var(--d2) var(--e) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+/* 共用分段元件 SegmentedChoice：底線分頁，底線在選項間滑動。密度、外觀、時段、計時模式、追蹤方式都用它 */
+.seg{position:relative;display:flex;gap:var(--s1);border-bottom:1px solid var(--ln);height:44px}
+.seg button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:20px;font-weight:400;color:var(--t2);padding:0 var(--s2x);white-space:nowrap}
+.seg button.on{color:var(--tx);font-weight:600}
+.seg .u{position:absolute;bottom:-1px;height:2px;border-radius:2px;background:var(--ac);transition:left var(--d2) var(--e),width var(--d2) var(--e)}
+/* 篩選晶片 */
+.chips{display:flex;flex-wrap:wrap;gap:var(--s2x)}
+.chip{height:32px;padding:0 var(--s3);border-radius:var(--r-i);border:1px solid var(--trk);font-size:14px;line-height:20px;font-weight:500;color:var(--t2);display:inline-flex;align-items:center;gap:var(--s1)}
+.chip.on{background:var(--ac2);color:var(--onac2);border-color:var(--ac2)}
+/* 開關 */
+.sw{width:52px;height:32px;border-radius:var(--r-f);border:2px solid var(--t3);background:var(--s2);position:relative;flex:none;transition:background var(--d1),border-color var(--d1)}
+.sw:after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:var(--t3);top:6px;left:6px;transition:left var(--d1),width var(--d1),height var(--d1),top var(--d1)}
+.sw.on{background:var(--ac);border-color:var(--ac)}
+.sw.on:after{background:var(--on);width:24px;height:24px;top:2px;left:22px}
+/* 輸入 */
+.field{display:block;margin-top:var(--s4)}
+.field>span{display:block;color:var(--t2);font-size:12px;line-height:16px;margin-bottom:var(--s1)}
+.inp{width:100%;height:48px;padding:0 var(--s3);border-radius:var(--r-i);border:1px solid var(--trk);background:transparent;outline:0}
+.inp:focus{border:2px solid var(--ac);padding:0 11px}
+.search{display:flex;align-items:center;gap:var(--s2x);height:48px;padding:0 var(--s1);border-bottom:1px solid var(--trk);color:var(--t2);margin-bottom:var(--s2x)}
+.search input{flex:1;min-width:0;border:0;background:transparent;outline:0;color:var(--tx)}
+.lead{width:24px;flex:none;color:var(--t3);display:grid;place-items:center}
+
+/* 導覽列（浮動，文字分頁）與 ＋ */
+.dock{position:absolute;left:var(--s4);right:var(--s4);bottom:var(--s4);display:flex;gap:var(--s3);align-items:center;z-index:10}
+nav{position:relative;flex:1;display:flex;height:56px;padding:0 var(--s2x);background:var(--sf);border:1px solid var(--ln);border-radius:var(--r-f);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+nav .ind{position:absolute;bottom:10px;width:16px;height:2px;border-radius:2px;background:var(--ac);transition:left var(--d2) var(--e)}
+nav button{position:relative;flex:1;height:100%;font-size:14px;line-height:20px;color:var(--t2)}
+nav button.on{color:var(--tx);font-weight:600}
+.fab{width:56px;height:56px;border-radius:var(--r-f);background:var(--tx);color:var(--bg);display:grid;place-items:center;flex:none;transition:transform var(--d1) var(--e)}
+.fab:active{transform:scale(.94)}
+.fade{position:absolute;left:0;right:0;bottom:0;height:96px;background:linear-gradient(transparent,var(--bg) 60%);pointer-events:none;z-index:9}
+
+/* 底部面板、選單、提示列 */
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:20}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow-y:auto;scrollbar-width:none;background:var(--sf);border-radius:var(--r-c) var(--r-c) 0 0;padding:var(--s3) var(--s4) var(--s6);z-index:21}
+.sheet:before{content:"";display:block;width:32px;height:4px;border-radius:var(--r-f);background:var(--t3);opacity:.5;margin:0 auto var(--s4)}
+.sheet .row{background:var(--sf)}
+.sheet .sh{margin-bottom:var(--s1)}
+.sheet .grp{margin-top:var(--s6)}
+.sheet .grp>.ts{color:var(--t2);margin-bottom:var(--s2x)}
+.sheet .seg{height:40px}
+.an .scrim{animation:fi var(--d2)}.an .sheet{animation:su var(--d2) var(--e)}
+@keyframes fi{from{opacity:0}}@keyframes su{from{transform:translateY(100%)}}
+.menu{position:absolute;z-index:31;min-width:168px;background:var(--sf);border:1px solid var(--ln);border-radius:var(--r-i);box-shadow:0 2px 8px rgba(0,0,0,.12);padding:var(--s2x) 0;animation:pop var(--d1) var(--e);transform-origin:top right}
+@keyframes pop{from{opacity:0;transform:scale(.92)}}
+:root[data-theme=dark] .menu{background:var(--s2)}
+.menu button{display:block;width:100%;text-align:left;padding:var(--s3) var(--s4);font-size:14px;line-height:20px}
+.menu button:active{background:var(--s2)}
+.menu button.err{color:var(--err)}
+.menuveil{position:absolute;inset:0;z-index:30}
+.snack{position:absolute;left:var(--s4);right:var(--s4);bottom:88px;z-index:40;background:var(--inv);color:var(--oninv);border-radius:var(--r-i);padding:var(--s1) var(--s2x) var(--s1) var(--s4);min-height:48px;display:flex;align-items:center;gap:var(--s2x);animation:sn var(--d2) var(--e)}
+@keyframes sn{from{opacity:0;transform:translateY(16px)}}
+.snack .tbtn{color:var(--iac)}
+.radio{display:flex;align-items:center;gap:var(--s3);width:100%;text-align:left;padding:var(--s3) 0;min-height:48px}
+.radio i{width:20px;height:20px;border-radius:50%;border:2px solid var(--t2);flex:none;display:grid;place-items:center}
+.radio.on i{border-color:var(--ac)}
+.radio.on i:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--ac)}
+
+/* 滑動略過；列離開清單時先收合，說明它去了哪裡 */
+.swr{position:relative;overflow:hidden}
+.swa{position:absolute;inset:0;display:flex;align-items:center;gap:var(--s2x);padding-left:var(--s4);background:var(--ac2);color:var(--onac2);font-size:14px;line-height:20px;font-weight:500}
+.drag{touch-action:pan-y;user-select:none}
+.leaving{overflow:hidden;transition:height var(--d2) var(--e),opacity var(--d1),transform var(--d2) var(--e)}
+.entering{animation:en var(--d3) var(--e)}
+@keyframes en{from{opacity:0;transform:translateY(-8px)}}
+.coll{display:grid;grid-template-rows:0fr;transition:grid-template-rows var(--d2) var(--e)}
+.coll.open{grid-template-rows:1fr}
+.coll>div{overflow:hidden}
+.chev{transition:transform var(--d2) var(--e)}
+.chev.up{transform:rotate(180deg)}
+
+/* ===== 圖：都帶資訊，沒有裝飾圖形 ===== */
+/* 軌跡：一天從「每天開始於」到隔天同一時刻，標出實際記下的時段 */
+.track{position:relative;height:20px}
+.track .base{position:absolute;left:0;right:0;top:9px;height:2px;border-radius:2px;background:var(--ln)}
+.track .past{position:absolute;left:0;top:9px;height:2px;border-radius:2px;background:var(--trk)}
+.track .seg-a{position:absolute;top:5px;height:10px;min-width:10px;border-radius:5px;background:var(--ac);transform-origin:left}
+.seg-a.fx,.fx .days .seg-a{animation:gx var(--d3) var(--e) backwards}
+@keyframes gx{from{transform:scaleX(0)}}
+.track .unk{position:absolute;top:4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid var(--t2);background:var(--bg)}
+.track .now{position:absolute;top:0;width:2px;height:20px;margin-left:-1px;border-radius:1px;background:var(--tx);transition:left 1s linear}
+.track.sm{height:12px}.track.sm .base,.track.sm .past{top:5px}.track.sm .seg-a{top:2px;height:8px;min-width:8px;border-radius:4px}.track.sm .unk{top:1px;width:10px;height:10px;margin-left:-5px}
+.taxis{display:flex;justify-content:space-between;padding-top:var(--s1);color:var(--t2)}
+/* 週的日軌道 */
+.days{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s4)}
+.days button{display:flex;align-items:center;gap:var(--s3);height:28px;width:100%;border-radius:var(--r-i);text-align:left}
+.days button .dlab{width:64px;flex:none;color:var(--t2)}
+.days button .dval{width:72px;flex:none;text-align:right;color:var(--t2);white-space:nowrap}
+.days button.sel .dlab,.days button.sel .dval{color:var(--tx);font-weight:500}
+.days button.fut{cursor:default;opacity:.5}
+/* 長條：月按週、年按月 */
+.chart{display:flex;align-items:flex-end;gap:var(--s2x);height:128px;padding-top:var(--s4);border-bottom:1px solid var(--ln)}
+.chart button{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.chart button i{display:block;width:100%;max-width:32px;background:var(--ac);border-radius:4px 4px 0 0;transform-origin:bottom}
+.fx .chart button i,.fx .hours i{animation:gy var(--d3) var(--e) backwards}
+@keyframes gy{from{transform:scaleY(0)}}
+.chart button.sel i{background:var(--onac2)}
+.chart button.fut{cursor:default}
+.axis{display:flex;gap:var(--s2x);padding-top:var(--s1)}
+.axis span{flex:1;min-width:0;text-align:center;color:var(--t2);white-space:nowrap;overflow:hidden}
+.axis span.sel{color:var(--tx)}
+.axis span.fut{color:var(--t3)}
+/* 一天中的時段：24 格，看出習慣在什麼時候做 */
+.hours{display:flex;align-items:flex-end;gap:2px;height:56px;border-bottom:1px solid var(--ln);margin-top:var(--s3)}
+.hours i{flex:1;background:var(--trk);border-radius:2px 2px 0 0;transform-origin:bottom}
+.hours i.hi{background:var(--ac)}
+.dist{padding:var(--s3) 0;border-bottom:1px solid var(--ln)}
+.dist .bar{margin-top:var(--s1)}
+.fx .dist .bar i{animation:gx var(--d3) var(--e) backwards}
+.period{display:flex;align-items:center;gap:var(--s1);margin-top:var(--s4)}
+.period .grow{text-align:center}
+/* 翻頁時內容從箭頭的方向滑入 */
+.slide-l{animation:sl var(--d2) var(--e)}.slide-r{animation:sr var(--d2) var(--e)}
+@keyframes sl{from{opacity:0;transform:translateX(-24px)}}@keyframes sr{from{opacity:0;transform:translateX(24px)}}
+/* 遠近軌道圖示：中心是今天，越外圈越久沒有活動 */
+.orb{width:20px;height:20px;flex:none}
+.orb circle{fill:none;stroke:var(--trk);stroke-width:1.4}
+.orb circle.c{fill:var(--t2);stroke:none}
+.orb circle.on{stroke:var(--tx)}
+.ghead{display:flex;align-items:center;gap:var(--s2x);padding:var(--s6) 0 var(--s2x);border-bottom:1px solid var(--ln)}
+.ghead .gt{font-family:var(--serif);font-size:16px;line-height:24px;font-weight:600}
+/* 事項詳情：最近八週的活動點，不是方格，沒有空格可「斷」 */
+.dots{position:relative;height:24px;margin-top:var(--s3)}
+.dots .base{position:absolute;left:0;right:0;top:11px;height:2px;background:var(--ln);border-radius:2px}
+.dots i{position:absolute;top:6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--ac);opacity:.85}
+.dots i.u{background:var(--bg);border:2px solid var(--t2)}
+
+/* 活動紀錄時間樹：一條直線串起每筆紀錄，最新在上；月份是分枝標題 */
+.tree{position:relative;margin-top:var(--s2x)}
+.tree:before{content:"";position:absolute;left:7px;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--ln)}
+.tmon{position:relative;padding:var(--s4) 0 var(--s1) var(--s8);font-family:var(--serif);font-size:14px;line-height:20px;font-weight:600;color:var(--t2)}
+.tmon:before{content:"";position:absolute;left:2px;top:22px;width:12px;height:2px;background:var(--trk)}
+.tn{position:relative;padding-left:var(--s8)}
+.tn .dot{position:absolute;left:2px;top:18px;width:12px;height:12px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 4px var(--bg);transition:transform var(--d2) var(--e)}
+.tn .dot.u{background:var(--bg);border:2px solid var(--t2)}
+.tn.open .dot{transform:scale(1.25)}
+.tn-head{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:var(--s3) 0;min-height:56px;border-radius:var(--r-i)}
+.tn-head .ttl{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-head .meta{color:var(--t2)}
+/* 展開的那一筆是唯一的卡片：暫時的編輯表面，同一時間只開一筆 */
+.tn-card{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r-c);padding:var(--s1) var(--s4) var(--s4);margin-bottom:var(--s3)}
+.tn-edit>.field:first-child{margin-top:var(--s3)}
+.tn-card .two{display:flex;gap:var(--s3)}
+.tn-card .two .field{flex:1;min-width:0}
+.note{white-space:pre-wrap;overflow-wrap:anywhere;padding-top:var(--s3)}
+.card-act{display:flex;justify-content:flex-end;gap:var(--s1);margin:var(--s2x) -12px 0 0}
+.tn-edit{display:none}
+.tn.editing .tn-edit{display:block}
+.tn.editing .tn-read{display:none}
+.ar .chev{color:var(--t3)}
+.ar.open .chev{transform:rotate(180deg)}
+.ar .tn-card{margin-top:var(--s2x)}
+.inp.area{height:auto;min-height:96px;padding:var(--s3);resize:vertical;line-height:24px}
+.inp.area:focus{padding:11px}
+
+/* 管理策略頁 */
+.grp2{margin-top:var(--s4)}
+.grp2>.ts{margin-bottom:var(--s2x)}
+.psum{margin-top:var(--s3);font-size:14px;line-height:20px;color:var(--t2)}
+.psum b{font-weight:500;color:var(--tx)}
+.lag{font-size:12px;line-height:16px;color:var(--t2);padding:2px 8px;border:1px solid var(--ln);border-radius:var(--r-f);align-self:center}
+.lag.now{border-color:transparent;background:var(--s2)}
+.sub{padding:0 0 var(--s3) var(--s4);border-bottom:1px solid var(--ln);margin-top:calc(-1 * var(--s1))}
+.two{display:flex;gap:var(--s3)}.two .field{flex:1;min-width:0}
+.days7{display:flex;justify-content:space-between;gap:var(--s1)}
+.days7 button{width:40px;height:40px;border-radius:50%;border:1px solid var(--trk);font-size:14px;line-height:20px;color:var(--t2);transition:background var(--d1),color var(--d1),border-color var(--d1)}
+.days7 button.on{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:600}
+.scr:has(.savebar){padding-bottom:0}
+.savebar{position:sticky;bottom:0;margin:var(--s8) calc(-1 * var(--s4)) 0;padding:0 var(--s4) var(--s4);background:var(--bg);border-top:1px solid var(--ln)}
+
+/* 週列（活動頁） */
+.week{display:flex;gap:var(--s1);margin-top:var(--s2x)}
+.week button{flex:1;display:flex;flex-direction:column;align-items:center;gap:var(--s1);padding:var(--s2x) 0;border-radius:var(--r-i);transition:background var(--d1)}
+.week button.on{background:var(--ac2);color:var(--onac2)}
+.week button:disabled{color:var(--t3)}
+.week .dotm{width:4px;height:4px;border-radius:50%;background:var(--ac)}
+.week .dotm.none{background:transparent}
+
+/* 詳情：上次活動用上下兩條線框出，不是卡片 */
+.last{border-top:1px solid var(--ln);border-bottom:1px solid var(--ln);padding:var(--s4) 0;margin-top:var(--s6)}
+/* 小工具預覽：桌面上的獨立表面，所以是唯一用外框容器的地方 */
+.widget{background:var(--sf);border:1px solid var(--ln);border-radius:var(--r-c);padding:var(--s3) var(--s4) var(--s3);margin-top:var(--s3)}
+.widget .wrow{display:flex;align-items:center;gap:var(--s2x);padding:var(--s2x) 0;border-top:1px solid var(--ln)}
+/* 計時：從按下的位置展開；外圈是今天的期望量 */
+.timer{position:absolute;inset:0;background:var(--bg);z-index:25;display:flex;flex-direction:column;padding:var(--s6) var(--s4) var(--s4)}
+.timer.an{animation:tx var(--d3) var(--e)}
+@keyframes tx{from{clip-path:circle(24px at var(--ox,50%) var(--oy,50%))}to{clip-path:circle(150% at var(--ox,50%) var(--oy,50%))}}
+.timer .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2x);text-align:center}
+.ring{position:relative;width:232px;height:232px;display:grid;place-items:center;margin:var(--s4) 0}
+.ring svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.ring .rt{fill:none;stroke:var(--ln);stroke-width:4}
+.ring .rp{fill:none;stroke:var(--ac);stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:1ms!important;animation-delay:0ms!important;transition-duration:1ms!important}}
 </style>
 </head>
 <body>
-<div class="phone" id="app"></div>
+<div class="proto" id="proto"></div>
+<div class="phone" id="app" aria-live="polite"></div>
 <script>
+'use strict';
 const $=s=>document.querySelector(s);
-let uid=100;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ===== 單一圖示組：線寬 1.7，與 OrbitIcon 相同的畫法 ===== */
+const P={
+  logo:'<circle cx="12" cy="12" r="9" opacity=".35"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-28 12 12)"/><circle cx="19" cy="8.6" r="2" fill="currentColor" stroke="none"/>',
+  orbit:'<circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-28 12 12)"/>',
+  list:'<path d="M4 6h16M4 12h16M4 18h10"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  chart:'<path d="M5 20v-9M12 20V4M19 20v-6"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  back:'<path d="M15 5l-7 7 7 7"/>',
+  next:'<path d="M9 5l7 7-7 7"/>',
+  down:'<path d="M5 9l7 7 7-7"/>',
+  up:'<path d="M5 15l7-7 7 7"/>',
+  settings:'<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/>',
+  view:'<path d="M4 7h16M7 12h10M10 17h4"/>',
+  more:'<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>',
+  play:'<path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/>',
+  pause:'<path d="M9 5v14M15 5v14"/>',
+  log:'<path d="M4 6h15M4 12h7M4 18h6M17 12v8M13 16h8"/>',
+  check:'<path d="M5 12l5 5 9-10"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  search:'<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>',
+  archive:'<rect x="4" y="5" width="16" height="4" rx="1"/><path d="M6 9v9a1 1 0 001 1h10a1 1 0 001-1V9M10 13h4"/>',
+  bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20a2 2 0 004 0"/>'
+};
+const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+
+/* ===== 日期：原型固定今天為 2026-12-15（週二），現在 19:30 ===== */
+const BASE=new Date(2026,11,15);
+const NOW='19:30';
+const dOf=d=>new Date(2026,11,15+d);
+const offOf=dt=>Math.round((new Date(dt.getFullYear(),dt.getMonth(),dt.getDate())-BASE)/864e5);
+const WK='日一二三四五六';
+const md=dt=>`${dt.getMonth()+1} 月 ${dt.getDate()} 日`;
+const mdShort=dt=>`${dt.getMonth()+1}/${dt.getDate()}`;
+const wkName=dt=>'週'+WK[dt.getDay()];
+const weekStart=d=>{const dt=dOf(d);return d-((dt.getDay()+6)%7)};
+const ago=d=>d===0?'今天':d===-1?'昨天':`${-d} 天前`;
+
+/* 時長：摘要只到分鐘；未知就寫未知 */
+function fmtDur(sec){
+  if(sec==null)return'未知';
+  const m=Math.round(sec/60);
+  if(sec>0&&m<1)return'不到 1 分';
+  if(m<60)return`${m} 分`;
+  const h=Math.floor(m/60),r=m%60;
+  return r?`${h} 小時 ${r} 分`:`${h} 小時`;
+}
+
+/* ===== 合成資料 ===== */
+// t: time 時長 / count 數量 / free 自由 / done 完成（一次性）
 const I=[
-{id:1,n:'TypingClub',t:'time',g:60,tag:'技能',sch:1,imp:2,idle:0,note:'Lesson 34・字母列複習',rec:1},
-{id:2,n:'英文練習',t:'time',g:30,tag:'語言',sch:1,imp:2,idle:1,note:'聽力跟讀 15 分鐘',rec:1},
-{id:3,n:'閱讀深度學習書籍',t:'count',cur:84,tot:320,u:'頁',tag:'閱讀',imp:3,idle:5,note:'讀到第 84 頁，第 4 章反向傳播',rec:1},
-{id:4,n:'RISC-V CPU 專案',t:'free',tag:'專案',imp:3,idle:9,note:'完成 ALU 測試，下一步接上暫存器檔案',rec:1},
-{id:5,n:'尋找暑期實習',t:'free',tag:'職涯',imp:3,idle:14,note:'投遞 3 間公司，整理履歷第二版',rec:1},
-{id:6,n:'學習 Docker',t:'free',imp:1,idle:20,note:'看完安裝與 image 基礎',rec:1},
-{id:7,n:'整理舊照片',t:'free',imp:1,idle:33,note:'整理完 2023 年資料夾',rec:1}];
-const A=[
-{id:1,n:'TypingClub',iid:1,m:25,note:'Lesson 34',d:0,tm:'08:40'},
-{id:2,n:'散步',iid:null,m:30,note:'河濱公園',d:0,tm:'18:10'},
-{id:3,n:'TypingClub',iid:1,m:40,note:'',d:-1,tm:'21:00'},
-{id:4,n:'英文練習',iid:2,m:30,note:'聽力跟讀',d:-1,tm:'12:30'},
-{id:5,n:'TypingClub',iid:1,m:60,note:'',d:-2,tm:'20:15'},
-{id:6,n:'英文練習',iid:2,m:15,note:'單字複習',d:-3,tm:'07:50'},
-{id:7,n:'TypingClub',iid:1,m:30,note:'',d:-4,tm:'22:00'},
-{id:8,n:'閱讀深度學習書籍',iid:3,m:35,note:'第 4 章，讀到第 84 頁',d:-5,tm:'19:30'},
-{id:9,n:'TypingClub',iid:1,m:55,note:'',d:-5,tm:'21:00'},
-{id:10,n:'RISC-V CPU 專案',iid:4,m:90,note:'完成 ALU 測試',d:-9,tm:'14:00'},
-{id:11,n:'尋找暑期實習',iid:5,m:50,note:'投遞 3 間公司',d:-14,tm:'10:00'},
-{id:12,n:'電影夜',iid:null,m:120,note:'與朋友',d:-3,tm:'20:00'},
-{id:13,n:'TypingClub',iid:1,m:20,note:'',d:-6,tm:'09:00'}];
-I.push({id:8,n:'學會 Git 基礎',t:'free',tag:'技能',imp:2,idle:41,st:'done',cr:'2026/08/03',cd:'2026/10/31',res:'能獨立處理分支、合併與 rebase，已用在兩個專案',rel:[4],note:'完成分支與 rebase 練習',rec:1},{id:9,n:'練習游泳',t:'free',imp:1,idle:28,st:'paused',cr:'2026/09/10',note:'練到會換氣',rec:1},{id:10,n:'整理部落格文章',t:'count',cur:12,tot:12,u:'篇',imp:1,idle:150,st:'arch',cr:'2026/05/02',cd:'2026/07/15',res:'12 篇全數整理完成',note:'最後一批已完成',rec:0});
-A.push({id:14,n:'學會 Git 基礎',iid:8,m:60,note:'分支與合併',d:-45,tm:'20:00'},{id:15,n:'學會 Git 基礎',iid:8,m:45,note:'rebase 練習',d:-42,tm:'21:00'},{id:16,n:'練習游泳',iid:9,m:40,note:'換氣練習',d:-28,tm:'18:30'},{id:17,n:'整理部落格文章',iid:10,m:90,note:'整理最後一批',d:-150,tm:'15:00'});
-I.forEach(i=>{i.st=i.st||'active';i.cr=i.cr||'2026/09/01'});
-const S={tab:'today',day:0,sheet:null,detail:null,timer:null,q:'',sort:'idle',flt:'all',th:'auto',today:[1,2],skips:{},toast:'',openSk:0,st:'active',aq:'',af:'all',rng:7};
-const g=id=>I.find(i=>i.id==id);
-const tmin=(id,d=0)=>A.filter(a=>a.iid==id&&a.d==d).reduce((s,a)=>s+a.m,0);
-const dsum=d=>A.filter(a=>a.d==d).reduce((s,a)=>s+a.m,0);
-const fm=m=>m>=60?(m/60).toFixed(1).replace('.0','')+' 小時':m+' 分鐘';
-const idl=i=>i.idle==null?'剛建立':i.idle==0?'今天有活動':i.idle+' 天前';
-const dl=d=>{if(d==0)return'今天';if(d==-1)return'昨天';const x=new Date(2026,11,12+d);return(x.getFullYear()<2026?x.getFullYear()+' 年 ':'')+(x.getMonth()+1)+' 月 '+x.getDate()+' 日'};const ST={active:'進行中',paused:'擱置',done:'已完成',arch:'已封存'};const dn=i=>i.t=='time'&&tmin(i.id)>=i.g;const finC=i=>`<div class="mt">最終進度與成果</div><div style="margin-top:6px">${i.t=='count'?i.cur+' / '+i.tot+' '+i.u+'。':''}${i.res||'尚未填寫成果。'}</div>${i.rel?`<div class="mt" style="margin-top:10px">相關事項：${i.rel.map(r=>g(r)?g(r).n:'').join('、')}</div>`:''}<div class="mt" style="margin-top:10px">備註：${i.note}</div>`;
-const P={today:'<circle cx=12 cy=12 r=2.5 /><ellipse cx=12 cy=12 rx=10 ry=4.5 transform="rotate(-28 12 12)"/>',list:'<path d="M4 6h16M4 12h16M4 18h10"/>',clock:'<circle cx=12 cy=12 r=9 /><path d="M12 7v5l3 2"/>',chart:'<path d="M5 20V11M12 20V4M19 20v-6"/>',plus:'<path d="M12 5v14M5 12h14"/>',play:'<path d="M8 5l11 7-11 7z"/>',back:'<path d="M15 5l-7 7 7 7"/>',set:'<path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx=16 cy=8 r=2 /><circle cx=8 cy=16 r=2 />',x:'<path d="M6 6l12 12M18 6L6 18"/>',cal:'<rect x=4 y=5 width=16 height=15 rx=3 /><path d="M4 10h16M9 3v4M15 3v4"/>',ck:'<path d="M5 12l5 5 9-10"/>',rp:'<path d="M17 3l3 3-3 3M4 11V9a3 3 0 013-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 01-3 3H4"/>'};
-const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
-const logo=`<svg width=26 height=26 viewBox="0 0 24 24" fill=none stroke=var(--ac) stroke-width=1.6><circle cx=12 cy=12 r=9 opacity=.35 /><ellipse cx=12 cy=12 rx=10 ry=4 transform="rotate(-28 12 12)"/><circle cx=19 cy=8.6 r=2 fill=var(--ac) stroke=none /></svg>`;
-function prog(i){const m=tmin(i.id);if(i.t=='time')return m?`${m} / ${i.g} 分鐘`:'尚無活動紀錄';return m?`今日 ${fm(m)}`:'今日尚未進行'}
-function state(i){const m=tmin(i.id);if(!m)return'尚無紀錄';if(i.t=='time')return m>=i.g?'已達成':'部分達成';return'已有活動'}
-function item(i){const m=tmin(i.id),p=i.t=='time'?Math.min(100,m/i.g*100):0;
-return`<div class="swr"><div class="swa">${ic('x','sm')}今天先不做</div><div class="row sw" data-sid="${i.id}" style="align-items:flex-start"><div class="grow"><div class="nm" data-a="open" data-id="${i.id}">${m?'':'<span class="dot"></span>'}${i.n}</div><div class="mt">${prog(i)}${m?` <span style="color:var(--t3)">· ${state(i)}</span>`:''}</div>${i.t=='time'?`<div class="bar"><i style="width:${p}%"></i></div>`:''}
-<div><button class="lk" data-a="logo" data-id="${i.id}"><b>記錄</b></button><button class="lk" data-a="skipo" data-id="${i.id}">今天先不做</button></div></div>
-<button class="pl" data-a="start" data-id="${i.id}" aria-label="開始計時">${ic('play','sm')}</button></div></div>`}
-function recs(){return I.filter(i=>i.st=='active'&&!S.today.includes(i.id)&&!S.skips[i.id]&&i.rec&&i.idle!=null&&i.idle>=5).sort((a,b)=>b.idle*b.imp-a.idle*a.imp).slice(0,4)}
-function why(i){return i.idle>=14?'有一段時間沒有進展，想回來看看嗎？':i.imp>=3?'你標示為重要，最近沒有新的紀錄':'很久沒碰了，需要時再回來就好'}
-function today(){const L0=S.today.map(g).filter(i=>i.st=='active'),T=L0.filter(i=>!S.skips[i.id]&&!dn(i)),K=L0.filter(i=>S.skips[i.id]||dn(i)),R=recs(),tm=dsum(0);
-return`<div class="hd"><div style="display:flex;gap:10px;align-items:center">${logo}<div><h1>12 月 12 日 週六</h1><div class="sub">今天想做些什麼？</div></div></div><div class="pb"><button data-a="tab" data-id="set" aria-label="設定">${ic('set','sm')}</button></div></div>
-<div class="sec" style="margin-top:4px"><span>今日清單</span><span class="sub">向右滑可略過・${T.length} 項</span></div>
-<div class="card">${T.length?T.map(item).join(''):'<div class="row mt">今日清單是空的，可以從下方推薦加入，或直接開始一項活動。</div>'}</div>
-${K.length?`<button class="lk" style="margin-top:8px" data-a="osk">今日已完成與略過 ${K.length} 項 ${S.openSk?'▴':'▾'}</button>${S.openSk?`<div class="card">${K.map(i=>`<div class="row"><div class="grow"><div class="nm">${i.n}</div><div class="mt">${S.skips[i.id]?(tmin(i.id)?`部分達成 ${tmin(i.id)} 分鐘後略過`:'今日主動略過')+(S.skips[i.id]!==true?'・'+S.skips[i.id]:''):`已達成 ${tmin(i.id)} 分鐘`}${i.sch?'・下一個排程日再出現':''}</div></div>${S.skips[i.id]?`<button class="lk" data-a="rest" data-id="${i.id}"><b>恢復</b></button>`:''}</div>`).join('')}</div>`:''}`:''}
-<div class="sec"><span>你可能想回來看看</span></div>
-<div class="card">${R.length?R.map(i=>`<div class="row" style="align-items:flex-start"><div class="grow"><div class="nm" data-a="open" data-id="${i.id}">${i.n}</div><div class="mt">${i.idle} 天未活動・${i.note}</div><div class="sub" style="margin-top:2px">${why(i)}</div><div><button class="lk" data-a="add" data-id="${i.id}"><b>加入今日清單</b></button><button class="lk" data-a="start" data-id="${i.id}">直接開始</button></div></div></div>`).join(''):'<div class="row mt">目前沒有需要提醒的事項。</div>'}</div>
-<div class="sec"><span>今日活動</span><span class="sub">共 ${fm(tm)}</span></div>
-<div class="card">${A.filter(a=>a.d==0).map(a=>`<div class="row"><div class="grow nm">${a.n}</div><span class="mt">${a.m} 分鐘</span></div>`).join('')||'<div class="row mt">今天還沒有紀錄。</div>'}</div>`}
-function lst(){let L=I.filter(i=>i.n.toLowerCase().includes(S.q.toLowerCase())&&(S.q||S.st=='all'||i.st==S.st));
-if(S.flt=='sch')L=L.filter(i=>i.sch);if(S.flt=='idle')L=L.filter(i=>i.idle>=14);
-const f={idle:(a,b)=>(b.idle??-1)-(a.idle??-1),recent:(a,b)=>(a.idle??0)-(b.idle??0),imp:(a,b)=>b.imp-a.imp,smart:(a,b)=>b.idle*b.imp-a.idle*a.imp}[S.sort];L.sort(f);
-return`<div class="card">${L.map(i=>`<div class="swr"><div class="swa">${ic('set','sm')}${i.st=='active'||i.st=='paused'?'管理策略':'更多操作'}</div><div class="row sw" data-sw="${i.st=='active'||i.st=='paused'?'pol':'more'}" data-sid="${i.id}" data-a="open" data-id="${i.id}"><div class="grow"><div class="nm">${i.n} ${i.sch?ic('rp','sm').replace('class="ic sm"','class="ic sm" style="color:var(--t3);vertical-align:-3px"'):''}</div><div class="mt">${i.cd&&i.st!='active'?'完成於 '+i.cd:idl(i)}${i.st=='paused'?'・擱置中':''}${i.st=='arch'?'・已封存':''}${i.t=='count'?`・${i.cur} / ${i.tot} ${i.u}`:''}${i.t=='time'?`・每日期望 ${i.g} 分`:''}</div></div>${i.tag?`<span class="tag">${i.tag}</span>`:''}</div></div>`).join('')||'<div class="row mt">找不到符合的事項。</div>'}</div>`}
-function ints(){const c=(k,l,key)=>`<button class="chip ${S[key]==k?'on':''}" data-a="${key}" data-id="${k}">${l}</button>`;
-return`<div class="hd"><h1>Intentions</h1><span class="sub">向右滑可管理・${I.length} 項</span></div><input class="inp" id="q" placeholder="搜尋所有事項（含已完成與封存）" value="${S.q}" style="margin-top:0">
-<div class="chips">${[['active','進行中'],['paused','擱置'],['done','已完成'],['arch','封存'],['all','全部']].map(x=>c(x[0],x[1]+(x[0]=='all'?'':' '+I.filter(i=>i.st==x[0]).length),'st')).join('')}</div><div class="chips" style="margin-top:0">${c('all','全部','flt')}${c('sch','週期性','flt')}${c('idle','久未活動','flt')}</div><div class="chips" style="margin-top:0">${c('idle','最久未活動','sort')}${c('recent','最近活動','sort')}${c('imp','重要程度','sort')}${c('smart','智慧推薦','sort')}</div><div id="lst">${lst()}</div>`}
-function detail(){const i=g(S.detail),H=A.filter(a=>a.iid==i.id).sort((a,b)=>b.d-a.d),tot=H.reduce((s,a)=>s+a.m,0);
-const wk=[-6,-5,-4,-3,-2,-1,0].map(d=>tmin(i.id,d)),mx=Math.max(...wk,i.g||1);
-let top='';const fin=i.st=='done'||i.st=='arch';
-if(i.t=='time')top=`<div class="mt">每日期望 ${i.g} 分鐘</div><div style="font-size:30px;font-weight:300">${tmin(i.id)} <span class="mt">/ ${i.g} 分鐘</span></div><div class="bar"><i style="width:${Math.min(100,tmin(i.id)/i.g*100)}%"></i></div>`;
-if(i.t=='count')top=`<div class="mt">目前進度</div><div style="font-size:30px;font-weight:300">${i.cur} <span class="mt">/ ${i.tot} ${i.u}</span></div><div class="bar"><i style="width:${i.cur/i.tot*100}%"></i></div>`;
-if(i.t=='free')top=`<div class="mt">上次活動</div><div style="font-size:26px;font-weight:300">${idl(i)}</div><div class="mt" style="margin-top:6px">最近一次：${i.note}</div>`;
-return`<div class="hd"><button data-a="back" aria-label="返回">${ic('back')}</button><div style="display:flex;gap:8px">${i.st=='active'||i.st=='paused'?`<button class="chip" data-a="pol" data-id="${i.id}">管理策略</button>`:''}<button class="chip" data-a="more" data-id="${i.id}">更多</button></div></div>
-<h1 style="font-size:21px;font-weight:600;margin-bottom:4px">${i.n}</h1><div class="mt">${i.st!='active'?`<b style="color:var(--ac);font-weight:500">${ST[i.st]}</b>・`:''}${i.tag?i.tag+'・':''}建立 ${i.cr}${i.cd?'・完成 '+i.cd:''}・累積 ${fm(tot)}</div>
-<div class="card" style="padding:16px;margin:16px 0">${fin?finC(i):top}</div>
-<div style="display:flex;gap:10px">${fin?`<button class="btn grow" data-a="setst" data-id="${i.id}" data-s="active">重新開啟</button>${i.st=='arch'?'':`<button class="btn g grow" data-a="setst" data-id="${i.id}" data-s="arch">封存</button>`}`:`<button class="btn grow" data-a="start" data-id="${i.id}">開始計時</button><button class="btn g grow" data-a="logo" data-id="${i.id}">${i.t=='count'?'更新進度':'新增活動'}</button>`}</div>
-<div class="sec"><span>最近七日</span></div><div class="card" style="padding:4px 14px 8px"><div class="cols">${wk.map((m,k)=>`<div><i style="height:${m/mx*100*.7}%"></i>${'一二三四五六日'[k]}</div>`).join('')}</div></div>
-<div class="sec"><span>活動紀錄</span></div><div class="card">${H.map(a=>`<div class="row"><div class="grow"><div class="nm">${a.note||'無備註'}</div><div class="mt">${dl(a.d)}</div></div><span class="mt">${a.m} 分鐘</span></div>`).join('')||'<div class="row mt">還沒有紀錄。準備好時再開始就好。</div>'}</div>`}
-function wkb(){if(S.aq)return'';const x=new Date(2026,11,12+S.day),ws=S.day-(x.getDay()+6)%7,nowWs=-((new Date(2026,11,12).getDay()+6)%7),ago=Math.round((nowWs-ws)/7),lab=['本週','上週','上上週'][ago]||ago+' 週前',f=d=>{const y=new Date(2026,11,12+d);return(y.getMonth()+1)+'/'+y.getDate()},days=[0,1,2,3,4,5,6].map(k=>ws+k),tot=days.filter(d=>d<=0).reduce((s,d)=>s+dsum(d),0),ab=(id,dis,fl)=>`<button data-a="day" data-id="${id}" ${dis?'disabled':''} aria-label="${id<0?'上一週':'下一週'}" style="width:34px;height:34px;border-radius:11px;background:var(--s2);color:var(--t2);display:grid;place-items:center;${dis?'opacity:.35':''}">${ic('back','sm').replace('<svg','<svg style="'+(fl?'transform:scaleX(-1)':'')+'"')}</button>`;
-return`<div style="display:flex;align-items:center;justify-content:space-between">${ab(-7,0,0)}<div style="text-align:center"><b>${lab}</b><div class="sub">${f(ws)} – ${f(ws+6)}・共 ${fm(tot)}</div></div>${ab(7,ws+7>0,1)}</div>
-<div class="card" style="display:flex;padding:4px;margin:10px 0">${days.map((d,k)=>{const fut=d>0,sel=d==S.day,y=new Date(2026,11,12+d);return`<button data-a="sd" data-id="${d}" ${fut?'disabled':''} style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0 6px;border-radius:12px;transition:background .2s;${sel?'background:var(--ac);color:var(--on)':'color:var(--tx)'};${fut?'opacity:.3':''}"><span style="font-size:11px;opacity:.7">${'一二三四五六日'[k]}</span><span style="width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:500;${d==0&&!sel?'box-shadow:inset 0 0 0 1.5px var(--ac);':''}">${y.getDate()}</span><i style="width:4px;height:4px;border-radius:50%;background:${dsum(d)>0?(sel?'var(--on)':'var(--ac)'):'transparent'}"></i></button>`}).join('')}</div>
-<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div class="grow"><b>${dl(S.day)}・週${'日一二三四五六'[x.getDay()]}</b><div class="sub">已記錄 ${fm(dsum(S.day))}（非 24 小時完整分配）</div></div>${S.day?`<button class="chip" data-a="sd" data-id="0">今天</button>`:''}<label class="chip on" style="position:relative;display:inline-flex;align-items:center;gap:6px;overflow:hidden">${ic('cal','sm')}選日期<input type="date" id="dj" value="${x.toLocaleDateString('sv')}" max="2026-12-12" aria-label="選擇日期" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label></div>`}
-function act(){const L=A.filter(a=>(S.aq?(a.n+a.note).toLowerCase().includes(S.aq.toLowerCase()):a.d==S.day)&&(S.af=='all'||(S.af=='int'?a.iid:!a.iid))).sort(S.aq?(a,b)=>b.d-a.d||(a.tm<b.tm?1:-1):(a,b)=>a.tm<b.tm?-1:1);
-return`<div class="hd"><h1>Activity</h1><button class="chip on" data-a="logo" data-id="">＋ 新增</button></div>
-<input class="inp" id="aq" placeholder="搜尋所有歷史活動" value="${S.aq}" style="margin-top:0"><div class="chips">${[['all','全部'],['int','事項活動'],['solo','獨立活動']].map(x=>`<button class="chip ${S.af==x[0]?'on':''}" data-a="af" data-id="${x[0]}">${x[1]}</button>`).join('')}</div>${S.aq?`<div class="sub">搜尋結果 ${L.length} 筆，涵蓋所有日期</div>`:''}${wkb()}
-<div class="card" style="margin-top:14px">${L.map(a=>`<div class="swr"><div class="swa">${ic('set','sm')}編輯</div><div class="row sw" data-sw="edit" data-sid="${a.id}" data-a="loge" data-id="${a.id}"><span class="mt" style="width:${S.aq?'62':'42'}px">${S.aq?dl(a.d).replace(/ /g,''):a.tm}</span><div class="grow"><div class="nm">${a.n}</div><div class="mt">${a.note||''}</div></div><span class="mt">${a.m} 分鐘</span></div></div>`).join('')||'<div class="row mt">這天沒有紀錄。可以新增一筆，或開始計時。</div>'}</div>
-<button class="btn grow" style="width:100%;margin-top:14px" data-a="start" data-id="">開始計時</button>`}
-function ins(){const days=[-6,-5,-4,-3,-2,-1,0],v=days.map(dsum),mx=Math.max(...v),wk=A.filter(a=>a.d>=1-S.rng),w7=A.filter(a=>a.d>=-6);
-const by=I.map(i=>[i.n+(i.st=='done'||i.st=='arch'?'（'+ST[i.st]+'）':''),wk.filter(a=>a.iid==i.id).reduce((s,a)=>s+a.m,0)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]),mb=by[0][1];
-const ty=w7.filter(a=>a.iid==1),idle=I.filter(i=>i.st=='active'&&i.idle>=14).sort((a,b)=>b.idle-a.idle)[0],sk=Object.keys(S.skips);
-return`<div class="hd"><h1>Insights</h1><div style="display:flex;gap:6px">${[[7,'7 天'],[30,'30 天'],[9999,'全部']].map(x=>`<button class="chip ${S.rng==x[0]?'on':''}" data-a="rng" data-id="${x[0]}">${x[1]}</button>`).join('')}</div></div>
-<div class="card" style="padding:14px"><div class="mt">已記錄 ${fm(v.reduce((a,b)=>a+b,0))}</div><div class="cols">${v.map((m,k)=>`<div><i style="height:${m/mx*70}%"></i>${'一二三四五六日'[k]}</div>`).join('')}</div></div>
-<div class="sec"><span>投入時間</span></div><div class="card" style="padding:4px 14px">${by.map(x=>`<div style="padding:10px 0"><div style="display:flex;justify-content:space-between"><span>${x[0]}</span><span class="mt">${fm(x[1])}</span></div><div class="bar" style="margin-top:6px"><i style="width:${x[1]/mb*100}%"></i></div></div>`).join('')}</div>
-<div class="sec"><span>觀察</span></div><div class="card"><div class="row mt">歷史累積共 ${fm(A.reduce((s,a)=>s+a.m,0))}，其中 ${fm(A.filter(a=>a.iid&&g(a.iid)&&(g(a.iid).st=='done'||g(a.iid).st=='arch')).reduce((s,a)=>s+a.m,0))} 來自已完成與封存的事項，統計都有納入。</div><div class="row mt">本週進行了 ${ty.length} 次盲打練習，累積練習 ${ty.reduce((s,a)=>s+a.m,0)} 分鐘。每日期望 60 分鐘，是你自己設定的彈性目標。</div><div class="row mt">${idle?`${idle.n}已經 ${idle.idle} 天沒有活動紀錄，可以考慮重新關注。`:''}</div><div class="row mt">最近兩週主要投入技能練習，閱讀與個人專案活動相對減少。</div></div>
-<div class="sec"><span>今日略過紀錄</span></div><div class="card"><div class="row mt">${sk.length?sk.map(k=>g(k).n).join('、')+' 今天被你主動略過，這是你的選擇，不影響其他紀錄。':'今天沒有略過任何事項。'}</div></div>`}
-const wgt=()=>{const L1=S.today.map(g).filter(i=>i.st=='active'),T=L1.filter(i=>!S.skips[i.id]&&!dn(i)),d2=L1.filter(dn).length,sk=L1.filter(i=>S.skips[i.id]).length;
-return`<div class="mt" style="margin-bottom:8px">整合成單一桌面小工具：今日概覽、清單進度、快速記錄與略過都在同一張。數據與 App 同步，以下可直接操作。</div>
-<div class="wg" style="padding:14px 16px"><div style="display:flex;align-items:center;justify-content:space-between"><div><b>今日</b><div class="sub">待進行 ${T.length}・已達成 ${d2}・略過 ${sk}・已記錄 ${fm(dsum(0))}</div></div><button class="pl" data-a="cap" aria-label="快速記下想法">${ic('plus','sm')}</button></div><div class="ds" style="margin-top:10px">${T.map(i=>`<div style="display:flex;align-items:center;gap:10px;padding:9px 0"><div class="grow" data-a="open" data-id="${i.id}"><div style="display:flex;justify-content:space-between"><span class="nm">${i.n}</span><span class="mt">${i.t=='time'?tmin(i.id)+' / '+i.g+' 分':tmin(i.id)?tmin(i.id)+' 分':'尚未進行'}</span></div>${i.t=='time'?`<div class="bar" style="margin-top:5px"><i style="width:${Math.min(100,tmin(i.id)/i.g*100)}%"></i></div>`:''}</div><button class="lk" style="padding:6px 0" data-a="skipo" data-id="${i.id}">略過</button></div>`).join('')||'<div class="mt" style="padding:12px 0">今日清單是空的</div>'}</div></div>`};
-function sett(){const tg=(k,l)=>`<div class="row"><div class="grow">${l}</div><div class="tg ${S[k]?'on':''}" data-a="tgl" data-id="${k}"></div></div>`;
-return`<div class="hd"><button data-a="back">${ic('back')}</button><h1>設定</h1><span></span></div><div class="sec" style="margin-top:0"><span>外觀</span></div><div class="sg">${[['auto','自動'],['light','淺色'],['dark','深色']].map(x=>`<button class="${S.th==x[0]?'on':''}" data-a="theme" data-id="${x[0]}">${x[1]}</button>`).join('')}</div>
-<div class="sec"><span>提醒與推薦</span></div><div class="card">${tg('nt','允許通知（僅限已開啟的事項）')}${tg('nr','允許系統推薦閒置事項')}</div>
-<div class="sec"><span>資料</span></div><div class="card"><div class="row mt">資料僅儲存在此裝置，不需要雲端或 AI 服務。此原型的資料重新整理後會還原。</div></div>
-<div class="sec"><span>桌面小工具</span></div>${wgt()}`}
-function sheet(){const s=S.sheet;if(!s)return'';let b='';
-if(s.k=='cap')b=`<h2>記下想法</h2><div class="mt">只需要名稱，其他之後再補。</div><input class="inp" id="cn" placeholder="例如：學習 Docker" autofocus><button class="btn" style="width:100%" data-a="capok">記下</button>`;
-if(s.k=='skip'){const i=g(s.id);b=`<h2>今天先不做「${i.n}」</h2><div class="mt">已有的紀錄會保留，下一個排程日會再出現。今天隨時可以恢復。</div><div class="chips" style="flex-wrap:wrap;margin:14px 0">${['臨時有事','有點累','改天再說'].map(r=>`<button class="chip" data-a="skipok" data-id="${s.id}" data-r="${r}">${r}</button>`).join('')}</div><button class="btn g" style="width:100%" data-a="skipok" data-id="${s.id}" data-r="">不用原因，直接略過</button>`}
-if(s.k=='log'){const a=s.aid?A.find(x=>x.id==s.aid):null,id=a?a.iid:s.iid,i=id?g(id):null;b=`<h2>${a?'編輯活動':'記錄活動'}</h2><label class="lb">關聯事項</label><select class="inp" id="ls"><option value="">獨立活動</option>${I.filter(x=>x.st=='active'||x.st=='paused'||x.id==id).map(x=>`<option value="${x.id}" ${x.id==id?'selected':''}>${x.n}</option>`).join('')}</select><label class="lb">活動名稱（獨立活動用）</label><input class="inp" id="ln" value="${a&&!a.iid?a.n:''}"><label class="lb">投入時間（分鐘，可留空）</label><input class="inp" id="lm" type="number" value="${a?a.m:s.m||''}"><label class="lb">進度（讀到第幾頁，可留空）</label><input class="inp" id="lp" type="number" value="${i&&i.t=='count'?i.cur:''}"><label class="lb">備註</label><input class="inp" id="lt" value="${a?a.note:''}"><div style="display:flex;gap:10px;margin-top:12px">${a?`<button class="btn g" data-a="del" data-id="${a.id}">刪除</button>`:''}<button class="btn grow" data-a="logok" data-id="${a?a.id:''}">儲存</button></div>`}
-if(s.k=='pol'){const i=g(s.id),r=(k,l)=>`<div class="row" style="padding:12px 0"><div class="grow">${l}</div><div class="tg ${i[k]?'on':''}" data-a="ptg" data-id="${k}"></div></div>`;b=`<h2>${i.n} 的管理策略</h2><label class="lb">追蹤方式</label><div class="sg">${[['free','自由紀錄'],['time','時長'],['count','數量']].map(x=>`<button class="${i.t==x[0]?'on':''}" data-a="ptype" data-id="${x[0]}">${x[1]}</button>`).join('')}</div>${r('sch','每日自動加入今日清單')}${r('rem','未活動一段時間後提醒')}${r('rec','允許系統推薦')}<button class="btn" style="width:100%" data-a="close">完成</button>`}
-if(s.k=='more'){const i=g(s.id),o=(a,l,x='')=>`<button class="btn g" style="width:100%;margin-top:8px;text-align:left" data-a="${a}" data-id="${i.id}" ${x}>${l}</button>`;b=`<h2>${i.n}</h2><div class="mt" style="margin-bottom:6px">封存只代表不再日常關注，所有歷史紀錄都會保留。</div>`+(i.st=='active'?o('setst','暫時擱置','data-s="paused"'):o('setst',i.st=='paused'?'繼續進行':'重新開啟','data-s="active"'))+(i.st=='active'||i.st=='paused'?o('doneo','標記完成'):'')+(i.st!='arch'?o('setst','封存','data-s="arch"'):'')+o('delo','刪除…')}
-if(s.k=='done'){const i=g(s.id);b=`<h2>標記完成「${i.n}」</h2><div class="mt">完成後會離開今日清單與推薦，仍可搜尋、回顧，也能隨時重新開啟。</div><label class="lb">成果或心得（選填）</label><input class="inp" id="dr" placeholder="例如：已能獨立完成…"><button class="btn" style="width:100%;margin-top:8px" data-a="doneok" data-id="${i.id}">標記完成</button>`}
-if(s.k=='del'){const i=g(s.id),h=A.filter(a=>a.iid==i.id),k=(x,l)=>`<button class="btn g" style="width:100%;margin-top:8px;text-align:left" data-a="delok" data-id="${i.id}" data-keep="${x}">${l}</button>`;b=`<h2>刪除「${i.n}」？</h2><div class="mt">此事項有 ${h.length} 筆活動紀錄，共 ${fm(h.reduce((t,a)=>t+a.m,0))}。刪除後無法復原；若只是不想再看到它，建議改用封存。</div>${k(1,`刪除事項，保留 ${h.length} 筆紀錄（轉為獨立活動）`)}${k(0,'刪除事項與所有活動紀錄')}<button class="btn" style="width:100%;margin-top:8px" data-a="setst" data-id="${i.id}" data-s="arch">改為封存</button>`}
-return`<div class="shade ${S.fresh?'an':''}" data-a="close"></div><div class="sheet ${S.fresh?'an':''}">${b}</div>`}
-function tmr(){const t=S.timer,i=t.iid?g(t.iid):null;return`<div class="tm"><div class="sub">${i?i.n:'獨立活動'}</div><div class="big" id="tt">${ft(t.sec)}</div><div class="sg" style="width:200px"><button class="${t.mode=='up'?'on':''}" data-a="tmode" data-id="up">正計時</button><button class="${t.mode=='down'?'on':''}" data-a="tmode" data-id="down">倒數 25 分</button></div><div style="display:flex;gap:12px"><button class="btn g" data-a="tcan">取消</button><button class="btn" data-a="tstop">停止並記錄</button></div><div class="sub">隨時可以停止，不需要完成設定時間</div></div>`}
-const ft=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
-let iv;
-function R(){const sc=$('.scr'),y=sc?sc.scrollTop:0,shp=$('.sheet'),sy3=shp?shp.scrollTop:0,m={today,ints,act,ins,set:sett};S.fresh=S.sheet&&!S._sh;S._sh=!!S.sheet;
-const pg=S.detail&&S.tab=='ints'?detail():m[S.tab]();const nv=[['today','Today','today'],['ints','Intentions','list'],['act','Activity','clock'],['ins','Insights','chart']];
-document.documentElement.dataset.theme=S.th=='auto'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):S.th;
-$('#app').innerHTML=`<div class="scr">${pg}</div><div class="fade"></div><div class="dock"><nav style="--i:${S.pi==null?Math.max(0,['today','ints','act','ins'].indexOf(S.tab)):S.pi}">${nv.map(n=>`<button class="${S.tab==n[0]?'on':''}" data-a="tab" data-id="${n[0]}" aria-label="${n[1]}">${ic(n[2])}<span>${n[1]}</span></button>`).join('')}</nav><button class="cap2" data-a="cap" aria-label="快速記下想法">${ic('plus')}</button></div>${sheet()}${S.timer?tmr():''}${S.toast?`<div class="toast">${S.toast}</div>`:''}`;
-const s2=$('.scr');s2.scrollTop=y;const ni=['today','ints','act','ins'].indexOf(S.tab),nn=$('nav');if(nn)requestAnimationFrame(()=>requestAnimationFrame(()=>nn.style.setProperty('--i',ni)));S.pi=ni;const s3=$('.sheet');if(s3)s3.scrollTop=sy3;let ly=y;s2.onscroll=()=>{const t=s2.scrollTop,f=$('.fab');if(t>ly+6&&t>60)S.fh=1;else if(t<ly-6||t<60)S.fh=0;ly=t;if(f)f.classList.toggle('fh',!!S.fh)};const c=$('#cn');if(c)c.focus();const q=$('#q');if(q)q.oninput=e=>{S.q=e.target.value;$('#lst').innerHTML=lst()};const aq=$('#aq');if(aq)aq.oninput=e=>{S.aq=e.target.value;R();const n=$('#aq');n.focus();n.setSelectionRange(99,99)}}
-function tt(m){S.toast=m;R();setTimeout(()=>{S.toast='';R()},1800)}
-function startT(id){S.timer={iid:id||null,mode:'up',sec:0};clearInterval(iv);iv=setInterval(()=>{const t=S.timer;t.mode=='up'?t.sec++:t.sec=Math.max(0,t.sec-1);const e=$('#tt');if(e)e.textContent=ft(t.sec)},1000);R()}
-function endT(){clearInterval(iv);const t=S.timer;S.timer=null;return t}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||Date.now()-(S.mv||0)<250)return;const a=t.dataset.a,id=t.dataset.id,v=x=>$(x).value;
-if(a=='tab'){S.tab=id;S.detail=null;S.sheet=null;S.fh=0}
-else if(a=='open'){S.tab='ints';S.detail=+id}
-else if(a=='back'){if(S.detail)S.detail=null;else S.tab='today'}
-else if(a=='cap')S.sheet={k:'cap'};
-else if(a=='close')S.sheet=null;
-else if(a=='capok'){const n=v('#cn').trim();if(!n)return;I.push({id:++uid,n,t:'free',imp:1,idle:null,note:'尚無紀錄',rec:0});S.sheet=null;return tt('已記下「'+n+'」')}
-else if(a=='add'){S.today.push(+id);return tt('已加入今日清單')}
-else if(a=='skipo')S.sheet={k:'skip',id:+id};
-else if(a=='skipok'){S.skips[id]=t.dataset.r||true;S.sheet=null;return tt('今天先放一邊，明天依排程再見')}
-else if(a=='rest'){delete S.skips[id];return tt('已恢復到今日清單')}
-else if(a=='osk')S.openSk=!S.openSk;
-else if(a=='start')startT(id);
-else if(a=='tmode'){S.timer.mode=id;S.timer.sec=id=='up'?0:1500}
-else if(a=='tcan')endT();
-else if(a=='tstop'){const t=endT();S.sheet={k:'log',iid:t.iid,m:Math.max(1,Math.round((t.mode=='up'?t.sec:1500-t.sec)/60))}}
-else if(a=='logo')S.sheet={k:'log',iid:id?+id:null};
-else if(a=='loge')S.sheet={k:'log',aid:+id};
-else if(a=='logok'){const iid=v('#ls')?+v('#ls'):null,i=iid?g(iid):null,m=+v('#lm')||0,pg=+v('#lp'),note=v('#lt'),n=i?i.n:(v('#ln').trim()||'自訂活動');
-if(id){Object.assign(A.find(x=>x.id==id),{iid,n,m,note})}else{A.push({id:++uid,n,iid,m,note,d:S.tab=='act'?S.day:0,tm:new Date().toTimeString().slice(0,5)});if(i&&S.day==0)i.idle=0}
-if(i&&i.t=='count'&&pg)i.cur=pg;if(i&&i.st=='active'&&!S.today.includes(i.id)&&i.sch)S.today.push(i.id);S.sheet=null;return tt('已儲存')}
-else if(a=='del'){A.splice(A.findIndex(x=>x.id==id),1);S.sheet=null;return tt('已刪除')}
-else if(a=='sd')S.day=+id;
-else if(a=='day'){S.day=Math.min(0,S.day+ +id)}
-else if(a=='flt'||a=='sort'||a=='st'||a=='af')S[a]=id;
-else if(a=='pol')S.sheet={k:'pol',id:+id};
-else if(a=='ptg'){const i=g(S.sheet.id);i[id]=i[id]?0:1}
-else if(a=='ptype'){g(S.sheet.id).t=id;const i=g(S.sheet.id);if(id=='time'&&!i.g)i.g=30;if(id=='count'&&!i.tot){i.tot=100;i.cur=0;i.u='頁'}}
-else if(a=='more')S.sheet={k:'more',id:+id};
-else if(a=='doneo')S.sheet={k:'done',id:+id};
-else if(a=='delo')S.sheet={k:'del',id:+id};
-else if(a=='rng')S.rng=+id;
-else if(a=='setst'){const i=g(+id),s=t.dataset.s;i.st=s;if(s=='active')i.cd=null;else S.today=S.today.filter(x=>x!=i.id);S.sheet=null;return tt({paused:'已擱置，不會再出現在今日與推薦',active:'已重新開啟',arch:'已封存，所有歷史紀錄都會保留'}[s])}
-else if(a=='doneok'){const i=g(+id);i.st='done';i.cd='2026/12/12';i.res=v('#dr').trim();S.today=S.today.filter(x=>x!=i.id);S.sheet=null;return tt('已標記完成，歷史紀錄完整保留')}
-else if(a=='delok'){const k=t.dataset.keep=='1';for(let n=A.length-1;n>=0;n--)if(A[n].iid==id){if(k)A[n].iid=null;else A.splice(n,1)}I.splice(I.findIndex(x=>x.id==id),1);S.today=S.today.filter(x=>x!=id);delete S.skips[id];S.detail=null;S.sheet=null;return tt(k?'已刪除事項，活動紀錄已保留':'已刪除事項與活動紀錄')}
-else if(a=='theme')S.th=id;
-else if(a=='tgl')S[id]=!S[id];
-R()});
-let sx=null,sy=0,se=null;
-document.addEventListener('pointerdown',e=>{se=e.target.closest('.sw');sx=se&&!e.target.closest('button')?e.clientX:null;sy=e.clientY});
-document.addEventListener('pointermove',e=>{if(sx==null)return;const dx=e.clientX-sx;if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(e.clientY-sy)){se.style.transition='none';se.style.transform=`translateX(${Math.max(0,Math.min(dx,132))}px)`}});
-document.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;se.style.transition='transform .22s';se.style.transform='';if(Math.abs(dx)>8)S.mv=Date.now();if(dx>90){const w=se.dataset.sw,n=+se.dataset.sid;S.sheet=w=='pol'?{k:'pol',id:n}:w=='more'?{k:'more',id:n}:w=='edit'?{k:'log',aid:n}:{k:'skip',id:n};R()}sx=null});
+ {id:1,n:'TypingClub',t:'time',per:'day',g:60,sch:'daily',imp:2,rec:1,st:'active',cr:-90,rm:{on:1,rt:{on:1,time:'21:00',days:[1,2,3,4,5,6,0],cond:'below'}}},
+ {id:2,n:'英文練習',t:'time',per:'day',g:30,sch:'daily',imp:2,rec:1,st:'active',cr:-80},
+ {id:3,n:'繳交實驗報告',t:'done',imp:3,rec:1,st:'active',cr:-2,rm:{on:1,rd:{on:1,date:'2026-12-18',lead:1}}},
+ {id:12,n:'冥想',t:'free',sch:'daily',imp:1,rec:1,st:'active',cr:-60},
+ {id:4,n:'閱讀深度學習書籍',t:'count',cur:84,tot:320,u:'頁',imp:3,rec:1,st:'active',cr:-120},
+ {id:5,n:'RISC-V CPU 專案',t:'free',sch:'weekly',days:[6,0],imp:2,rec:1,st:'active',cr:-100},
+ {id:6,n:'尋找暑期實習',t:'free',imp:3,rec:1,st:'active',cr:-70,rm:{on:1,ri:{on:1,d:14}}},
+ {id:7,n:'學習 Docker',t:'free',imp:2,rec:1,st:'active',cr:-3},
+ {id:8,n:'整理舊照片',t:'free',imp:1,rec:1,st:'active',cr:-200},
+ {id:9,n:'練習游泳',t:'freq',per:'week',g:2,imp:1,rec:1,st:'paused',cr:-95},
+ {id:10,n:'學會 Git 基礎',t:'free',imp:2,rec:1,st:'done',cr:-130,cd:-45,res:'能獨立處理分支、合併與 rebase，已用在兩個專案。'},
+ {id:11,n:'整理部落格文章',t:'count',cur:12,tot:12,u:'篇',imp:1,rec:0,st:'arch',cr:-260,cd:-150,res:'12 篇全數整理完成。'}
+];
+let aid=0;
+const A=[];
+const add=(iid,n,d,tm,min,note='',prog=null)=>A.push({id:++aid,iid,n,d,tm,sec:min==null?null:min*60,note,prog});
+// 今天
+add(1,'TypingClub',0,'08:40',25,'Lesson 34 字母列複習。右手無名指的 O 和 L 還是常打錯，速度先放慢到 35 WPM，正確率回到 96%。明天先做 5 分鐘暖身再進 Lesson 35。');
+add(null,'散步',0,'12:10',30,'河濱公園');
+add(null,'整理房間',0,'15:00',null,'');
+// 明確的最近活動
+add(1,'TypingClub',-1,'21:00',40,'');
+add(12,'冥想',-1,'07:10',10,'');
+add(2,'英文練習',-3,'07:50',15,'單字複習');
+add(null,'電影夜',-3,'20:00',120,'與朋友');
+add(4,'閱讀深度學習書籍',-5,'19:30',35,'讀到第 84 頁，第 4 章反向傳播。鏈鎖律那段看了兩遍，計算圖的例子很清楚。\n下次從 4.3 節開始，先把習題 4.1 到 4.3 做完，再回頭整理筆記。',84);
+add(5,'RISC-V CPU 專案',-9,'14:00',90,'完成 ALU 測試，下一步接暫存器檔案');
+add(6,'尋找暑期實習',-14,'10:00',50,'投遞 3 間公司，整理履歷第二版');
+add(9,'練習游泳',-28,'18:30',40,'換氣練習');
+add(8,'整理舊照片',-33,'16:00',45,'整理完 2023 年資料夾');
+add(10,'學會 Git 基礎',-42,'21:00',45,'rebase 練習');
+add(10,'學會 Git 基礎',-45,'20:00',60,'分支與合併');
+add(11,'整理部落格文章',-150,'15:00',90,'整理最後一批',12);
+// 較早的合成紀錄（固定亂數種子，結果可重現）
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+for(let d=-2;d>=-300;d--){
+  if(rnd()<.55)add(1,'TypingClub',d,'21:00',20+Math.floor(rnd()*9)*5,'');
+  if(d<=-4&&rnd()<.3)add(2,'英文練習',d,'07:50',15+Math.floor(rnd()*4)*5,'聽力跟讀');
+  if(d<=-2&&rnd()<.4)add(12,'冥想',d,'07:10',rnd()<.2?null:10,'');
+  if(d<=-6&&d>=-120&&rnd()<.12)add(4,'閱讀深度學習書籍',d,'19:30',30+Math.floor(rnd()*5)*5,'');
+  if(d<=-10&&d>=-100&&rnd()<.1)add(5,'RISC-V CPU 專案',d,'14:00',60+Math.floor(rnd()*4)*15,'');
+  if(d<=-15&&d>=-70&&rnd()<.08)add(6,'尋找暑期實習',d,'10:00',40,'');
+  if(d<=-29&&d>=-95&&rnd()<.15)add(9,'練習游泳',d,'18:30',40,'');
+  if(d<=-46&&d>=-75&&rnd()<.2)add(10,'學會 Git 基礎',d,'20:00',45,'');
+  if(d<=-4&&rnd()<.18)add(null,'散步',d,'18:10',30,'');
+}
+
+/* ===== 狀態 ===== */
+const S={
+  tab:'today',stack:[],sheet:null,menu:null,snack:null,timer:null,
+  today:[1,2,3,12],skips:{},closed:{},openDone:false,snoozed:{},
+  q:'',qOpen:false,density:'list',sort:'orbit',flt:'all',
+  aDay:0,aq:'',ip:0,period:'week',bar:null,
+  th:'light',w:360,dayStart:'00:00',
+  rem:{perm:true,quiet:null,cap:0,cool:24},
+  _sheetOpen:false,
+  fx:null,fxAct:null,fxEnter:null,timerFrom:null
+};
+/* 動畫狀態：只在狀態改變的那一次畫面播放 */
+const prevIdx={};
+const g=id=>I.find(i=>i.id===+id);
+const actsOf=iid=>A.filter(a=>a.iid===iid);
+const lastD=iid=>{const L=actsOf(iid);return L.length?Math.max(...L.map(a=>a.d)):null};
+const todaySec=iid=>actsOf(iid).filter(a=>a.d===0).reduce((s,a)=>s+(a.sec||0),0);
+const hasToday=iid=>actsOf(iid).some(a=>a.d===0);
+const weekSec=iid=>{const ws=weekStart(0);return actsOf(iid).filter(a=>a.d>=ws&&a.d<=0).reduce((s,a)=>s+(a.sec||0),0)};
+const cntIn=(iid,per)=>{const ws=weekStart(0);return actsOf(iid).filter(a=>per==='week'?a.d>=ws&&a.d<=0:a.d===0).length};
+const hasTgt=i=>(i.t==='time'||i.t==='freq')&&i.per&&i.per!=='none'&&i.g>0;
+/* 柔性目標：只有「每天」的期望量會讓今日事項變成已達成；每週的只顯示累積，不推算每天該做多少 */
+const reached=i=>hasTgt(i)&&i.per==='day'&&(i.t==='time'?todaySec(i.id)>=i.g*60:cntIn(i.id,'day')>=i.g);
+function progText(i){
+  if(i.t==='time'){if(!hasTgt(i))return hasToday(i.id)?`今天已記錄 ${fmtDur(todaySec(i.id))}`:'';
+    return i.per==='week'?`本週 ${Math.round(weekSec(i.id)/60)} / ${i.g} 分`:`${Math.round(todaySec(i.id)/60)} / ${i.g} 分`}
+  if(i.t==='freq'){if(!hasTgt(i))return'';return`${i.per==='week'?'本週':'今天'} ${cntIn(i.id,i.per)} / ${i.g} 次`}
+  if(i.t==='count')return i.tot?`${i.cur} / ${i.tot} ${i.u}`:`目前 ${i.cur||0} ${i.u}`;
+  return hasToday(i.id)?`今天已記錄 ${fmtDur(todaySec(i.id))}`:'';
+}
+const progFrac=i=>{if(i.t==='time'&&hasTgt(i))return(i.per==='week'?weekSec(i.id):todaySec(i.id))/(i.g*60);if(i.t==='freq'&&hasTgt(i))return cntIn(i.id,i.per)/i.g;if(i.t==='count'&&i.tot)return i.cur/i.tot;return null};
+const recency=i=>{const d=lastD(i.id);return d==null?'尚無活動紀錄':'最近活動 '+ago(d)};
+const recencyShort=i=>{const d=lastD(i.id);return d==null?'尚無紀錄':ago(d)};
+const lastNote=i=>{const L=actsOf(i.id).filter(a=>a.note).sort((a,b)=>b.d-a.d);return L[0]?L[0].note:''};
+
+/* 今日清單分組 */
+function todayGroups(){
+  // 今天打勾完成的事項仍留在今日，顯示在「已達成」並劃掉
+  const L=S.today.map(g).filter(i=>i&&(i.st==='active'||(i.st==='done'&&i.cd===0)));
+  const isDone=i=>i.st==='done'||S.closed[i.id]||reached(i);
+  const open=L.filter(i=>!isDone(i)&&!S.skips[i.id]);
+  const done=[...L.filter(isDone),...L.filter(i=>!isDone(i)&&S.skips[i.id])];
+  return{open,done};
+}
+/* 推薦：只是選項，不會自動加入今日（DAY-07） */
+function recs(){
+  return I.filter(i=>i.st==='active'&&i.rec&&!S.today.includes(i.id)&&!S.snoozed[i.id])
+    .map(i=>{const d=lastD(i.id),idle=d==null?-i.cr:-d;return{i,idle,never:d==null,score:.5*Math.min(idle/7,1)+.3*(i.imp-1)/2}})
+    .filter(x=>x.never||x.idle>=5)
+    .sort((a,b)=>b.score-a.score||b.idle-a.idle||a.i.id-b.i.id).slice(0,5);
+}
+function why(x){
+  if(x.never)return`尚無紀錄，建立於 ${x.idle} 天前`;
+  if(x.i.imp>=3)return'你標示為重要';
+  return'超過 7 天沒有活動紀錄';
+}
+
+/* ===== 管理策略的文字摘要 ===== */
+const WKO=[1,2,3,4,5,6,0];                       // 顯示順序：週一到週日
+const dayNames=ds=>{const L=WKO.filter(d=>ds.includes(d));if(L.length===7)return'每天';if(L.join()==='1,2,3,4,5')return'平日';if(L.join()==='6,0')return'週末';return'週'+L.map(d=>WK[d]).join('、')};
+function trackText(x){
+  const PER={day:'每天',week:'每週'};
+  if(x.t==='time')return x.per&&x.per!=='none'&&x.g>0?`${PER[x.per]} ${x.g} 分`:'記錄時長，不設目標';
+  if(x.t==='freq')return x.per&&x.per!=='none'&&x.g>0?`${PER[x.per]} ${x.g} 次`:'記錄次數，不設目標';
+  if(x.t==='count')return x.tot?`總共 ${x.tot} ${x.u||''}`:`記錄${x.u||'數量'}，不設總量`;
+  if(x.t==='done')return'完成時打勾';
+  return'自由紀錄';
+}
+const schedText=x=>x.sch==='daily'?'每天自動加入今日':x.sch==='weekly'&&x.days&&x.days.length?`${dayNames(x.days)}自動加入今日`:'不自動加入，可以隨時手動加入';
+function remText(x){
+  const r=x.rm||{};if(!r.on)return'不提醒';
+  const C={none:'',noact:'，今天還沒有活動才提醒',below:'，還沒達到期望才提醒'};
+  const L=[];
+  if(r.rt&&r.rt.on)L.push(`${dayNames(r.rt.days)} ${r.rt.time}${C[r.rt.cond]||''}`);
+  if(r.ri&&r.ri.on)L.push(`${r.ri.d} 天沒有活動時`);
+  if(r.rd&&r.rd.on&&r.rd.date)L.push(`截止日 ${r.rd.date.slice(5).replace('-','/')}${r.rd.lead?` 前 ${r.rd.lead} 天`:'當天'}`);
+  return L.length?L.join('；'):'已開啟，但還沒有規則';
+}
+const IMP={1:'低',2:'中性',3:'高'};
+const recText=x=>x.rec?`允許推薦 · 重要程度${IMP[x.imp||2]}${x.snz?` · 暫停 ${x.snz} 天`:''}`:'不推薦';
+/* 今天是否符合「加入今日」的週期 */
+const schedToday=x=>x.sch==='daily'||(x.sch==='weekly'&&(x.days||[]).includes(dOf(0).getDay()));
+
+/* 今日列的次要文字：完整版與窄螢幕的短版 */
+function todayMeta(i){
+  const sec=todaySec(i.id),act=hasToday(i.id);
+  const p=progText(i);
+  if(act)return{full:p,short:p};
+  return{full:p?`${p} · ${recency(i)}`:recency(i),short:p?`${p} · ${recencyShort(i)}`:recency(i)};
+}
+
+/* ===== 共用元件 ===== */
+// 底線先畫在上一次的位置，畫面更新後再滑到新選項（見 R() 的 slideUnder）
+const seg=(act,opts,val,label)=>{const n=opts.length,k=Math.max(0,opts.findIndex(o=>o[0]===val)),pk=prevIdx[label]??k;prevIdx[label]=k;
+  const pos=i=>`left:calc(${i} * 100% / ${n} + 12px);width:calc(100% / ${n} - 24px)`;
+  return`<div class="seg" role="radiogroup" aria-label="${label}">${opts.map(([v,l])=>`<button role="radio" aria-checked="${v===val}" class="${v===val?'on':''}" data-a="${act}" data-v="${v}">${l}</button>`).join('')}<span class="u" style="${pos(pk)}" data-to="${pos(k)}"></span></div>`};
+const sw=(on,act,label)=>`<button class="sw ${on?'on':''}" role="switch" aria-checked="${!!on}" aria-label="${label}" data-a="${act}"></button>`;
+const link=(title,value,act)=>`<div class="row tap" data-a="${act}"><div class="grow"><div class="bl">${title}</div><div class="bm meta wrap">${value}</div></div>${ic('next','s20 c2')}</div>`;
+// 子頁面：返回鍵和標題同一列，說明另起一行並與內容左緣對齊
+const topBar=(title,{back,sub,right='',main}={})=>`<div class="top">${back?`<button class="ib" data-a="back" aria-label="返回" style="margin-left:-8px">${ic('back')}</button>`:''}<div class="grow"><h1 class="${main?'hm':'tl'}">${title}</h1>${sub&&!back?`<div class="bm c2">${sub}</div>`:''}</div>${right}</div>${sub&&back?`<div class="bm c2">${sub}</div>`:''}`;
+const playBtn=(id,label='開始計時')=>`<button class="ib play" data-a="start" data-id="${id}" aria-label="${label}">${ic('play','s20')}</button>`;
+/* 句子裡的數字用襯線大字，其餘照常 */
+const big=(t,c='hs')=>esc(t).replace(/\d+/g,m=>`<span class="${c} num">${m}</span>`);
+/* 一天的軌跡：從「每天開始於」到隔天同一時刻。已知時長畫成一段，未知時長只畫空心點 */
+const toMin=tm=>{const[h,m]=tm.split(':').map(Number);return h*60+m};
+const dsMin=()=>toMin(S.dayStart);
+const tpos=tm=>((toMin(tm)-dsMin()+1440)%1440)/1440*100;
+function track(L,{now,sm}={}){
+  const segs=L.map(a=>a.sec==null?`<i class="unk" style="left:${tpos(a.tm)}%"></i>`:`<i class="seg-a ${S.fxAct===a.id?'fx':''}" style="left:${tpos(a.tm)}%;width:${a.sec/864}%"></i>`).join('');
+  const desc=L.map(a=>`${a.tm} ${a.n}${a.sec==null?' 時長未知':' '+fmtDur(a.sec)}`).join('、')||'沒有紀錄';
+  return`<div class="track ${sm?'sm':''}" role="img" aria-label="${esc(desc)}"><span class="base"></span>${now?`<span class="past" style="width:${tpos(now)}%"></span>`:''}${segs}${now?`<span class="now" style="left:${tpos(now)}%"></span>`:''}</div>`;
+}
+const taxis=()=>{const h=Math.floor(dsMin()/60);return`<div class="taxis bs num">${[0,6,12,18,24].map((x,k)=>`<span>${k===4?((h+x)%24||24):(h+x)%24}${k===0?':00':''}</span>`).join('')}</div>`};
+const moreBtn=(menu,id,label='更多動作')=>`<button class="ib" data-a="menu" data-m="${menu}" data-id="${id}" aria-label="${label}">${ic('more')}</button>`;
+
+/* ===== 今日 ===== */
+const cbox=i=>`<button class="cb" data-a="check" data-id="${i.id}" role="checkbox" aria-checked="false" aria-label="完成「${esc(i.n)}」"><span>${ic('check','s16')}</span></button>`;
+function todayRow(i){
+  const m=todayMeta(i),isDone=i.t==='done';
+  const f=progFrac(i),bar=f!=null?`<div class="bar"><i style="width:${Math.min(100,f*100)}%"></i></div>`:'';
+  return`<div class="swr ${S.fxEnter==='t'+i.id?'entering':''}" data-k="t${i.id}"><div class="swa">${ic('x','s20')}今天先不做</div>
+  <div class="row drag" data-swipe="${i.id}">
+   ${isDone?cbox(i):''}
+   <div class="grow tap" data-a="open" data-id="${i.id}">
+    <div class="bl ttl">${esc(i.n)}</div>
+    <div class="bm meta fit" data-full="${esc(m.full)}" data-short="${esc(m.short)}">${esc(m.full)}</div>${bar}
+   </div>
+   ${isDone?'':playBtn(i.id)}${moreBtn('today',i.id)}
+  </div></div>`;
+}
+function doneRow(i){
+  const sec=todaySec(i.id),fx=S.fxEnter==='d'+i.id?'fx':'';
+  if(i.st==='done')return`<div class="row struck ${fx}" data-k="d${i.id}"><button class="cb on" data-a="uncheck" data-id="${i.id}" role="checkbox" aria-checked="true" aria-label="取消完成「${esc(i.n)}」"><span>${ic('check','s16')}</span></button><div class="grow tap" data-a="open" data-id="${i.id}"><div class="bl ttl">${esc(i.n)}</div><div class="bm meta">已完成${sec?` · 已記錄 ${fmtDur(sec)}`:''}</div></div></div>`;
+  if(S.skips[i.id])return`<div class="row skipped" data-k="d${i.id}"><div class="grow tap" data-a="open" data-id="${i.id}"><div class="bl ttl">${esc(i.n)}</div><div class="bm meta">${(sec?`已記錄 ${fmtDur(sec)} 後略過`:'今天略過')+(S.skips[i.id].r?` · ${S.skips[i.id].r}`:'')}</div></div><button class="tbtn" data-a="restore" data-id="${i.id}">恢復</button></div>`;
+  if(S.closed[i.id])return`<div class="row struck ${fx}" data-k="d${i.id}"><div class="grow tap" data-a="open" data-id="${i.id}"><div class="bl ttl">${esc(i.n)}</div><div class="bm meta">今天到此為止 · 已記錄 ${fmtDur(sec)}</div></div><button class="tbtn" data-a="restore" data-id="${i.id}">恢復</button></div>`;
+  return`<div class="row struck ${fx}" data-k="d${i.id}"><div class="grow tap" data-a="open" data-id="${i.id}"><div class="bl ttl">${esc(i.n)}</div><div class="bm meta">已達成 ${esc(progText(i))}</div></div></div>`;
+}
+function todayPage(){
+  const {open,done}=todayGroups(),R=recs(),T=A.filter(a=>a.d===0).sort((a,b)=>a.tm<b.tm?-1:1);
+  const known=T.reduce((s,a)=>s+(a.sec||0),0),unk=T.filter(a=>a.sec==null).length;
+  const dt=dOf(0);
+  const sum=known?`今天記下 ${big(fmtDur(known))}${unk?`，還有 ${unk} 筆沒有時長`:''}。`:unk?`今天記下 ${unk} 筆活動，都沒有時長。`:'今天還沒有紀錄。想做的時候，按開始就好。';
+  return`<div class="top"><div class="grow"><h1 class="hm">${wkName(dt)}</h1><div class="bm c2">${md(dt)}</div></div><button class="ib" data-a="go" data-v="set" aria-label="設定">${ic('settings')}</button></div>
+  <p class="bl">${sum}</p>
+  <button class="trk-btn" data-a="actToday" aria-label="看今天的活動紀錄，共 ${T.length} 筆">${track(T,{now:NOW})}${taxis()}</button>
+  <div class="sec"><span class="ts">今天想做的</span>${open.length?'<span class="bs">向右滑可略過</span>':''}</div>
+  <div class="list">${open.length?open.map(todayRow).join(''):`<div class="hint bm">今天沒有其他待進行事項。想做什麼的時候，可以從下方挑一件，或用右下角的新增按鈕直接開始計時。</div>`}</div>
+  ${done.length?`<button class="row" style="width:100%;text-align:left;min-height:48px" data-a="toggleDone" aria-expanded="${S.openDone}"><span class="grow bm c2">今日已達成與略過 ${done.length} 項</span>${ic('down','s20 c2 chev'+(S.openDone?' up':''))}</button><div class="coll ${S.openDone?'open':''}"><div><div class="list">${done.map(doneRow).join('')}</div></div></div>`:''}
+  <div class="sec"><span class="ts">可以回來看看</span></div>
+  <div class="list">${R.length?R.map(x=>`<div class="row" data-k="r${x.i.id}"><div class="grow tap" data-a="open" data-id="${x.i.id}"><div class="bl ttl">${esc(x.i.n)}</div><div class="bm meta">${x.never?'尚無活動紀錄':recency(x.i)+(lastNote(x.i)?' · '+esc(lastNote(x.i)):'')}</div><div class="bs c2">${why(x)}</div></div>${playBtn(x.i.id,'直接開始')}${moreBtn('rec',x.i.id)}</div>`).join(''):'<div class="hint bm">目前沒有其他事項可推薦。</div>'}</div>
+`;
+}
+function actRow(a,withDate){
+  const open=S.openAct===a.id,i=a.iid?g(a.iid):null,x=dOf(a.d);
+  const sub=[a.iid?'':'一般活動',a.note].filter(Boolean).join(' · ');
+  return`<div class="ar ${open?'open':''}" data-k="a${a.id}"><button class="row tap" style="width:100%;text-align:left" data-a="arToggle" data-id="${a.id}" aria-expanded="${open}"><span class="bm c2 num" style="width:${withDate?56:44}px;flex:none">${withDate?mdShort(x):a.tm}</span><div class="grow"><div class="bl ttl">${esc(a.n)}</div>${sub?`<div class="bm meta">${esc(sub)}</div>`:''}</div><span class="bm ${a.sec==null?'c3':'c2'} num">${fmtDur(a.sec)}</span>${ic('down','s16 chev')}</button>
+  <div class="coll ${open?'open':''}"><div><div class="tn-card"><div class="bs c2" style="padding-top:var(--s3)">${md(x)} ${wkName(x)} ${a.tm} · ${fmtDur(a.sec)} · ${esc(i?i.n:'一般活動')}</div><div class="bl note ${a.note?'':'c2'}">${esc(a.note||'沒有備註')}</div><div class="card-act"><button class="tbtn" data-a="editAct" data-id="${a.id}">編輯</button></div></div></div></div></div>`;
+}
+
+/* ===== 事項 ===== */
+const SORTS=[['orbit','遠近（分組）'],['idle','最久未活動'],['recent','最近活動'],['smart','智慧排序'],['name','名稱']];
+const FLTS=[['all','全部'],['active','進行中'],['paused','暫停'],['daily','會自動加入'],['today','已加入今日']];
+function intentionsList(){
+  let L=I.filter(i=>i.st==='active'||i.st==='paused');
+  if(S.q)L=L.filter(i=>i.n.toLowerCase().includes(S.q.toLowerCase()));
+  if(S.flt==='active'||S.flt==='paused')L=L.filter(i=>i.st===S.flt);
+  if(S.flt==='daily')L=L.filter(i=>i.sch);
+  if(S.flt==='today')L=L.filter(i=>S.today.includes(i.id));
+  const idle=i=>{const d=lastD(i.id);return d==null?1e4:-d};
+  if(S.sort==='orbit'){
+    // 依最近活動分成三圈：只是距離，不是逾期。暫停的另成一組
+    const ring=i=>{if(i.st==='paused')return 4;const d=lastD(i.id);return d==null||-d>30?3:-d>3?2:1};
+    L.sort((a,b)=>idle(a)-idle(b)||a.id-b.id);
+    const G=[[1,'這幾天','3 天內有活動'],[2,'這個月','30 天內'],[3,'比較遠','更早，或還沒開始'],[4,'暫停中','不會出現在今日與推薦']];
+    const out=G.map(([n,t,h])=>{const M=L.filter(i=>ring(i)===n);if(!M.length)return'';
+      return`<div class="ghead">${n<4?orb(n):`<span class="lead" style="width:20px">${ic('pause','s20')}</span>`}<span class="gt">${t}</span><span class="bs c2 grow">${h}</span><span class="bs c2 num">${M.length}</span></div>${M.map(intRow).join('')}`}).join('');
+    return out||empty();
+  }
+  const f={idle:(a,b)=>idle(b)-idle(a),recent:(a,b)=>idle(a)-idle(b),smart:(a,b)=>(.5*Math.min(idle(b)/7,1)+.15*b.imp)-(.5*Math.min(idle(a)/7,1)+.15*a.imp),name:(a,b)=>a.n.localeCompare(b.n,'zh-Hant')}[S.sort];
+  L.sort((a,b)=>f(a,b)||a.id-b.id);
+  if(!L.length)return empty();
+  return L.map(intRow).join('');
+}
+const empty=()=>`<div class="hint bm">${S.q?'找不到符合的事項。已完成或封存的事項在「設定 → 已結束的事項」。':'沒有符合篩選的事項。'}</div>`;
+/* 遠近圖示：中心是今天，第 n 圈亮起 */
+const orb=n=>`<svg class="orb" viewBox="0 0 20 20" aria-hidden="true"><circle class="c" cx="10" cy="10" r="1.6"/>${[4,6.5,9].map((r,k)=>`<circle class="${k+1===n?'on':''}" cx="10" cy="10" r="${r}"/>`).join('')}</svg>`;
+function intRow(i){
+    const parts=[];
+    if(i.st==='paused'&&S.sort!=='orbit')parts.push('暫停中');
+    parts.push(recency(i));
+    if(S.density==='list'){
+      if(S.today.includes(i.id))parts.push('已加入今日');
+      if(i.t==='count')parts.push(progText(i));
+      else if(hasTgt(i))parts.push(trackText(i));
+      if(i.sch==='weekly')parts.push(dayNames(i.days));
+    }
+    const isDone=i.t==='done'&&i.st==='active';
+    return`<div class="row" data-k="i${i.id}" style="${S.density==='compact'?'min-height:48px;padding:8px 0':''}">${isDone?cbox(i):''}<div class="grow tap" data-a="open" data-id="${i.id}"><div class="bl ttl">${esc(i.n)}</div><div class="bm meta">${parts.join(' · ')}</div></div>${i.st==='active'&&!isDone?playBtn(i.id,'開始'):''}${moreBtn('int',i.id)}</div>`;
+}
+function intentionsPage(){
+  const a=I.filter(i=>i.st==='active').length,p=I.filter(i=>i.st==='paused').length;
+  const nonDefault=(S.flt!=='all')+(S.sort!=='orbit');
+  const desc=`${S.sort==='orbit'?'依最近活動的遠近分組':'依'+SORTS.find(x=>x[0]===S.sort)[1]+'排序'}${S.flt!=='all'?' · 只看'+FLTS.find(x=>x[0]===S.flt)[1]:''}`;
+  return topBar('事項',{main:1,sub:`進行中 ${a} · 暫停 ${p}`,right:`<button class="ib" data-a="qOpen" aria-label="搜尋" aria-expanded="${S.qOpen||!!S.q}">${ic('search')}</button><button class="ib" data-a="sheet" data-v="view" aria-label="檢視選項${nonDefault?'（'+nonDefault+'）':''}">${ic('view')}</button>`})+
+  `${S.qOpen||S.q?`<label class="search entering">${ic('search','s20')}<input id="q" placeholder="搜尋進行中與暫停的事項" value="${esc(S.q)}" aria-label="搜尋事項"></label>`:''}
+  <div class="sec plain" style="padding-top:var(--s2x)"><span class="bs">${desc}</span>${nonDefault?'<button class="tbtn" style="margin:-8px -12px -8px 0" data-a="resetView">重設</button>':''}</div>
+  <div class="list" id="ilist">${intentionsList()}</div>`;
+}
+
+/* ===== 事項詳情 ===== */
+function detailPage(id){
+  const i=g(id),H=actsOf(i.id).sort((a,b)=>b.d-a.d||(a.tm<b.tm?1:-1));
+  const tot=H.reduce((s,a)=>s+(a.sec||0),0),unk=H.filter(a=>a.sec==null).length;
+  const ended=i.st==='done'||i.st==='arch';
+  const ST={active:'',paused:'暫停中',done:'已完成',arch:'已封存'};
+  const meta=[ST[i.st]&&(ST[i.st]+(i.cd!=null?' · '+mdShort(dOf(i.cd)):'')),i.sch?schedText(i):'',`建立於 ${mdShort(dOf(i.cr))}`].filter(Boolean).join(' · ');
+  let head='';
+  if(ended)head=`<div class="bm c2">最終成果</div><div class="bl" style="margin-top:4px">${i.t==='count'?`${i.cur} / ${i.tot} ${i.u}。`:''}${esc(i.res||'沒有填寫成果。')}</div>`;
+  else if(i.t==='time'||i.t==='freq'){const wk=i.per==='week',v=i.t==='time'?Math.round((wk?weekSec(i.id):todaySec(i.id))/60):cntIn(i.id,wk?'week':'day'),u=i.t==='time'?'分':'次',f=progFrac(i);
+    head=`<div class="bm c2">${wk?'本週':'今天'}</div><div class="hs num">${v} <span class="bm c2">${hasTgt(i)?`/ ${i.g} `:''}${u}</span></div>${f!=null?`<div class="bar"><i style="width:${Math.min(100,f*100)}%"></i></div>`:''}`}
+  else if(i.t==='count')head=`<div class="bm c2">目前進度</div><div class="hs num">${i.cur} <span class="bm c2">/ ${i.tot} ${i.u}</span></div><div class="bar"><i style="width:${i.cur/i.tot*100}%"></i></div>`;
+  else if(i.t==='done')head=`<div class="bm c2">一次性事項</div><div class="bl">完成後打勾，或從右上角的選單標記完成。</div>`;
+  else head=`<div class="bm c2">自由紀錄</div><div class="bl">${recency(i)}</div>`;
+  const last=H[0];
+  const W=H.filter(a=>a.d>-56),wt=W.reduce((s,a)=>s+(a.sec||0),0);
+  const actions=ended?`<button class="btn" data-a="setst" data-id="${i.id}" data-v="active">重新開啟</button>`:
+    i.st==='paused'?`<button class="btn" data-a="setst" data-id="${i.id}" data-v="active">恢復</button><button class="btn tonal" data-a="log" data-id="${i.id}">補登活動</button>`:
+    `<button class="btn" data-a="start" data-id="${i.id}">${ic('play','s16')}開始計時</button><button class="btn tonal" data-a="log" data-id="${i.id}">${i.t==='count'?'更新進度':'補登活動'}</button>`;
+  return topBar('',{back:1,right:moreBtn('detail',i.id)})+
+  `<h1 class="tl">${esc(i.n)}</h1><div class="bm c2" style="margin-top:4px">${meta}</div>
+  <div style="margin-top:var(--s6)">${head}</div>
+  <div class="btns">${actions}</div>
+  ${last?`<div class="last"><div class="bm c2">上次活動 · ${ago(last.d)}</div><div class="bl" style="margin-top:4px">${esc(last.note||'沒有備註')}</div><div class="bm c2">${fmtDur(last.sec)}</div></div>`:`<div class="last"><div class="bm c2">尚無活動紀錄</div><div class="bl" style="margin-top:4px">準備好的時候再開始就好。</div></div>`}
+  ${ended?'':`<div class="sec"><span class="ts">最近八週</span><span class="bs">${W.length?`${W.length} 次 · 已記錄 ${fmtDur(wt)}`:'沒有紀錄'}</span></div>
+  <div class="dots" role="img" aria-label="最近八週 ${W.length} 次活動${W.length?'，最近一次 '+ago(W[0].d):''}"><span class="base"></span>${W.map(a=>`<i class="${a.sec==null?'u':''}" style="left:${(55+a.d)/55*100}%"></i>`).join('')}</div>
+  <div class="taxis bs"><span>8 週前</span><span>4 週前</span><span>今天</span></div>`}
+  ${ended?'':`<div class="sec"><span class="ts">管理策略</span><span class="bs">都是選填</span></div>
+  ${polLink('追蹤方式',trackText(i)+(i.pend?`；明天起改成${trackText(i.pend)}`:''),i.id,'trk')}${polLink('今日清單',schedText(i),i.id,'sch')}${polLink('提醒',remText(i),i.id,'rem')}${polLink('推薦',recText(i),i.id,'rec')}`}
+  <div class="sec"><span class="ts">活動紀錄</span><span class="bs">${H.length} 筆 · 已記錄 ${fmtDur(tot)}${unk?` · ${unk} 筆未知`:''}</span></div>
+  ${H.length?actTree(H.slice(0,12)):'<div class="hint bm">還沒有紀錄。</div>'}
+  ${H.length>12?`<div class="bs c2" style="padding:var(--s3) 0">另有 ${H.length-12} 筆較早的紀錄，可在活動頁搜尋。</div>`:''}`;
+}
+
+/* ===== 管理策略 =====
+   四種策略互相獨立，全部選填。追蹤與今日清單預設明天生效（INT-06），提醒與推薦立即生效。
+   頁面上的修改先存在草稿 S.pd，按「儲存」才寫入。 */
+function draftOf(i0){
+  const i=i0.pend?{...i0,...i0.pend}:i0,r=i.rm||{};
+  return{t:i.t,per:i.per||(i.t==='time'?'day':i.t==='freq'?'week':'none'),g:i.g||null,u:i.u||'頁',tot:i.tot||null,
+    sch:i.sch||'none',days:[...(i.days||[1,3,5])],
+    rm:{on:!!r.on,rt:{on:false,time:'19:00',days:[1,2,3,4,5,6,0],cond:'none',...(r.rt||{}),days:[...((r.rt&&r.rt.days)||[1,2,3,4,5,6,0])]},ri:{on:false,d:7,...(r.ri||{})},rd:{on:false,date:'',lead:1,...(r.rd||{})}},
+    rec:!!i.rec,imp:i.imp||2,snz:i.snz||0,applyToday:false};
+}
+const lag=t=>`<span class="lag ${t==='明天生效'?'':'now'}">${t}</span>`;
+const dayPick=(act,ds,label)=>`<div class="days7" role="group" aria-label="${label}">${WKO.map(d=>`<button class="${ds.includes(d)?'on':''}" aria-pressed="${ds.includes(d)}" data-a="${act}" data-v="${d}">${WK[d]}</button>`).join('')}</div>`;
+const chipsOf=(act,opts,val)=>`<div class="chips">${opts.map(([k,l])=>`<button class="chip ${String(k)===String(val)?'on':''}" data-a="${act}" data-v="${k}">${String(k)===String(val)?ic('check','s16'):''}${l}</button>`).join('')}</div>`;
+function policyPage(id){
+  const i=g(id),x=S.pd;
+  const trkChanged=['t','per','g','u','tot'].some(k=>String(x[k]??'')!==String(draftOf(i)[k]??''));
+  const schChanged=x.sch!==(i.sch||'none')||(x.sch==='weekly'&&x.days.slice().sort().join()!==(i.days||[]).slice().sort().join());
+  const tgt=(x.t==='time'||x.t==='freq')&&x.per!=='none'&&x.g>0;
+  let fields='';
+  if(x.t==='time'||x.t==='freq')fields=`<div class="grp2"><div class="ts c2">期間</div>${seg('pper',[['day','每天'],['week','每週'],['none','不設目標']],x.per,'期間')}</div>
+    ${x.per!=='none'?`<label class="field"><span>期望量（${x.t==='time'?'分鐘':'次'}）</span><input class="inp" type="number" min="1" inputmode="numeric" data-pf="g" value="${x.g??''}" placeholder="${x.t==='time'?'例如：60':'例如：3'}"></label>`:''}`;
+  else if(x.t==='count')fields=`<div class="two"><label class="field"><span>單位</span><input class="inp" data-pf="u" value="${esc(x.u)}" placeholder="例如：頁"></label><label class="field"><span>總量（選填）</span><input class="inp" type="number" min="1" data-pf="tot" value="${x.tot??''}" placeholder="例如：320"></label></div>`;
+  const note={free:'有活動或備註就算，不計算百分比。',time:tgt?'是柔性目標：沒達到不會累積到明天，略過也不算欠。':'只記下花了多少時間。',freq:tgt?'每記一次活動算一次。沒達到不會累積。':'只記下做了幾次。',count:'每次活動可以更新目前的數量，例如讀到第幾頁。',done:'做完的時候打勾，整個事項就完成了。'}[x.t];
+  const r=x.rm;
+  return topBar('管理策略',{back:1,sub:esc(i.n)})+
+  `<div class="bm c2" style="margin-top:var(--s2x)">四項設定互相獨立，都可以不設。這裡的設定不會讓推薦自動變成今日事項。</div>
+
+  <div class="sec" id="pol-trk"><span class="ts">追蹤方式</span>${lag('明天生效')}</div>
+  <div class="grp2">${seg('ptype',[['free','自由'],['time','時長'],['count','數量'],['freq','次數'],['done','完成']],x.t,'追蹤方式')}</div>
+  ${fields}
+  <p class="psum"><b>${esc(trackText(x))}</b>　${note}</p>
+
+  <div class="sec" id="pol-sch"><span class="ts">今日清單</span>${lag('明天生效')}</div>
+  <div class="grp2">${seg('psch',[['none','不自動加入'],['daily','每天'],['weekly','每週幾天']],x.sch,'加入今日清單')}</div>
+  ${x.sch==='weekly'?`<div class="grp2"><div class="ts c2">哪幾天</div>${dayPick('pday',x.days,'每週加入今日的日子')}</div>`:''}
+  <p class="psum"><b>${esc(schedText(x))}</b>　${x.sch==='none'?'可以從事項或推薦手動加入今天。':'這幾天會自動出現在今日清單，其他日子仍然可以手動加入。'}</p>
+
+  <div class="sec" id="pol-rem"><span class="ts">提醒</span>${lag('立即生效')}</div>
+  <div class="row"><div class="grow"><div class="bl">提醒這個事項</div><div class="bm meta wrap">預設不提醒。安靜時段與每日上限在「設定 → 意圖提醒」。</div></div>${sw(r.on,'prem','提醒這個事項')}</div>
+  ${r.on?`
+   <div class="row"><div class="grow"><div class="bl">固定時間</div><div class="bm meta wrap">在選定的日子與時間提醒。</div></div>${sw(r.rt.on,'prt','固定時間提醒')}</div>
+   ${r.rt.on?`<div class="sub"><div class="two"><label class="field"><span>時間</span><input class="inp" type="time" data-pf="rm.rt.time" value="${r.rt.time}"></label><span class="field"></span></div>
+    <div class="grp2"><div class="ts c2">哪幾天</div>${dayPick('prtday',r.rt.days,'提醒的日子')}</div>
+    <div class="grp2"><div class="ts c2">什麼時候才提醒</div>${[['none','一律提醒'],['noact','今天還沒有活動'],...(tgt?[['below','還沒達到期望']]:[])].map(([k,l])=>`<button class="radio ${r.rt.cond===k?'on':''}" role="radio" aria-checked="${r.rt.cond===k}" data-a="pcond" data-v="${k}"><i></i><span class="bl">${l}</span></button>`).join('')}
+    ${tgt?'':'<div class="bs c2">設定期望量後，才能選「還沒達到期望」。</div>'}</div></div>`:''}
+   <div class="row"><div class="grow"><div class="bl">很久沒有活動</div><div class="bm meta wrap">隔了幾天沒有紀錄時提醒一次。沒有紀錄不代表忘記，只是問問看。</div></div>${sw(r.ri.on,'pri','很久沒有活動時提醒')}</div>
+   ${r.ri.on?`<div class="sub grp2">${chipsOf('prid',[[3,'3 天'],[7,'7 天'],[14,'14 天'],[30,'30 天']],r.ri.d)}</div>`:''}
+   <div class="row"><div class="grow"><div class="bl">截止日期</div><div class="bm meta wrap">真的有期限才設。柔性目標沒達到不算逾期。</div></div>${sw(r.rd.on,'prd','截止日期提醒')}</div>
+   ${r.rd.on?`<div class="sub"><label class="field"><span>截止日</span><input class="inp" type="date" data-pf="rm.rd.date" value="${r.rd.date}"></label><div class="grp2"><div class="ts c2">提前多久</div>${chipsOf('prdl',[[0,'當天'],[1,'前 1 天'],[3,'前 3 天'],[7,'前 7 天']],r.rd.lead)}</div></div>`:''}
+  `:''}
+  <p class="psum"><b>${esc(remText(x))}</b></p>
+
+  <div class="sec" id="pol-rec"><span class="ts">推薦</span>${lag('立即生效')}</div>
+  <div class="row"><div class="grow"><div class="bl">出現在「可以回來看看」</div><div class="bm meta wrap">只是選項，不會自動加入今日。</div></div>${sw(x.rec,'prec','允許推薦')}</div>
+  ${x.rec?`<div class="grp2"><div class="ts c2">重要程度</div>${seg('pimp',[[1,'低'],[2,'中性'],[3,'高']].map(([k,l])=>[String(k),l]),String(x.imp),'重要程度')}</div>
+  <div class="grp2"><div class="ts c2">暫時不推薦</div>${chipsOf('psnz',[[0,'不暫停'],[7,'7 天'],[30,'30 天']],x.snz)}</div>`:''}
+  <p class="psum"><b>${esc(recText(x))}</b></p>
+
+  <div class="savebar">
+   ${trkChanged||schChanged?`<div class="ts c2" style="padding-top:var(--s3)">追蹤與今日清單的變更</div>
+    <button class="radio ${x.applyToday?'':'on'}" role="radio" aria-checked="${!x.applyToday}" data-a="papply" data-v="0"><i></i><span><span class="bl">從明天開始</span><br><span class="bs c2">今天的清單和進度維持原樣</span></span></button>
+    <button class="radio ${x.applyToday?'on':''}" role="radio" aria-checked="${x.applyToday}" data-a="papply" data-v="1"><i></i><span><span class="bl">今天就套用</span><br><span class="bs c2">${schedToday(x)&&!S.today.includes(i.id)?'會把它加入今天的清單':'今天的進度改用新的設定計算'}</span></span></button>`:''}
+   <div class="btns"><button class="btn tonal" data-a="back">取消</button><button class="btn" data-a="psave" data-id="${i.id}">儲存</button></div>
+  </div>`;
+}
+
+/* ===== 活動紀錄時間樹 ===== */
+const polLink=(t,v,id,sec)=>`<div class="row tap" style="min-height:56px" data-a="policy" data-id="${id}" data-v="${sec}"><div class="grow"><div class="bm c2">${t}</div><div class="bl meta wrap" style="color:var(--tx)">${esc(v)}</div></div>${ic('next','s20 c2')}</div>`;
+function actTree(L){
+  let mon='',out='';
+  L.forEach(a=>{const x=dOf(a.d),m=`${x.getFullYear()}-${x.getMonth()}`;
+    if(m!==mon){mon=m;out+=`<div class="tmon">${x.getFullYear()!==2026?x.getFullYear()+' 年 ':''}${x.getMonth()+1} 月</div>`}
+    out+=tnode(a)});
+  return`<div class="tree" role="list" aria-label="活動紀錄，最新在上">${out}</div>`;
+}
+function tnode(a){
+  const i=a.iid?g(a.iid):null,open=S.openAct===a.id,x=dOf(a.d);
+  const days=[0,-1,-2,-3,-4,-5,-6],opts=(a.d<-6?[a.d,...days]:days);
+  return`<div class="tn ${open?'open':''}" role="listitem" data-k="a${a.id}"><span class="dot ${a.sec==null?'u':''}" aria-hidden="true"></span>
+  <button class="tn-head" data-a="tnToggle" data-id="${a.id}" aria-expanded="${open}"><span class="bl ttl ${a.note?'':'c2'}">${esc(a.note||'沒有備註')}</span><span class="meta bm num">${[`${mdShort(x)} ${wkName(x)} ${a.tm}`,fmtDur(a.sec),a.prog!=null&&i?`進度 ${a.prog} ${i.u||''}`:''].filter(Boolean).join(' · ')}</span></button>
+  <div class="coll ${open?'open':''}"><div><div class="tn-card">
+   <div class="tn-read"><div class="bl note ${a.note?'':'c2'}">${esc(a.note||'沒有備註')}</div><div class="card-act"><button class="tbtn" data-a="tnEdit" data-id="${a.id}">編輯</button></div></div>
+   <div class="tn-edit">
+   <label class="field"><span>備註</span><textarea class="inp area" id="tn-t-${a.id}" placeholder="做了什麼、下次想做什麼">${esc(a.note)}</textarea></label>
+   <div class="two"><label class="field"><span>日期</span><select class="inp" id="tn-d-${a.id}">${opts.map(v=>`<option value="${v}" ${v===a.d?'selected':''}>${mdShort(dOf(v))} ${wkName(dOf(v))}</option>`).join('')}</select></label>
+   <label class="field"><span>時長（分鐘）</span><input class="inp" id="tn-m-${a.id}" type="number" min="0" inputmode="numeric" value="${a.sec!=null?Math.round(a.sec/60):''}" placeholder="未知"></label></div>
+   ${i&&i.t==='count'?`<label class="field"><span>進度（${i.u}，選填）</span><input class="inp" id="tn-p-${a.id}" type="number" min="0" value="${a.prog??''}"></label>`:''}
+   <div class="bs c2" style="margin-top:var(--s1)">時長留空代表未知，不會算成 0。</div>
+   <div class="btns"><button class="btn tonal" style="flex:none;padding:0 var(--s4);color:var(--err)" data-a="delAct" data-v="tn" data-id="${a.id}">刪除</button><button class="btn tonal" data-a="tnCancel">取消</button><button class="btn" data-a="tnSave" data-id="${a.id}">儲存</button></div>
+   </div>
+  </div></div></div></div>`;
+}
+
+/* ===== 活動 ===== */
+function activityPage(){
+  const ws=weekStart(S.aDay),dt=dOf(S.aDay);
+  const isThis=ws===weekStart(0);
+  const L=S.aq?A.filter(a=>(a.n+a.note).toLowerCase().includes(S.aq.toLowerCase())).sort((a,b)=>b.d-a.d||(a.tm<b.tm?1:-1)).slice(0,40):A.filter(a=>a.d===S.aDay).sort((a,b)=>a.tm<b.tm?-1:1);
+  const known=L.reduce((s,a)=>s+(a.sec||0),0),unk=L.filter(a=>a.sec==null).length;
+  return topBar('活動',{main:1,right:`<button class="ib" data-a="log" data-id="" aria-label="補登活動">${ic('log')}</button>`})+
+  `<label class="search">${ic('search','s20')}<input id="aq" placeholder="搜尋所有活動與備註" value="${esc(S.aq)}" aria-label="搜尋活動"></label>
+  ${S.aq?`<div class="sec"><span class="bs">找到 ${L.length} 筆${L.length===40?'（只列出最近 40 筆）':''}</span></div>`:`
+  <div class="period"><button class="ib" data-a="aweek" data-v="-7" aria-label="上一週">${ic('back','s20')}</button><div class="grow tm">${weekTitle(ws)}${isThis?'（本週）':''}</div><button class="ib" data-a="aweek" data-v="7" aria-label="下一週" ${isThis?'disabled':''}>${ic('next','s20')}</button></div>
+  <div class="week">${[0,1,2,3,4,5,6].map(k=>{const d=ws+k,x=dOf(d),has=A.some(a=>a.d===d);return`<button class="${d===S.aDay?'on':''}" data-a="aday" data-v="${d}" ${d>0?'disabled':''} aria-label="${md(x)}"><span class="bs">${WK[x.getDay()]}</span><span class="ll num">${x.getDate()}</span><span class="dotm ${has&&d<=0?'':'none'}"></span></button>`}).join('')}</div>
+  <div style="margin-top:var(--s4)">${track(L,{now:S.aDay===0?NOW:null,sm:1})}${taxis()}</div>
+  <div class="sec"><span class="ts">${md(dt)} ${wkName(dt)}${S.aDay===0?'（今天）':''}</span><span class="bs">已記錄 ${fmtDur(known)}${unk?` · ${unk} 筆未知`:''}</span></div>`}
+  <div class="list">${L.length?L.map(a=>actRow(a,!!S.aq)).join(''):`<div class="hint bm">${S.aq?'找不到符合的活動。':'這天沒有紀錄。'}</div>`}</div>`;
+}
+function weekTitle(ws){const a=dOf(ws),b=dOf(ws+6);return a.getMonth()===b.getMonth()?`${md(a)} – ${b.getDate()} 日`:`${md(a)} – ${md(b)}`}
+
+/* ===== 回顧 ===== */
+function periodRange(){
+  const p=S.period,ip=S.ip;
+  if(p==='day')return{s:ip,e:ip,title:`${md(dOf(ip))} ${wkName(dOf(ip))}`,cur:ip===0?'（今天）':ip===-1?'（昨天）':''};
+  if(p==='week'){const s=weekStart(0)+7*ip;return{s,e:s+6,title:weekTitle(s),cur:ip===0?'（本週）':ip===-1?'（上週）':''}}
+  if(p==='month'){const f=new Date(2026,11+ip,1),l=new Date(2026,12+ip,0);return{s:offOf(f),e:offOf(l),title:`${f.getFullYear()} 年 ${f.getMonth()+1} 月`,cur:ip===0?'（本月）':ip===-1?'（上個月）':'',f}}
+  if(p==='year'){const y=2026+ip;return{s:offOf(new Date(y,0,1)),e:offOf(new Date(y,11,31)),title:`${y} 年`,cur:ip===0?'（今年）':ip===-1?'（去年）':'',y}}
+  const s=Math.min(...A.map(a=>a.d));return{s,e:0,title:'全部紀錄',cur:'',sub:`${dOf(s).getFullYear()} 年 ${md(dOf(s))}起`};
+}
+function buckets(r){
+  const sum=(s,e)=>A.filter(a=>a.d>=s&&a.d<=e).reduce((t,a)=>t+(a.sec||0),0);
+  if(S.period==='week')return[0,1,2,3,4,5,6].map(k=>{const d=r.s+k;return{l:WK[(k+1)%7],full:`${md(dOf(d))} ${wkName(dOf(d))}`,v:sum(d,d),fut:d>0}});
+  if(S.period==='month'){
+    // 按週一到週日分段，月初與月底可能不足 7 天
+    const out=[];let s=r.s;
+    while(s<=r.e){const e=Math.min(r.e,s+(6-((dOf(s).getDay()+6)%7)));out.push({l:`${dOf(s).getDate()}–${dOf(e).getDate()}`,full:`${md(dOf(s))} – ${dOf(e).getDate()} 日`,v:sum(s,e),fut:s>0});s=e+1}
+    return out;
+  }
+  if(S.period==='year')return Array.from({length:12},(_,m)=>{const s=offOf(new Date(r.y,m,1)),e=offOf(new Date(r.y,m+1,0));return{l:String(m+1),full:`${r.y} 年 ${m+1} 月`,v:sum(s,e),fut:s>0}});
+  return null;
+}
+/* 一天中的時段：把已知時長分到 24 個小時格，從「每天開始於」起算 */
+function hoursOf(L){
+  const h0=Math.floor(dsMin()/60),b=Array(24).fill(0);
+  L.forEach(a=>{if(a.sec==null)return;let m=toMin(a.tm),left=a.sec/60;while(left>0){const h=Math.floor(m/60)%24,take=Math.min(left,60-m%60);b[(h-h0+24)%24]+=take;left-=take;m+=take}});
+  return b;
+}
+function insightsPage(){
+  const r=periodRange(),L=A.filter(a=>a.d>=r.s&&a.d<=r.e);
+  const known=L.reduce((s,a)=>s+(a.sec||0),0),unk=L.filter(a=>a.sec==null).length;
+  const B=S.period==='month'||S.period==='year'?buckets(r):null,mx=B?Math.max(1,...B.map(b=>b.v)):1;
+  const map=new Map();
+  L.forEach(a=>{const k=a.iid?'i'+a.iid:'n'+a.n;const o=map.get(k)||{n:a.n,iid:a.iid,v:0,u:0,c:0};o.v+=a.sec||0;o.c++;if(a.sec==null)o.u++;map.set(k,o)});
+  const D=[...map.values()].sort((a,b)=>b.v-a.v||b.c-a.c),dmx=Math.max(1,...D.map(x=>x.v));
+  const tag=x=>{if(!x.iid)return'一般活動';const i=g(x.iid);return i&&i.st==='done'?'已完成':i&&i.st==='arch'?'已封存':''};
+  const sel=B&&S.bar!=null&&B[S.bar]?B[S.bar]:null;
+  const skipNames=Object.keys(S.skips).map(k=>g(k).n);
+  const days=new Set(L.map(a=>a.d)).size;
+  const obs=[];
+  if(D[0]&&D[0].v)obs.push(`投入最多的是「${esc(D[0].n)}」，已記錄 ${fmtDur(D[0].v)}，共 ${D[0].c} 筆。`);
+  obs.push('這裡只統計記下的時間，不代表一天的全部。');
+  if(skipNames.length&&r.s<=0&&r.e>=0)obs.push(`今天略過：${skipNames.map(esc).join('、')}。略過時已記錄的時間都保留在上面的合計。`);
+  const sum=L.length?`記下了 ${known?big(fmtDur(known),'dl'):'0 分'}${S.period!=='day'&&days?`<span style="white-space:nowrap">，分在 ${days} 天。</span>`:'。'}`:'這段時間沒有紀錄。';
+  let chart='';
+  if(S.period==='day')chart=`<div style="margin-top:var(--s4)">${track(L,{now:S.ip===0?NOW:null})}${taxis()}</div>`;
+  else if(S.period==='week'){
+    const sd=S.bar!=null?r.s+S.bar:null;
+    chart=`<div class="days" role="group" aria-label="每天記錄的時段">${[0,1,2,3,4,5,6].map(k=>{const d=r.s+k,x=dOf(d),DL=L.filter(a=>a.d===d),v=DL.reduce((t,a)=>t+(a.sec||0),0);
+      return`<button class="${d>0?'fut':''} ${S.bar===k?'sel':''}" data-a="${d>0?'':'bar'}" data-v="${k}" aria-label="${md(x)} ${wkName(x)} ${d>0?'尚未到':DL.length?fmtDur(v):'沒有紀錄'}"><span class="dlab bs num">${WK[x.getDay()]}　${mdShort(x)}</span><span class="grow" aria-hidden="true">${track(DL,{sm:1})}</span><span class="dval bs num">${d<=0&&v?fmtDur(v):''}</span></button>`}).join('')}</div>
+    <div style="display:flex;gap:var(--s3)"><span style="width:64px"></span><span class="grow">${taxis()}</span><span style="width:72px"></span></div>
+    <div class="bs c2" style="padding-top:var(--s2x)">${sd!=null?`${md(dOf(sd))} ${wkName(dOf(sd))} · ${L.filter(a=>a.d===sd).map(a=>`${a.tm} ${esc(a.n)}`).join('、')||'沒有紀錄'}`:'每一條是一天，點一下看當天的紀錄'}</div>`;
+  }else if(B)chart=`<div class="chart" role="group" aria-label="已記錄時間長條">${B.map((b,k)=>`<button class="${b.fut?'fut':''} ${S.bar===k?'sel':''}" data-a="${b.fut?'':'bar'}" data-v="${k}" aria-label="${b.full} ${b.fut?'尚未到':fmtDur(b.v)}">${b.v?`<i style="height:${b.v/mx*100}%;animation-delay:${k*24}ms"></i>`:''}</button>`).join('')}</div>
+  <div class="axis lm">${B.map((b,k)=>`<span class="${b.fut?'fut':''} ${S.bar===k?'sel':''}">${b.l}</span>`).join('')}</div>
+  <div class="bs c2" style="padding-top:var(--s2x)">${sel?`${sel.full} · 已記錄 ${fmtDur(sel.v)}`:S.period==='month'?'每條是週一到週日，點長條看數值':'每條是一個月，點長條看數值'}</div>`;
+  const hb=hoursOf(L),hm=Math.max(...hb),h0=Math.floor(dsMin()/60),pk=hb.indexOf(hm),ph=(h0+pk)%24;
+  const hours=S.period!=='day'&&hm?`<div class="sec"><span class="ts">一天中的時段</span><span class="bs">最多在 ${ph}:00–${ph+1}:00</span></div>
+  <div class="hours" role="img" aria-label="依小時的已記錄時間，最多在 ${ph} 點到 ${ph+1} 點">${hb.map((v,k)=>`<i class="${k===pk?'hi':''}" style="height:${v/hm*100}%;animation-delay:${k*12}ms"></i>`).join('')}</div>${taxis()}`:'';
+  const fx=S.fx?'fx '+(S.fx==='l'?'slide-l':S.fx==='r'?'slide-r':''):'';
+  const curl=(r.cur||'').replace(/[（）]/g,'');
+  return topBar('回顧',{main:1})+
+  seg('period',[['day','日'],['week','週'],['month','月'],['year','年'],['all','全部']],S.period,'時段')+
+  `<div class="${fx}">
+  <div class="period">${S.period==='all'?'<span style="width:40px"></span>':`<button class="ib" data-a="ip" data-v="-1" aria-label="上一段">${ic('back','s20')}</button>`}<div class="grow"><div class="tl">${r.title}</div>${curl||r.sub?`<div class="bs c2">${curl||r.sub}</div>`:''}</div>${S.period==='all'?'<span style="width:40px"></span>':`<button class="ib" data-a="ip" data-v="1" aria-label="下一段" ${S.ip>=0?'disabled':''}>${ic('next','s20')}</button>`}</div>
+  <p class="bl" style="margin-top:var(--s4)">${sum}</p>${unk?`<div class="bm c2">另有 ${unk} 筆時長未知，沒有算進去。</div>`:''}
+  ${chart}${hours}
+  <div class="sec"><span class="ts">時間花在哪裡</span></div>
+  <div>${D.length?D.map(x=>`<div class="dist"><div style="display:flex;gap:8px;align-items:baseline"><span class="bl grow ttl" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.n)}${tag(x)?` <span class="bs c2">${tag(x)}</span>`:''}</span><span class="bm c2 num">${x.v?fmtDur(x.v):'未知'}${x.u&&x.v?` · ${x.u} 筆未知`:''}</span></div>${x.v?`<div class="bar"><i style="width:${x.v/dmx*100}%"></i></div>`:''}</div>`).join(''):'<div class="hint bm">這段時間沒有紀錄。</div>'}</div>
+  <div class="sec"><span class="ts">觀察</span></div>
+  <div>${obs.map(o=>`<div class="row" style="min-height:0"><div class="bm">${o}</div></div>`).join('')}</div>
+  </div>`;
+}
+
+/* ===== 設定 ===== */
+const remSummary=()=>{const r=S.rem;return[r.quiet?`安靜時段 ${r.quiet[0]}–${r.quiet[1]}`:'未設安靜時段',r.cap?`每日最多 ${r.cap} 則`:'每日不限則數'].join(' · ')+(r.perm?'':' · 通知未允許')};
+function settingsPage(){
+  const done=I.filter(i=>i.st==='done').length,arch=I.filter(i=>i.st==='arch').length;
+  return topBar('設定',{back:1})+
+  `<div class="sec first"><span class="ts">管理</span></div>
+  <div class="list">${link('意圖提醒',remSummary(),'goRem')}${link('已結束的事項',`已完成 ${done} · 已封存 ${arch}`,'goEnded')}</div>
+  <div class="sec"><span class="ts">外觀</span></div>
+  <div style="padding:var(--s3) 0">${seg('theme',[['auto','自動'],['light','淺色'],['dark','深色']],S.th,'外觀')}</div>
+  <div class="sec"><span class="ts">時間</span></div>
+  <div class="list"><div class="row tap" data-a="sheet" data-v="dayStart"><div class="grow"><div class="bl">每天開始於</div><div class="bm meta wrap">例如設為 04:00，凌晨 4 點前記下的活動仍算前一天。已記錄的活動不會改日期。</div></div><span class="ll cac num">${S.dayStart}</span></div></div>
+  <div class="sec"><span class="ts">資料</span></div>
+  <div class="list"><div class="row"><div class="bm c2">資料只存在這台裝置，不需要登入或網路。備份與匯出會在之後的版本加入。</div></div></div>
+  <div class="sec"><span class="ts">桌面小工具</span></div>
+  <div class="bm c2" style="padding-top:var(--s2x)">在桌面長按、選擇「小工具」，加入 Orbit。小工具和 App 讀寫同一份資料，推薦不會出現在小工具上。以下預覽可以直接操作。</div>
+  ${widget()}`;
+}
+function widget(){
+  const {open}=todayGroups(),known=A.filter(a=>a.d===0).reduce((s,a)=>s+(a.sec||0),0);
+  const show=open.slice(0,3);
+  return`<div class="widget" aria-label="桌面小工具預覽">
+   <div style="display:flex;align-items:center;gap:8px;padding-bottom:var(--s2x)"><div class="grow tap" data-a="tab" data-v="today"><div class="ts">今日 · ${md(dOf(0))}</div><div class="bs c2">待進行 ${open.length} · 已記錄 ${fmtDur(known)}</div></div><button class="ib" data-a="sheet" data-v="capture" data-focus="1" aria-label="記下想法">${ic('plus','s20')}</button></div>
+   ${show.length?show.map(i=>{const m=todayMeta(i);return`<div class="wrow" data-k="w${i.id}"><div class="grow tap" data-a="open" data-id="${i.id}"><div class="bm ttl" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(i.n)}</div><div class="bs c2 fit" data-full="${esc(m.full)}" data-short="${esc(m.short)}" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.full)}</div></div>${i.t==='done'?'':`<button class="ib play" style="width:32px;height:32px" data-a="start" data-id="${i.id}" aria-label="開始「${esc(i.n)}」">${ic('play','s16')}</button>`}<button class="tbtn" data-a="wskip" data-id="${i.id}">略過</button></div>`}).join(''):'<div class="wrow bm c2">今天沒有待進行事項</div>'}
+   ${open.length>3?`<div class="bs c2" style="padding-top:var(--s1)">另有 ${open.length-3} 項</div>`:''}
+   <div class="bs c3" style="padding-top:var(--s2x)">更新於 ${NOW}</div>
+  </div>`;
+}
+function remindersPage(){
+  const r=S.rem;
+  return topBar('意圖提醒',{back:1,sub:'每個事項的提醒在事項的管理策略裡開啟，這裡是所有提醒共用的限制。'})+
+  `<div class="sec first"><span class="ts">通知權限</span></div>
+  <div class="list"><div class="row"><div class="grow"><div class="bl">${r.perm?'已允許':'未允許'}</div><div class="bm meta wrap">${r.perm?'已開啟的提醒會依下面的限制送出。':'提醒不會顯示。今日清單、推薦和小工具照常可用。'}</div></div>${r.perm?'':'<button class="tbtn" data-a="perm">開啟系統設定</button>'}</div></div>
+  <div class="sec"><span class="ts">限制</span></div>
+  <div class="list">
+   <div class="row tap" data-a="sheet" data-v="quiet"><div class="grow"><div class="bl">安靜時段</div><div class="bm meta wrap">這段時間不送出提醒，依時鐘時間計算。</div></div><span class="ll cac num">${r.quiet?r.quiet.join('–'):'未設定'}</span></div>
+   <div class="row tap" data-a="sheet" data-v="cap"><div class="grow"><div class="bl">每日上限</div><div class="bm meta wrap">一天最多送出幾則非期限提醒。</div></div><span class="ll cac">${r.cap?r.cap+' 則':'不限'}</span></div>
+   <div class="row tap" data-a="sheet" data-v="cool"><div class="grow"><div class="bl">閒置提醒間隔</div><div class="bm meta wrap">同一事項兩次閒置提醒的最短間隔。</div></div><span class="ll cac">${r.cool?r.cool+' 小時':'不限制'}</span></div>
+  </div>
+  <div class="sec"><span class="ts">測試</span></div>
+  <div class="list"><div class="row"><div class="grow"><div class="bl">測試通知</div><div class="bm meta wrap">約 10 秒後送出一則測試通知，確認這台裝置能收到提醒。</div></div><button class="tbtn" data-a="testNote" ${r.perm?'':'disabled style="color:var(--t3)"'}>送出</button></div></div>`;
+}
+function endedPage(){
+  const L=I.filter(i=>i.st==='done'||i.st==='arch').sort((a,b)=>(b.cd??b.cr)-(a.cd??a.cr));
+  return topBar('已結束的事項',{back:1,sub:'完成或封存的事項不會出現在今日、事項和推薦。歷史紀錄都保留，也算在回顧裡。'})+
+  `<div class="list" style="margin-top:var(--s2x)">${L.length?L.map(i=>{const H=actsOf(i.id),t=H.reduce((s,a)=>s+(a.sec||0),0);return`<div class="row tap ended" data-a="open" data-id="${i.id}"><span class="lead">${ic(i.st==='done'?'check':'archive','s20')}</span><div class="grow"><div class="bl ttl">${esc(i.n)}</div><div class="bm meta">${i.st==='done'?'已完成':'已封存'}${i.cd!=null?' · '+mdShort(dOf(i.cd)):''} · 已記錄 ${fmtDur(t)}</div></div>${ic('next','s20 c3')}</div>`}).join(''):'<div class="hint bm">沒有已結束的事項。</div>'}</div>`;
+}
+
+/* ===== 底部面板 ===== */
+function sheetBody(){
+  const s=S.sheet;if(!s)return'';
+  if(s.k==='capture')return`
+   <div class="btns" style="margin-top:0"><button class="btn tonal" data-a="sheet" data-v="timerSetup">${ic('clock','s20')}開始計時</button><button class="btn tonal" data-a="log" data-id="">${ic('log','s20')}補登活動</button></div>
+   <div style="border-top:1px solid var(--ln);margin:var(--s4) 0"></div>
+   <h2 class="tm sh">記下想法</h2><div class="bm c2">只需要名稱，其他之後再補。不會自動加入今日。</div>
+   <label class="field"><span>名稱</span><input class="inp" id="cn" placeholder="例如：學習 Docker" autocomplete="off"></label>
+   <label class="radio" style="padding-bottom:0" data-a="once"><span class="cb ${s.once?'on':''}" style="margin-left:-10px"><span>${s.once?ic('check','s16'):''}</span></span><span class="grow"><span class="bm">一次性事項</span><br><span class="bs c2">完成時打勾就好，選填</span></span></label>
+   <button class="btn full" style="margin-top:var(--s4)" data-a="capOk">記下</button>`;
+  if(s.k==='timerSetup')return`
+   <h2 class="tm sh">開始計時</h2><div class="bm c2">記成一般活動。要算進某個事項，從事項的開始按鈕計時。</div>
+   <label class="field"><span>活動名稱</span><input class="inp" id="tn" placeholder="例如：散步" autocomplete="off" value="${esc(s.name||'')}"></label>
+   <div class="grp"><div class="ts">模式</div>${seg('tmode',[['up','正向計時'],['down','倒數']],s.mode||'up','計時模式')}</div>
+   ${s.mode==='down'?`<div class="grp"><div class="ts">本次時長</div><div class="chips">${[15,25,45,60].map(m=>`<button class="chip ${s.len===m?'on':''}" data-a="tlen" data-v="${m}">${m} 分</button>`).join('')}</div><div class="bs c2" style="margin-top:8px">到時間只會提醒，可以繼續或停止。</div></div>`:''}
+   <button class="btn full" style="margin-top:var(--s6)" data-a="timerGo">開始</button>`;
+  if(s.k==='log'){
+    const a=s.aid?A.find(x=>x.id===s.aid):null,iid=a?a.iid:s.iid,i=iid?g(iid):null;
+    const days=[0,-1,-2,-3,-4,-5,-6];const d=a?a.d:(s.d??0);
+    return`<h2 class="tm sh">${a?'編輯活動':'補登活動'}</h2>
+    ${i?`<div class="bm c2">事項：${esc(i.n)}</div>`:`<label class="field"><span>活動名稱</span><input class="inp" id="ln" value="${esc(a?a.n:'')}" placeholder="例如：散步" autocomplete="off"></label>`}
+    <label class="field"><span>日期</span><select class="inp" id="ld">${(a&&a.d<-6?[a.d,...days]:days).map(x=>`<option value="${x}" ${x===d?'selected':''}>${md(dOf(x))} ${wkName(dOf(x))}${x===0?'（今天）':x===-1?'（昨天）':''}</option>`).join('')}</select></label>
+    <label class="field"><span>時長（分鐘）</span><input class="inp" id="lm" type="number" min="0" inputmode="numeric" value="${a&&a.sec!=null?Math.round(a.sec/60):''}" placeholder="不知道可以留空"></label>
+    <div class="bs c2" style="margin-top:4px">留空代表時長未知，不會算成 0。</div>
+    ${i&&i.t==='count'?`<label class="field"><span>目前進度（${i.u}，選填）</span><input class="inp" id="lp" type="number" min="0" value="${a&&a.prog!=null?a.prog:''}" placeholder="例如：95"></label>`:''}
+    <label class="field"><span>備註（選填）</span><input class="inp" id="lt" value="${esc(a?a.note:'')}" placeholder="做了什麼、下次想做什麼" autocomplete="off"></label>
+    <div class="btns">${a?`<button class="btn tonal" style="flex:none;padding:0 16px;color:var(--err)" data-a="delAct" data-id="${a.id}">刪除</button>`:''}<button class="btn" data-a="logOk" data-id="${a?a.id:''}">儲存</button></div>`;
+  }
+  if(s.k==='delAct'){const a=A.find(x=>x.id===s.aid);return`<h2 class="tm sh">刪除這筆活動？</h2><div class="bm c2">${esc(a.n)} · ${md(dOf(a.d))} · ${fmtDur(a.sec)}。刪除後無法復原，相關的進度與統計會重新計算。</div><div class="btns"><button class="btn tonal" data-a="${s.from==='tn'?'close':'editAct'}" data-id="${a.id}">取消</button><button class="btn danger" data-a="delActOk" data-id="${a.id}">刪除</button></div>`}
+  if(s.k==='skip'){const i=g(s.id),sec=todaySec(i.id);return`<h2 class="tm sh">今天先不做「${esc(i.n)}」</h2><div class="bm c2">${sec?`已記錄的 ${fmtDur(sec)}會保留。`:''}今天的相關提醒會停止，今天內隨時可以恢復。明天不會補做。</div>
+   <div class="grp"><div class="ts">原因（選填）</div><div class="chips">${['臨時有事','有點累','改天再說'].map(r=>`<button class="chip ${s.r===r?'on':''}" data-a="skipR" data-v="${r}">${r}</button>`).join('')}</div></div>
+   <button class="btn full" style="margin-top:var(--s6)" data-a="skipOk" data-id="${i.id}">今天先不做</button>`}
+  if(s.k==='view')return`<h2 class="tm sh">檢視選項</h2>
+   <div class="grp"><div class="ts">密度</div>${seg('density',[['list','清單'],['compact','緊湊']],S.density,'密度')}</div>
+   <div class="grp"><div class="ts">排序</div>${SORTS.map(([k,l])=>`<button class="radio ${S.sort===k?'on':''}" role="radio" aria-checked="${S.sort===k}" data-a="sort" data-v="${k}"><i></i><span class="bl">${l}</span></button>`).join('')}</div>
+   <div class="grp"><div class="ts">篩選</div><div class="chips">${FLTS.map(([k,l])=>`<button class="chip ${S.flt===k?'on':''}" data-a="flt" data-v="${k}">${S.flt===k?ic('check','s16'):''}${l}</button>`).join('')}</div></div>`;
+  if(s.k==='dayStart')return pick('每天開始於','這個時間之前記下的活動算前一天。',['00:00','01:00','02:00','03:00','04:00','05:00','06:00'].map(v=>[v,v]),S.dayStart,'setDayStart');
+  if(s.k==='cap')return pick('每日上限','期限提醒不受這個限制。',[[0,'不限'],[1,'1 則'],[2,'2 則'],[3,'3 則'],[5,'5 則']],S.rem.cap,'setCap');
+  if(s.k==='cool')return pick('閒置提醒間隔','同一事項兩次閒置提醒之間至少隔多久。',[[0,'不限制'],[12,'12 小時'],[24,'24 小時'],[48,'48 小時'],[72,'72 小時']],S.rem.cool,'setCool');
+  if(s.k==='quiet')return pick('安靜時段','這段時間不送出提醒。',[['','不設定'],['22:00-07:00','22:00–07:00'],['23:00-08:00','23:00–08:00'],['00:00-09:00','00:00–09:00']],S.rem.quiet?S.rem.quiet.join('-'):'','setQuiet');
+  if(s.k==='complete'){const i=g(s.id);return`<h2 class="tm sh">標記完成「${esc(i.n)}」</h2><div class="bm c2">完成後會離開今日清單與推薦，收在「設定 → 已結束的事項」，隨時可以重新開啟。</div><label class="field"><span>成果或心得（選填）</span><input class="inp" id="res" placeholder="例如：已能獨立完成…" autocomplete="off"></label><button class="btn full" style="margin-top:var(--s4)" data-a="completeOk" data-id="${i.id}">標記完成</button>`}
+  if(s.k==='delete'){const i=g(s.id),H=actsOf(i.id),t=H.reduce((x,a)=>x+(a.sec||0),0),u=H.filter(a=>a.sec==null).length,keep=s.keep!==false;
+   return`<h2 class="tm sh">永久刪除「${esc(i.n)}」？</h2><div class="bm c2">今日清單、策略、提醒、推薦與略過紀錄會一併刪除，無法復原。只想收起來，可以改用封存。</div>
+   ${H.length?`<div class="grp"><div class="ts">${H.length} 筆活動紀錄 · 已記錄 ${fmtDur(t)}${u?` · ${u} 筆時長未知`:''}</div>
+   <button class="radio ${keep?'on':''}" data-a="delKeep" data-v="1"><i></i><span><span class="bl">保留活動紀錄</span><br><span class="bs c2">改成一般活動，仍算在回顧裡</span></span></button>
+   <button class="radio ${keep?'':'on'}" data-a="delKeep" data-v="0"><i></i><span class="bl">連同活動紀錄一起刪除</span></button></div>`:''}
+   <div class="btns"><button class="btn tonal" data-a="setst" data-id="${i.id}" data-v="arch">改為封存</button><button class="btn danger" data-a="deleteOk" data-id="${i.id}">刪除</button></div>`}
+  return'';
+}
+const pick=(title,desc,opts,val,act)=>`<h2 class="tm sh">${title}</h2><div class="bm c2">${desc}</div><div class="grp" style="margin-top:var(--s2x)">${opts.map(([k,l])=>`<button class="radio ${String(k)===String(val)?'on':''}" role="radio" aria-checked="${String(k)===String(val)}" data-a="${act}" data-v="${k}"><i></i><span class="bl num">${l}</span></button>`).join('')}</div>`;
+
+/* ===== 選單（⋯） ===== */
+function menuItems(m,id){
+  const i=g(id);
+  if(m==='today'){const L=[['log','補登活動'],['skip','今天先不做']];if(hasToday(i.id)&&i.t!=='time')L.push(['closeToday','今天到此為止']);if(i.t==='done')L.unshift(['start','開始計時']);return L}
+  if(m==='rec')return[['addToday','加入今日'],['log','補登活動'],['snooze','暫不推薦']];
+  if(m==='int'){const L=[];if(i.st==='active')L.push(S.today.includes(i.id)?['removeToday','從今日移除']:['addToday','加入今日']);L.push(['log','補登活動']);return L}
+  if(m==='detail'){
+    if(i.st==='done')return[['setst:active','重新開啟'],['setst:arch','封存'],['delete','永久刪除…',1]];
+    if(i.st==='arch')return[['setst:active','恢復'],['delete','永久刪除…',1]];
+    const L=[['policy','管理策略']];
+    if(i.st==='active')L.push(S.today.includes(i.id)?['removeToday','從今日移除']:['addToday','加入今日']);
+    L.push(i.st==='active'?['setst:paused','暫停']:['setst:active','恢復'],['complete','標記完成'],['setst:arch','封存'],['delete','永久刪除…',1]);
+    return L;
+  }
+  return[];
+}
+
+/* ===== 計時 ===== */
+let tick=null;
+const ft=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=n=>String(n).padStart(2,'0');return(h?h+':'+p(m):p(m))+':'+p(x)};
+const RC=2*Math.PI*112;
+const ringFrac=t=>{const i=t.iid?g(t.iid):null;if(t.mode==='down')return Math.min(1,t.sec/(t.len*60));if(i&&i.t==='time'&&hasTgt(i))return Math.min(1,((i.per==='week'?weekSec(i.id):todaySec(i.id))+t.sec)/(i.g*60));return null};
+const ringLabel=t=>{const i=t.iid?g(t.iid):null;if(t.mode==='down')return`共 ${t.len} 分`;if(i&&i.t==='time'&&hasTgt(i))return`${i.per==='week'?'本週':'今天'} ${Math.floor(((i.per==='week'?weekSec(i.id):todaySec(i.id))+t.sec)/60)} / ${i.g} 分`;return'沒有設定期望量'};
+function timerView(){
+  const t=S.timer,i=t.iid?g(t.iid):null;
+  const shown=t.mode==='down'?Math.abs(t.len*60-t.sec):t.sec,over=t.mode==='down'&&t.sec>=t.len*60,f=ringFrac(t),o=S.timerFrom;
+  return`<div class="timer ${o?'an':''}" style="${Array.isArray(o)?`--ox:${o[0]}px;--oy:${o[1]}px`:''}" role="dialog" aria-label="計時">
+   <div class="top"><div class="grow"><div class="bm c2">${t.paused?'已暫停':'計時中'}</div></div></div>
+   <div class="mid"><div class="tl">${esc(i?i.n:t.name)}</div><div class="bm c2">${i?'':'一般活動 · '}${t.mode==='down'?(over?`已到 ${t.len} 分，可以繼續或停止`:`倒數 ${t.len} 分`):'正向計時'}</div>
+    <div class="ring"><svg viewBox="0 0 232 232" aria-hidden="true"><circle class="rt" cx="116" cy="116" r="112"/>${f!=null?`<circle class="rp" id="rp" cx="116" cy="116" r="112" stroke-dasharray="${RC}" stroke-dashoffset="${RC*(1-f)}"/>`:''}</svg>
+     <div><div class="dm num" id="clock">${over?'+':''}${ft(shown)}</div><div class="bm c2" id="rlab">${ringLabel(t)}</div></div></div>
+    <div class="bs c2">隨時可以停止，只會保存實際的時間。</div></div>
+   <div class="btns"><button class="btn tonal" data-a="tpause">${ic(t.paused?'play':'pause','s16')}${t.paused?'繼續':'暫停'}</button><button class="btn" data-a="tstop">停止並儲存</button></div>
+   <button class="tbtn" style="align-self:center;margin-top:var(--s2x)" data-a="tdiscard">捨棄這次計時</button>
+  </div>`;
+}
+function startTimer(o){
+  if(S.timer){snack('已有計時進行中');return}
+  S.timer={...o,sec:0,paused:false};S.sheet=null;S.menu=null;
+  clearInterval(tick);tick=setInterval(()=>{const t=S.timer;if(!t||t.paused)return;t.sec++;
+    if(t.mode==='down'&&t.sec===t.len*60){R();return}
+    const e=$('#clock');if(e){const shown=t.mode==='down'?Math.abs(t.len*60-t.sec):t.sec;e.textContent=(t.mode==='down'&&t.sec>=t.len*60?'+':'')+ft(shown)}
+    const rp=$('#rp');if(rp)rp.style.strokeDashoffset=RC*(1-ringFrac(t));const rl=$('#rlab');if(rl)rl.textContent=ringLabel(t)},1000);
+  R();
+}
+
+/* ===== 提示列（可復原） ===== */
+let snackT=null,undoFn=null;
+function snack(msg,act,fn){S.snack={msg,act};undoFn=fn||null;clearTimeout(snackT);snackT=setTimeout(()=>{S.snack=null;undoFn=null;R()},4000);R()}
+
+/* ===== 畫面組裝 ===== */
+function page(){
+  const sub=S.stack[S.stack.length-1];
+  if(sub){if(sub.k==='detail')return detailPage(sub.id);if(sub.k==='policy')return policyPage(sub.id);if(sub.k==='set')return settingsPage();if(sub.k==='rem')return remindersPage();if(sub.k==='ended')return endedPage()}
+  return{today:todayPage,ints:intentionsPage,act:activityPage,ins:insightsPage}[S.tab]();
+}
+const TABS=[['today','今日','orbit'],['ints','事項','list'],['act','活動','clock'],['ins','回顧','chart']];
+function protoBar(){
+  const b=(a,v,l,on)=>`<button class="${on?'on':''}" data-a="${a}" data-v="${v}">${l}</button>`;
+  return`<b>原型控制（不屬於 App）</b> 寬度 ${b('pw',360,'360',S.w===360)}${b('pw',400,'400',S.w===400)} 主題 ${b('theme','light','淺色',S.th==='light')}${b('theme','dark','深色',S.th==='dark')}${b('theme','auto','自動',S.th==='auto')} ${b('emptyToday',1,'清空今日清單',false)}${b('reset',1,'還原資料',false)}`;
+}
+let lastKey='';
+const navPos=i=>`left:calc(8px + (100% - 16px) * ${(2*i+1)/8} - 8px)`;
+/* 底線與指示線：先畫在舊位置，下一個影格滑到新位置 */
+function slideUnder(){const L=document.querySelectorAll('[data-to]');if(!L.length)return;requestAnimationFrame(()=>requestAnimationFrame(()=>L.forEach(e=>e.setAttribute('style',e.dataset.to))))}
+/* 列離開清單：先收合，再更新資料 */
+function leave(el,fn){el.style.height=el.offsetHeight+'px';el.classList.add('leaving');void el.offsetHeight;el.style.height='0px';el.style.opacity='0';setTimeout(fn,240)}
+const withLeave=(k,fn)=>{const el=document.querySelector(`[data-k="${k}"]`);return el?leave(el,fn):fn()};
+function R(){
+  const sc=$('.scr'),y=sc?sc.scrollTop:0,sh=$('.sheet'),sy=sh?sh.scrollTop:0;
+  const dark=S.th==='dark'||(S.th==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  document.documentElement.style.setProperty('--w',S.w+'px');
+  $('#proto').innerHTML=protoBar();
+  const onMain=!S.stack.length,ti=TABS.findIndex(t=>t[0]===S.tab);
+  const fresh=S.sheet&&!S._sheetOpen;S._sheetOpen=!!S.sheet;
+  let menu='';
+  if(S.menu){const it=menuItems(S.menu.m,S.menu.id);menu=`<div class="menuveil" data-a="closeMenu"></div><div class="menu" role="menu" style="top:${S.menu.y}px;right:${S.menu.r}px">${it.map(([a,l,d])=>`<button role="menuitem" class="${d?'err':''}" data-a="mi" data-v="${a}" data-id="${S.menu.id}">${l}</button>`).join('')}</div>`}
+  $('#app').innerHTML=`<div class="scr">${page()}</div>
+   ${onMain?`<div class="fade"></div><div class="dock"><nav aria-label="主要分頁"><span class="ind" style="${navPos(prevIdx.nav??ti)}" data-to="${navPos(ti)}"></span>${TABS.map(t=>`<button class="${S.tab===t[0]?'on':''}" data-a="tab" data-v="${t[0]}" aria-current="${S.tab===t[0]?'page':'false'}">${t[1]}</button>`).join('')}</nav><button class="fab" data-a="sheet" data-v="capture" aria-label="新增">${ic('plus')}</button></div>`:''}
+   ${S.sheet?`<div class="${fresh?'an':''}"><div class="scrim" data-a="close"></div><div class="sheet" role="dialog">${sheetBody()}</div></div>`:''}
+   ${S.timer?timerView():''}${menu}
+   ${S.snack?`<div class="snack" role="status"><span class="grow bm">${S.snack.msg}</span>${S.snack.act?`<button class="tbtn" data-a="undo">${S.snack.act}</button>`:''}</div>`:''}`;
+  const key=S.tab+JSON.stringify(S.stack[S.stack.length-1]||'');
+  const s2=$('.scr');s2.scrollTop=key===lastKey?y:0;lastKey=key;const s3=$('.sheet');if(s3)s3.scrollTop=sy;
+  fitMeta();slideUnder();
+  const top=S.stack[S.stack.length-1];if(top&&top.k==='policy'&&top.sec){const el=$('#pol-'+top.sec);if(el)requestAnimationFrame(()=>{const sc=$('.scr');sc.scrollTop+=el.getBoundingClientRect().top-sc.getBoundingClientRect().top-8});top.sec=null}
+  if(onMain)prevIdx.nav=ti;
+  S.fx=null;S.fxAct=null;S.fxEnter=null;S.timerFrom=null;
+  const q=$('#q');if(q&&S._focusQ){q.focus();S._focusQ=false}if(q)q.oninput=e=>{S.q=e.target.value;$('#ilist').innerHTML=intentionsList()};
+  const aq=$('#aq');if(aq)aq.oninput=e=>{S.aq=e.target.value;R();const n=$('#aq');n.focus();n.setSelectionRange(n.value.length,n.value.length)};
+  if(fresh){const f=$('#cn')||$('#tn');if(f&&S.sheet.focus!==false)f.focus()}
+}
+/* 窄螢幕：完整文字放不下時改用短版（Compose 以 onTextLayout 的 hasVisualOverflow 判斷） */
+function fitMeta(){document.querySelectorAll('.fit').forEach(e=>{e.textContent=e.dataset.full;if(e.scrollWidth>e.clientWidth+1)e.textContent=e.dataset.short})}
+addEventListener('resize',fitMeta);
+
+/* ===== 動作 ===== */
+const origin=el=>{if(!el||!el.getBoundingClientRect)return'c';const r=el.getBoundingClientRect(),p=$('#app').getBoundingClientRect();return[Math.round(r.left-p.left+r.width/2),Math.round(r.top-p.top+r.height/2)]};
+function setStatus(id,st){
+  const i=g(id),prev={st:i.st,cd:i.cd,today:[...S.today]};
+  i.st=st;if(st==='active')i.cd=null;else if(st==='done'||st==='arch'){if(i.cd==null)i.cd=0;if(st==='arch')S.today=S.today.filter(x=>x!==i.id)}
+  if(st==='paused')S.today=S.today.filter(x=>x!==i.id);
+  S.sheet=null;
+  const msg={paused:`已暫停「${i.n}」，不會出現在今日與推薦`,active:`已恢復「${i.n}」`,arch:`已封存「${i.n}」，歷史紀錄都保留`,done:`已完成「${i.n}」`}[st];
+  snack(esc(msg),'復原',()=>{i.st=prev.st;i.cd=prev.cd;S.today=prev.today});
+}
+function act(a,v,id,el){
+  switch(a){
+  case 'tab':if(S.tab!==v){S.fx='p';S.openAct=null}S.tab=v;S.stack=[];S.sheet=null;break;
+  case 'go':S.stack.push({k:v});break;
+  case 'goRem':S.stack.push({k:'rem'});break;
+  case 'goEnded':S.stack.push({k:'ended'});break;
+  case 'back':S.stack.pop();break;
+  case 'open':S.stack.push({k:'detail',id:+id});S.menu=null;S.openAct=null;break;
+  case 'sheet':S.sheet={k:v};break;
+  case 'close':S.sheet=null;break;
+  case 'menu':{const r=el.getBoundingClientRect(),p=$('#app').getBoundingClientRect();const items=menuItems(el.dataset.m,id).length;let y=r.bottom-p.top;if(y+items*44+16>p.height-16)y=r.top-p.top-items*44-16;S.menu={m:el.dataset.m,id:+id,y,r:p.right-r.right};break}
+  case 'closeMenu':S.menu=null;break;
+  case 'mi':S.menu=null;if(v.startsWith('setst:'))return setStatus(id,v.slice(6));return act(v,null,id);
+  case 'start':{const i=id?g(id):null;S.menu=null;S.timerFrom=origin(el);if(i)return startTimer({iid:i.id,mode:'up'});S.sheet={k:'timerSetup',mode:'up'};break}
+  case 'timerGo':{const n=$('#tn').value.trim();if(!n){$('#tn').focus();snack('請輸入活動名稱');return}S.timerFrom=origin(el);return startTimer({iid:null,name:n,mode:S.sheet.mode||'up',len:S.sheet.len||25})}
+  case 'tmode':S.sheet.name=$('#tn').value;S.sheet.mode=v;if(v==='down'&&!S.sheet.len)S.sheet.len=25;break;
+  case 'tlen':S.sheet.name=$('#tn').value;S.sheet.len=+v;break;
+  case 'tpause':S.timer.paused=!S.timer.paused;break;
+  case 'tstop':{const t=S.timer;clearInterval(tick);S.timer=null;const i=t.iid?g(t.iid):null;const n=i?i.n:t.name;A.push({id:++aid,iid:t.iid,n,d:0,tm:NOW,sec:t.sec,note:'',prog:null});const newId=aid;S.fxAct=newId;
+    return snack(`已記錄「${esc(n)}」${fmtDur(t.sec)}`,'編輯',()=>{S.sheet={k:'log',aid:newId}})}
+  case 'tdiscard':clearInterval(tick);S.timer=null;return snack('已捨棄，沒有建立紀錄');
+  case 'log':S.menu=null;S.sheet={k:'log',iid:id?+id:null,d:S.tab==='act'&&!S.stack.length?S.aDay:0};break;
+  case 'editAct':S.sheet={k:'log',aid:+id};break;
+  case 'logOk':{const s=S.sheet,a=s.aid?A.find(x=>x.id===s.aid):null,iid=a?a.iid:s.iid,i=iid?g(iid):null;
+    const nameEl=$('#ln');const n=i?i.n:nameEl.value.trim();if(!n){nameEl.focus();snack('請輸入活動名稱');return}
+    const mv=$('#lm').value.trim(),sec=mv===''?null:Math.max(0,+mv)*60,d=+$('#ld').value,note=$('#lt').value.trim(),pe=$('#lp'),prog=pe&&pe.value!==''?+pe.value:null;
+    if(a)Object.assign(a,{n,d,sec,note,prog});else{A.push({id:++aid,iid,n,d,tm:NOW,sec,note,prog});S.fxAct=aid}
+    if(i&&i.t==='count'&&prog!=null)i.cur=prog;
+    S.sheet=null;return snack(a?'已更新':'已儲存'+(sec==null?'，時長未知':''))}
+  case 'delAct':S.sheet={k:'delAct',aid:+id,from:v};break;
+  case 'arToggle':{const node=el.closest('.ar'),was=S.openAct===+id;
+    document.querySelectorAll('.ar.open').forEach(n=>{n.classList.remove('open');n.querySelector('.coll').classList.remove('open');n.querySelector('.row').setAttribute('aria-expanded','false')});
+    S.openAct=was?null:+id;if(!was){node.classList.add('open');node.querySelector('.coll').classList.add('open');el.setAttribute('aria-expanded','true');setTimeout(()=>node.scrollIntoView({block:'nearest',behavior:'smooth'}),240)}
+    return}
+  case 'tnEdit':{const node=el.closest('.tn');node.classList.add('editing');const t=$('#tn-t-'+id);if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
+  case 'tnCancel':break;
+  case 'tnToggle':{
+    // 只切換這一筆的展開狀態，不重畫整頁，才看得到展開的動畫
+    const node=el.closest('.tn'),was=S.openAct===+id;
+    document.querySelectorAll('.tn.open,.tn.editing').forEach(n=>{n.classList.remove('open','editing');n.querySelector('.coll').classList.remove('open');n.querySelector('.tn-head').setAttribute('aria-expanded','false')});
+    S.openAct=was?null:+id;
+    if(!was){node.classList.add('open');node.querySelector('.coll').classList.add('open');el.setAttribute('aria-expanded','true');setTimeout(()=>node.scrollIntoView({block:'nearest',behavior:'smooth'}),240)}
+    return}
+  case 'tnSave':{const a=A.find(x=>x.id===+id),i=a.iid?g(a.iid):null,prev={...a};
+    const mv=$('#tn-m-'+id).value.trim(),pe=$('#tn-p-'+id);
+    Object.assign(a,{note:$('#tn-t-'+id).value.trim(),d:+$('#tn-d-'+id).value,sec:mv===''?null:Math.max(0,+mv)*60,prog:pe&&pe.value!==''?+pe.value:a.prog});
+    if(i&&i.t==='count'&&a.prog!=null)i.cur=Math.max(i.cur,a.prog);
+    return snack('已更新這筆紀錄'+(a.sec==null?'，時長未知':''),'復原',()=>Object.assign(a,prev))}
+  case 'delActOk':{const k=A.findIndex(x=>x.id===+id),[r]=A.splice(k,1);S.sheet=null;S.openAct=null;return snack('已刪除這筆活動','復原',()=>A.splice(k,0,r))}
+  case 'check':{const row=el&&el.closest('[data-k]');if(row&&!row.dataset.going){row.dataset.going=1;el.classList.add('on');el.setAttribute('aria-checked','true');setTimeout(()=>leave(row,()=>act('checkOk',null,id)),280);return}return act('checkOk',null,id)}
+  case 'checkOk':{const i=g(id);i.st='done';i.cd=0;
+    // 在今日清單上完成的，展開「已達成」讓使用者看到它劃掉後的位置
+    if(S.today.includes(i.id)){S.openDone=true;S.fxEnter='d'+i.id}
+    return snack(`已完成「${esc(i.n)}」`,'復原',()=>{i.st='active';i.cd=null;S.fxEnter='t'+i.id})}
+  case 'uncheck':{const i=g(id);return withLeave('d'+i.id,()=>{i.st='active';i.cd=null;S.fxEnter='t'+i.id;snack(`已重新開啟「${esc(i.n)}」`,'復原',()=>{i.st='done';i.cd=0})})}
+  case 'actToday':S.tab='act';S.stack=[];S.aDay=0;S.aq='';S.fx='p';break;
+  case 'skip':S.sheet={k:'skip',id:+id};break;
+  case 'skipR':S.sheet.r=S.sheet.r===v?null:v;break;
+  case 'skipOk':{const i=g(id),r=S.sheet.r||'';S.sheet=null;R();return withLeave('t'+i.id,()=>{S.skips[i.id]={r};snack(`今天先不做「${esc(i.n)}」`,'復原',()=>{delete S.skips[i.id];S.fxEnter='t'+i.id})})}
+  case 'wskip':{const i=g(id);return withLeave('w'+i.id,()=>{S.skips[i.id]={r:''};snack(`已從小工具略過「${esc(i.n)}」`,'復原',()=>{delete S.skips[i.id]})})}
+  case 'restore':delete S.skips[id];delete S.closed[id];S.fxEnter='t'+id;return snack('已恢復到今日清單');
+  case 'closeToday':S.closed[id]=1;S.openDone=true;S.fxEnter='d'+id;return snack(`「${esc(g(id).n)}」今天到此為止`,'復原',()=>{delete S.closed[id]});
+  case 'toggleDone':{S.openDone=!S.openDone;el.setAttribute('aria-expanded',S.openDone);el.nextElementSibling.classList.toggle('open',S.openDone);const c=el.querySelector('.chev');if(c)c.classList.toggle('up',S.openDone);return}
+  case 'addToday':{const i=g(id);return withLeave('r'+i.id,()=>{S.today.push(i.id);delete S.skips[i.id];S.fxEnter='t'+i.id;snack(`已加入今日「${esc(i.n)}」`,'復原',()=>{S.today=S.today.filter(x=>x!==i.id)})})}
+  case 'removeToday':{const i=g(id);S.today=S.today.filter(x=>x!==i.id);return snack(`已從今日移除「${esc(i.n)}」`,'復原',()=>S.today.push(i.id))}
+  case 'snooze':{const i=g(id);return withLeave('r'+i.id,()=>{S.snoozed[i.id]=1;snack(`暫時不推薦「${esc(i.n)}」`,'復原',()=>{delete S.snoozed[i.id]})})}
+  case 'once':S.sheet.once=!S.sheet.once;S.sheet.focus=false;{const val=$('#cn').value;R();$('#cn').value=val;}return;
+  case 'capOk':{const n=$('#cn').value.trim();if(!n){$('#cn').focus();return}const nid=Math.max(...I.map(i=>i.id))+1;I.push({id:nid,n,t:S.sheet.once?'done':'free',imp:2,rec:1,st:'active',cr:0});S.sheet=null;
+    return snack(`已記下「${esc(n)}」，在事項裡找得到`,'復原',()=>{I.splice(I.findIndex(i=>i.id===nid),1)})}
+  case 'density':S.density=v;break;
+  case 'sort':S.sort=v;break;
+  case 'flt':S.flt=v;break;
+  case 'resetView':S.sort='orbit';S.flt='all';break;
+  case 'aweek':{const ws=weekStart(S.aDay)+ +v,cur=weekStart(0);if(ws>cur)return;S.aDay=ws===cur?0:ws+6;break}
+  case 'aday':S.aDay=+v;S.openAct=null;break;
+  case 'period':if(S.period!==v)S.fx='p';S.period=v;S.ip=0;S.bar=null;break;
+  case 'ip':{const n=Math.min(0,S.ip+ +v);if(n!==S.ip)S.fx=+v<0?'l':'r';S.ip=n;S.bar=null;break}
+  case 'qOpen':S.qOpen=!(S.qOpen||S.q);if(!S.qOpen)S.q='';S._focusQ=S.qOpen;break;
+  case 'bar':S.bar=S.bar===+v?null:+v;break;
+  case 'theme':S.th=v;break;
+  case 'pw':S.w=+v;break;
+  case 'setDayStart':S.dayStart=v;S.sheet=null;break;
+  case 'setCap':S.rem.cap=+v;S.sheet=null;break;
+  case 'setCool':S.rem.cool=+v;S.sheet=null;break;
+  case 'setQuiet':S.rem.quiet=v?v.split('-'):null;S.sheet=null;break;
+  case 'perm':S.rem.perm=true;return snack('已在系統設定允許通知');
+  case 'testNote':return snack('已排定，約 10 秒後送出測試通知');
+  case 'policy':S.pd=draftOf(g(id));S.stack.push({k:'policy',id:+id,sec:v||null});S.menu=null;break;
+  case 'ptype':S.pd.t=v;if(v==='time'){S.pd.per=S.pd.per==='none'||!S.pd.per?'day':S.pd.per;S.pd.g=S.pd.g||30}if(v==='freq'){S.pd.per=S.pd.per||'week';S.pd.g=S.pd.g||3}if((v==='time'||v==='freq')===false&&S.pd.rm.rt.cond==='below')S.pd.rm.rt.cond='noact';break;
+  case 'pper':S.pd.per=v;if(v==='none'&&S.pd.rm.rt.cond==='below')S.pd.rm.rt.cond='noact';break;
+  case 'psch':S.pd.sch=v;break;
+  case 'pday':{const d=+v,L=S.pd.days;if(L.includes(d)){if(L.length===1)return snack('每週至少選一天。不想自動加入，可以改成「不自動加入」');S.pd.days=L.filter(x=>x!==d)}else L.push(d);break}
+  case 'prem':S.pd.rm.on=!S.pd.rm.on;if(S.pd.rm.on&&!S.pd.rm.rt.on&&!S.pd.rm.ri.on&&!S.pd.rm.rd.on)S.pd.rm.rt.on=true;break;
+  case 'prt':S.pd.rm.rt.on=!S.pd.rm.rt.on;break;
+  case 'prtday':{const d=+v,L=S.pd.rm.rt.days;if(L.includes(d)){if(L.length===1)return snack('至少選一天');S.pd.rm.rt.days=L.filter(x=>x!==d)}else L.push(d);break}
+  case 'pcond':S.pd.rm.rt.cond=v;break;
+  case 'pri':S.pd.rm.ri.on=!S.pd.rm.ri.on;break;
+  case 'prid':S.pd.rm.ri.d=+v;break;
+  case 'prd':S.pd.rm.rd.on=!S.pd.rm.rd.on;break;
+  case 'prdl':S.pd.rm.rd.lead=+v;break;
+  case 'prec':S.pd.rec=!S.pd.rec;break;
+  case 'pimp':S.pd.imp=+v;break;
+  case 'psnz':S.pd.snz=+v;break;
+  case 'papply':S.pd.applyToday=v==='1';break;
+  case 'psave':{const i=g(id),x=S.pd,prev=JSON.parse(JSON.stringify(i)),prevToday=[...S.today];
+    if((x.t==='time'||x.t==='freq')&&x.per!=='none'&&!(x.g>0))x.per='none';
+    const trk={t:x.t,per:x.per,g:x.g,u:x.u,tot:x.tot},cur=draftOf({...i,pend:null});
+    const trkChanged=['t','per','g','u','tot'].some(k=>String(trk[k]??'')!==String(cur[k]??''));
+    /* 追蹤方式的變更：選「從明天開始」時先記成待生效，今天的進度仍用原本的設定計算 */
+    if(trkChanged&&!x.applyToday)i.pend=trk;else{Object.assign(i,trk);i.pend=null}
+    Object.assign(i,{sch:x.sch==='none'?null:x.sch,days:x.sch==='weekly'?[...x.days]:undefined,rm:JSON.parse(JSON.stringify(x.rm)),rec:x.rec?1:0,imp:x.imp,snz:x.snz});
+    if(i.t==='count'&&i.cur==null)i.cur=0;
+    let msg='已儲存管理策略';
+    if(x.applyToday&&schedToday(i)&&!S.today.includes(i.id)){S.today.push(i.id);msg+='，已加入今天的清單'}
+    else if(!x.applyToday)msg+='。追蹤與清單的變更從明天開始';
+    S.stack.pop();
+    return snack(msg,'復原',()=>{for(const k of Object.keys(i))delete i[k];Object.assign(i,prev);S.today=prevToday})}
+  case 'complete':S.sheet={k:'complete',id:+id};break;
+  case 'completeOk':{const i=g(id);i.res=$('#res').value.trim();return setStatus(id,'done')}
+  case 'setst':return setStatus(id,v);
+  case 'delete':S.sheet={k:'delete',id:+id,keep:true};break;
+  case 'delKeep':S.sheet.keep=v==='1';break;
+  case 'deleteOk':{const i=g(id),keep=S.sheet.keep!==false;for(let k=A.length-1;k>=0;k--)if(A[k].iid===i.id){if(keep)A[k].iid=null;else A.splice(k,1)}
+    I.splice(I.findIndex(x=>x.id===i.id),1);S.today=S.today.filter(x=>x!==i.id);delete S.skips[i.id];S.sheet=null;S.stack.pop();
+    return snack(keep?'已刪除事項，活動紀錄保留為一般活動':'已刪除事項與活動紀錄')}
+  case 'undo':if(undoFn)undoFn();undoFn=null;clearTimeout(snackT);S.snack=null;break;
+  case 'emptyToday':S.today.forEach(x=>S.skips[x]={r:''});break;
+  case 'reset':location.reload();return;
+  default:return;
+  }
+  R();
+}
+document.addEventListener('input',e=>{const f=e.target.dataset&&e.target.dataset.pf;if(!f||!S.pd)return;
+  const path=f.split('.'),last=path.pop();let o=S.pd;path.forEach(k=>o=o[k]);
+  o[last]=e.target.type==='number'?(e.target.value===''?null:+e.target.value):e.target.value});
+document.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.pf&&S.pd){const k=document.activeElement;R()}});
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-a]');if(!t||!t.dataset.a||t.disabled)return;
+  if(Date.now()-dragEnd<250)return;
+  act(t.dataset.a,t.dataset.v,t.dataset.id,t);
+});
+/* 今日清單向右滑：今天先不做 */
+let sx=null,sy=0,se=null,dragEnd=0;
+document.addEventListener('pointerdown',e=>{se=e.target.closest('.drag');sx=se&&!e.target.closest('button')?e.clientX:null;sy=e.clientY});
+document.addEventListener('pointermove',e=>{if(sx==null)return;const dx=e.clientX-sx;if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(e.clientY-sy)){se.style.transition='none';se.style.transform=`translateX(${Math.max(0,Math.min(dx,160))}px)`}});
+document.addEventListener('pointerup',e=>{if(sx==null)return;const dx=e.clientX-sx;se.style.transition='transform .2s';se.style.transform='';if(Math.abs(dx)>8)dragEnd=Date.now();if(dx>96){S.sheet={k:'skip',id:+se.dataset.swipe};R()}sx=null});
 document.addEventListener('pointercancel',()=>{if(se)se.style.transform='';sx=null});
-document.addEventListener('change',e=>{if(e.target.id=='dj'&&e.target.value){S.day=Math.min(0,Math.round((new Date(e.target.value+'T00:00')-new Date(2026,11,12))/864e5));R()}});
 R();
 </script>
 </body>
