@@ -393,7 +393,7 @@ private fun TodayPage(
     }
 }
 
-private val HeaderWeekday = DateTimeFormatter.ofPattern("EEEE", Locale.TAIWAN)
+private val HeaderWeekday = DateTimeFormatter.ofPattern("EEE", Locale.TAIWAN)
 private val HeaderMonthDay = DateTimeFormatter.ofPattern("M 月 d 日", Locale.TAIWAN)
 
 /** Minutes precision for summaries (SPEC §5.5). */

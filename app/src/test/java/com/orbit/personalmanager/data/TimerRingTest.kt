@@ -36,6 +36,17 @@ class TimerRingTest {
     }
 
     @Test
+    fun durationLabelShowsWholeMinutesRoundedDown() {
+        val target = snapshot(TrackingMode.DURATION, TrackingPeriod.DAILY, "30")
+        assertEquals("0 / 30 分", dailyProgress(today, target, listOf(session("a", today, 11))).label)
+        assertEquals("1 / 30 分", dailyProgress(today, target, listOf(session("a", today, 119))).label)
+        assertEquals("29 / 30 分", dailyProgress(today, target, listOf(session("a", today, 1_799))).label)
+        assertEquals("30 / 30 分", dailyProgress(today, target, listOf(session("a", today, 1_800))).label)
+        val total = snapshot(TrackingMode.DURATION, TrackingPeriod.TOTAL, null)
+        assertEquals("累計 2 分", dailyProgress(today, total, listOf(session("a", today, 150))).label)
+    }
+
+    @Test
     fun countdownUsesThisSessionAndNoExpectationMeansNoProgress() {
         assertEquals(0.25f, timerRing(null, 1_200, 300)!!, 0.0001f)
         assertNull(timerRing(null, null, 300))

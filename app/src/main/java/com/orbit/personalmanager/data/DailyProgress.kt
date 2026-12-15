@@ -154,7 +154,8 @@ internal fun dailyProgress(
     val actualLabel = when {
         mode == TrackingMode.DURATION && actual == null ->
             if (durationRecords.isEmpty()) "0" else "時長未知"
-        actual != null -> (if (mode == TrackingMode.DURATION) actual.setScale(1, RoundingMode.DOWN) else actual)
+        // Durations read in whole minutes (SPEC §5.5), rounded down so "30 / 30" never shows before it is reached.
+        actual != null -> (if (mode == TrackingMode.DURATION) actual.setScale(0, RoundingMode.DOWN) else actual)
             .stripTrailingZeros().toPlainString()
         else -> "—"
     }

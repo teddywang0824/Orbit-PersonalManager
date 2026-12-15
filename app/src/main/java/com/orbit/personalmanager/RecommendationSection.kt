@@ -138,35 +138,38 @@ internal fun LazyListScope.suggestionsSection(
     }
 }
 
+/**
+ * Prototype: a plain "可以回來看看" heading. Sorting and the time filter (REC-02) sit behind a view icon on the
+ * heading; the note names the order only when it is not the default.
+ */
 @Composable
 private fun SuggestionOptions(options: Suggestions) {
     var menu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth()) {
-        SectionHeader("可以回來看看")
-        Box(Modifier.align(Alignment.BottomEnd).padding(bottom = 2.dp)) {
-            val label = if (options.sort == RecommendationSort.SMART) "智慧排序" else "最久未活動"
-            TextButton(onClick = { menu = true }) {
-                Text(options.minutes?.let { "$label · ${it} 分" } ?: label)
-                Spacer(Modifier.width(4.dp))
-                OrbitIcon(Symbol.MORE, size = 16)
-            }
+    val custom = listOfNotNull(
+        "最久未活動".takeIf { options.sort != RecommendationSort.SMART },
+        options.minutes?.let { "我有 $it 分鐘" },
+    ).joinToString(" · ").ifEmpty { null }
+    SectionHeader("可以回來看看", note = custom, trailing = {
+        Box {
+            IconControl(Symbol.VIEW, R.string.recommendation_options) { menu = true }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 RecommendationSort.entries.forEach { order ->
-                    DropdownMenuItem(text = {
-                        Text(if (order == RecommendationSort.SMART) "智慧排序" else "最久未活動")
-                    }, onClick = { options.onSort(order); menu = false })
+                    val name = if (order == RecommendationSort.SMART) "智慧排序" else "最久未活動"
+                    DropdownMenuItem(text = { Text(name) }, onClick = { options.onSort(order); menu = false },
+                        trailingIcon = if (order == options.sort) { { OrbitIcon(Symbol.CHECK, colors.primary, 18) } } else null)
                 }
                 HorizontalDivider()
                 listOf(null, 15, 30, 60).forEach { minutes ->
                     DropdownMenuItem(text = { Text(minutes?.let { "我有 $it 分鐘" } ?: "不限時間") },
-                        onClick = { options.onMinutes(minutes); menu = false })
+                        onClick = { options.onMinutes(minutes); menu = false },
+                        trailingIcon = if (minutes == options.minutes) { { OrbitIcon(Symbol.CHECK, colors.primary, 18) } } else null)
                 }
             }
         }
-    }
+    })
     if (options.minutes != null) {
-        Text("依已記錄時長的中位數篩選，也保留時長未知的事項。",
+        Text("依已記錄時長的中位數篩選，也保留時長未知的事項。", Modifier.padding(top = 8.dp),
             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
@@ -181,10 +184,12 @@ private fun SuggestionRow(
     var menu by remember { mutableStateOf(false) }
     val age = row.daysSinceReference
     val latest = row.latestActivity
+    // Prototype `recs`: the second line says how recent, the third why it is suggested (REC-01, REC-06).
     val recency = when {
-        row.lastActivityDate == null -> if (age == 0L) "今天記下 · 尚無活動紀錄" else "$age 天前記下 · 尚無活動紀錄"
-        age == 0L -> "今天已有活動紀錄"
-        else -> "上次活動在 $age 天前"
+        row.lastActivityDate == null -> "尚無活動紀錄"
+        age == 0L -> "最近活動 今天"
+        age == 1L -> "最近活動 昨天"
+        else -> "最近活動 $age 天前"
     }
     val note = latest?.let { record ->
         listOfNotNull(record.progress?.let { "$it${record.unit.orEmpty()}" }, record.note.takeIf { it.isNotBlank() })
@@ -195,12 +200,19 @@ private fun SuggestionRow(
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(listOfNotNull(recency, note).joinToString(" · "), color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val why = listOfNotNull("你設為較重要".takeIf { RecommendationReason.PRIORITY in row.reasons },
+            Text(listOfNotNull(recency, note.takeIf { row.lastActivityDate != null }).joinToString(" · "),
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            // States only what the records show: no record or no recent record, never that the user forgot.
+            val reason = when {
+                row.lastActivityDate == null -> if (age == 0L) "尚無紀錄，今天建立" else "尚無紀錄，建立於 $age 天前"
+                RecommendationReason.PRIORITY in row.reasons -> "你標示為重要"
+                age == 0L -> "今天已有活動紀錄"
+                else -> "$age 天沒有活動紀錄"
+            }
+            val why = listOfNotNull(reason,
                 if (showDuration) row.typicalDurationSeconds?.let { "通常約 " + durationText(it) } ?: "時長未知" else null)
-            if (why.isNotEmpty()) Text(why.joinToString(" · "), color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall)
+            Text(why.joinToString(" · "), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
         PlayButton("直接開始，$title", enabled = !busy, onClick = play)
         Box {

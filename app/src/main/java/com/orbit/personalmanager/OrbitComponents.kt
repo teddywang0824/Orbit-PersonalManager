@@ -115,7 +115,9 @@ internal fun SectionHeader(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Column(modifier.fillMaxWidth().padding(top = top)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom,
+        // A trailing control is taller than the text, so the row centres on it instead of sitting on the baseline.
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            verticalAlignment = if (trailing == null) Alignment.Bottom else Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 title,
