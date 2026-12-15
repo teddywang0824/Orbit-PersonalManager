@@ -480,12 +480,9 @@ private fun DetailPage(
     var deleting by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconControl(Symbol.BACK, R.string.back) { open(null) }
-            Spacer(Modifier.weight(1f))
+        SubPageTitle(null, { open(null) }) {
             if (item != null && !state.readFailed) {
                 SmallButton(R.string.manage_policy, !change.busy) { manager.openPolicies(id) }
-                Spacer(Modifier.width(8.dp))
                 SmallButton(R.string.intention_more, !change.busy) { more = true }
             }
         }
@@ -597,9 +594,9 @@ private fun CompleteSheet(item: Intention, manager: IntentionViewModel, dismiss:
             .padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.complete_title, item.title), style = MaterialTheme.typography.titleMedium)
             SecondaryText(R.string.complete_hint)
-            OutlinedTextField(outcome, { outcome = it }, Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.complete_outcome)) },
-                placeholder = { Text(stringResource(R.string.complete_outcome_example)) }, minLines = 2, maxLines = 6)
+            OrbitTextField(outcome, { outcome = it }, modifier = Modifier.fillMaxWidth(),
+                label = stringResource(R.string.complete_outcome),
+                placeholder = stringResource(R.string.complete_outcome_example), minLines = 2, maxLines = 6)
             Button(onClick = { dismiss(); manager.complete(item, outcome) }, Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.complete_item))
             }
@@ -648,7 +645,7 @@ private fun DeleteSheet(item: Intention, sessions: List<ActivitySession>?, timin
                 Modifier.fillMaxWidth(), enabled = !timing, colors = ButtonDefaults.buttonColors(containerColor = colors.error,
                     contentColor = colors.onError)) { Text(stringResource(R.string.delete_confirm)) }
             if (item.status.canTransitionTo(IntentionStatus.ARCHIVED)) {
-                OutlinedButton(onClick = { dismiss(); manager.changeStatus(item, IntentionStatus.ARCHIVED) },
+                OrbitOutlinedButton(onClick = { dismiss(); manager.changeStatus(item, IntentionStatus.ARCHIVED) },
                     Modifier.fillMaxWidth()) { Text(stringResource(R.string.delete_archive_instead)) }
             }
         }
@@ -710,11 +707,7 @@ private fun SettingsPage(
     val reminder = remember { com.orbit.personalmanager.reminder.reminderSettings(context) }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconControl(Symbol.BACK, R.string.back, back)
-            Text(stringResource(R.string.settings_title), Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium)
-        }
+        SubPageTitle(stringResource(R.string.settings_title), back)
         SectionHeading(R.string.settings_manage)
         Column {
             SettingsLink(stringResource(R.string.reminder_settings_title), reminderSummary(reminder), openReminders)
@@ -760,21 +753,19 @@ private fun CaptureSheet(
             HorizontalDivider()
             Text(stringResource(R.string.capture_heading), style = MaterialTheme.typography.titleMedium)
             SecondaryText(R.string.capture_hint)
-            OutlinedTextField(
+            OrbitTextField(
                 value = state.title, onValueChange = manager::changeTitle, singleLine = true,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                placeholder = { Text(stringResource(R.string.capture_placeholder)) },
-                label = { Text(stringResource(R.string.intention_title)) },
-                enabled = !busy, shape = RoundedCornerShape(12.dp),
+                fieldModifier = Modifier.focusRequester(focus),
+                placeholder = stringResource(R.string.capture_placeholder),
+                label = stringResource(R.string.intention_title),
+                enabled = !busy,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (canSave) manager.saveTitle(oneOff) }),
             )
             // Optional preset only; capture still needs nothing but a title (INT-01).
-            FilterChip(selected = oneOff, onClick = { oneOff = !oneOff }, enabled = !busy,
-                label = { Text(stringResource(R.string.capture_one_off)) })
+            OrbitChip(oneOff, { oneOff = !oneOff }, stringResource(R.string.capture_one_off), enabled = !busy)
             if (state.saveMessage == R.string.intention_save_failed) StatusMessage(state.saveMessage)
-            Button(onClick = { manager.saveTitle(oneOff) }, modifier = Modifier.fillMaxWidth(), enabled = canSave,
-                shape = RoundedCornerShape(12.dp)) {
+            Button(onClick = { manager.saveTitle(oneOff) }, modifier = Modifier.fillMaxWidth(), enabled = canSave) {
                 Text(stringResource(if (busy) R.string.intention_saving else R.string.capture_submit))
             }
         }
@@ -789,20 +780,13 @@ internal fun Panel(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-@Composable
-internal fun IconControl(symbol: Symbol, label: Int, action: () -> Unit) {
-    val description = stringResource(label)
-    IconButton(onClick = action, modifier = Modifier.semantics { contentDescription = description }) {
-        Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-            contentAlignment = Alignment.Center) { OrbitIcon(symbol, MaterialTheme.colorScheme.onSurfaceVariant, 18) }
-    }
-}
 
 @Composable
 private fun SmallButton(label: Int, enabled: Boolean, action: () -> Unit) {
-    TextButton(onClick = action, enabled = enabled, colors = ButtonDefaults.textButtonColors(
-        containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    )) { Text(stringResource(label), style = MaterialTheme.typography.labelLarge) }
+    // Prototype `.tbtn`: accent text with no fill, so the page's one filled button stays the main action.
+    TextButton(onClick = action, enabled = enabled, shape = RoundedCornerShape(12.dp)) {
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+    }
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -822,14 +806,13 @@ private fun TitleEditSheet(edit: TitleEdit, onEdit: (TitleEdit?) -> Unit, onSave
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SectionHeading(R.string.intention_edit_title)
-            OutlinedTextField(
+            OrbitTextField(
                 value = edit.draft,
                 onValueChange = { onEdit(edit.copy(draft = it, error = null)) },
                 enabled = !edit.saving,
                 singleLine = true,
-                label = { Text(stringResource(R.string.intention_title)) },
+                label = stringResource(R.string.intention_title),
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (canSave) onSave() }),
             )
@@ -912,7 +895,7 @@ private fun dayStartText(minutes: Int) = "%02d:%02d".format(minutes / 60, minute
 @Composable
 private fun CaptureShortcut(symbol: Symbol, label: Int, enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    FilledTonalButton(onClick = onClick, enabled = enabled, modifier = modifier, shape = RoundedCornerShape(12.dp),
+    OrbitOutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)) {
         OrbitIcon(symbol, if (enabled) colors.primary else colors.onSurfaceVariant, 18)
         Spacer(Modifier.width(8.dp))
@@ -952,11 +935,7 @@ private fun reminderSummary(settings: com.orbit.personalmanager.reminder.Reminde
 private fun ReminderSettingsPage(back: () -> Unit, testControls: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconControl(Symbol.BACK, R.string.back, back)
-            Text(stringResource(R.string.reminder_settings_title), Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleLarge)
-        }
+        SubPageTitle(stringResource(R.string.reminder_settings_title), back)
         com.orbit.personalmanager.reminder.ReminderSettingsPanel(showTitle = false)
         var showTest by rememberSaveable { mutableStateOf(false) }
         TextButton(onClick = { showTest = !showTest }) {

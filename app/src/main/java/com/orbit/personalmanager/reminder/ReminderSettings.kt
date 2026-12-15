@@ -1,5 +1,7 @@
 package com.orbit.personalmanager.reminder
 
+import com.orbit.personalmanager.OrbitOutlinedButton
+import com.orbit.personalmanager.OrbitTextField
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Context
@@ -187,7 +189,6 @@ internal fun ReminderSettingsPanel(showTitle: Boolean = true) {
         if (saveError) ReminderHint(R.string.reminder_settings_save_error, error = true)
         Button(
             enabled = !saving && draft != null && (draft != saved || saveError),
-            shape = RoundedCornerShape(12.dp),
             onClick = {
                 val settings = draft ?: return@Button
                 focus.clearFocus()
@@ -265,10 +266,9 @@ private fun QuietTimePicker(
     val context = LocalContext.current
     val time = String.format(Locale.ROOT, "%02d:%02d", minute / 60, minute % 60)
     val title = stringResource(label, time)
-    OutlinedButton(
+    OrbitOutlinedButton(
         enabled = enabled,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
         onClick = {
             TimePickerDialog(
                 context,
@@ -290,16 +290,13 @@ private fun ReminderNumberField(
     enabled: Boolean,
     onChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    OrbitTextField(
         value = value,
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(title)) },
-        supportingText = {
-            Text(stringResource(if (valid) hint else R.string.reminder_settings_number_error))
-        },
+        label = stringResource(title),
+        supportingText = stringResource(if (valid) hint else R.string.reminder_settings_number_error),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(12.dp),
         isError = !valid,
         enabled = enabled,
         singleLine = true,

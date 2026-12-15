@@ -161,49 +161,30 @@ internal fun ActivityScreen(
                             focus.clearFocus()
                             onLog(if (searching) today else selected)
                         },
-                        modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f),
                     ) { Text(stringResource(R.string.activity_log_title)) }
-                    OutlinedButton(onClick = {
+                    OrbitOutlinedButton(onClick = {
                         focus.clearFocus()
                         onTimer()
-                    }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                    }, modifier = Modifier.weight(1f)) {
                         Text(stringResource(R.string.activity_start_timer))
                     }
                 }
             }
         }
         item(key = "activity-search") {
-            OutlinedTextField(
+            OrbitSearchField(
                 value = search,
                 onValueChange = { search = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.activity_search)) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                placeholder = stringResource(R.string.activity_search),
                 trailingIcon = if (search.isEmpty()) null else {
                     { TextButton(onClick = { search = "" }) { Text(stringResource(R.string.intentions_list_clear)) } }
                 },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = theme.surface,
-                    unfocusedContainerColor = theme.surface,
-                    unfocusedBorderColor = theme.outlineVariant,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
             )
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(ActivityTypeFilter.entries) { option ->
-                    FilterChip(
-                        selected = option == filter,
-                        onClick = { filter = option },
-                        label = { Text(stringResource(option.label)) },
-                        shape = CircleShape,
-                        border = null,
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = theme.surfaceVariant, labelColor = theme.onSurfaceVariant,
-                            selectedContainerColor = theme.primaryContainer, selectedLabelColor = theme.onPrimaryContainer,
-                        ),
-                    )
+                    OrbitChip(option == filter, { filter = option }, stringResource(option.label))
                 }
             }
         }
@@ -483,9 +464,20 @@ private fun activityTotalLabel(durations: List<Long?>): String {
     return stringResource(R.string.activity_recorded_duration, activityDurationLabel(seconds))
 }
 
+/**
+ * Summaries show whole minutes; only an activity's own details pass [precise] to keep seconds (SPEC §5.5).
+ * A known duration under a minute reads "less than a minute", never 0, so it is not mistaken for nothing.
+ */
 @Composable
-internal fun activityDurationLabel(seconds: Long?): String {
+internal fun activityDurationLabel(seconds: Long?, precise: Boolean = false): String {
     if (seconds == null) return stringResource(R.string.activity_unknown_duration)
+    if (!precise) {
+        if (seconds in 1..59) return stringResource(R.string.activity_under_minute)
+        return listOfNotNull(
+            if (seconds >= 3_600) stringResource(R.string.activity_hours, seconds / 3_600) else null,
+            if (seconds < 3_600 || seconds / 60 % 60 > 0) stringResource(R.string.activity_minutes, seconds / 60 % 60) else null,
+        ).joinToString(" ")
+    }
     val components = listOfNotNull(
         if (seconds >= 3_600) stringResource(R.string.activity_hours, seconds / 3_600) else null,
         if (seconds / 60 % 60 > 0) stringResource(R.string.activity_minutes, seconds / 60 % 60) else null,

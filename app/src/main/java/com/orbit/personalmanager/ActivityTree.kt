@@ -42,7 +42,7 @@ private fun recordLine(session: ActivitySession): String {
         Instant.ofEpochMilli(it).atZone(ZoneId.of(session.zoneId)).toLocalTime().toString().take(5)
     }
     val day = "${date.monthValue}/${date.dayOfMonth} 週${WEEKDAYS[date.dayOfWeek.value - 1]}"
-    return listOfNotNull(listOfNotNull(day, time).joinToString(" "), activityDurationLabel(session.durationSeconds),
+    return listOfNotNull(listOfNotNull(day, time).joinToString(" "), activityDurationLabel(session.durationSeconds, precise = true),
         session.progress?.let { it + session.unit.orEmpty() }).joinToString(" · ")
 }
 
@@ -177,21 +177,21 @@ private fun TreeForm(editor: ActivityEditorState, model: ActivityLogViewModel) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(draft.note, { model.change(draft.copy(note = it)) }, Modifier.fillMaxWidth().padding(end = 8.dp),
-            label = { Text(stringResource(R.string.tree_note)) }, minLines = 3, maxLines = 10, enabled = enabled)
+        OrbitTextField(draft.note, { model.change(draft.copy(note = it)) }, modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+            label = stringResource(R.string.tree_note), minLines = 3, maxLines = 10, enabled = enabled)
         Row(Modifier.padding(end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(draft.date, { model.change(draft.copy(date = it)) }, Modifier.weight(1f),
-                label = { Text(stringResource(R.string.tree_date)) }, placeholder = { Text("2026-12-13") }, singleLine = true, enabled = enabled)
+            OrbitTextField(draft.date, { model.change(draft.copy(date = it)) }, modifier = Modifier.weight(1f),
+                label = stringResource(R.string.tree_date), placeholder = "2026-12-13", singleLine = true, enabled = enabled)
             // A changed duration cannot keep the old start and end, so they are cleared with it.
-            OutlinedTextField(draft.duration, { model.change(draft.copy(duration = it, start = "", end = "")) },
-                Modifier.weight(1f), label = { Text(stringResource(R.string.tree_duration)) }, placeholder = { Text("25") }, singleLine = true,
+            OrbitTextField(draft.duration, { model.change(draft.copy(duration = it, start = "", end = "")) },
+                modifier = Modifier.weight(1f), label = stringResource(R.string.tree_duration), placeholder = "25", singleLine = true,
                 enabled = enabled, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         }
         if (timed) Text(stringResource(R.string.tree_timing_hint), style = MaterialTheme.typography.bodySmall,
             color = colors.onSurfaceVariant)
         if (editor.original?.unit != null || draft.progress.isNotBlank()) {
-            OutlinedTextField(draft.progress, { model.change(draft.copy(progress = it)) },
-                Modifier.fillMaxWidth().padding(end = 8.dp), label = { Text(stringResource(R.string.activity_progress_optional)) },
+            OrbitTextField(draft.progress, { model.change(draft.copy(progress = it)) },
+                modifier = Modifier.fillMaxWidth().padding(end = 8.dp), label = stringResource(R.string.activity_progress_optional),
                 singleLine = true, enabled = enabled, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
         }
         editor.issue?.let { Text(stringResource(it.message()), color = colors.error, style = MaterialTheme.typography.bodySmall) }

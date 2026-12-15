@@ -110,13 +110,7 @@ internal fun DailyRow(
             if (item.status == IntentionStatus.ACTIVE && day.pending) {
                 // One main action per row: start for tracked items, the checkbox for one-off items.
                 if (!isDetail && checkOff == null) {
-                    val startLabel = stringResource(R.string.quick_play_for, item.title)
-                    IconButton(onClick = { play(item) }, modifier = Modifier.size(48.dp).semantics {
-                        contentDescription = startLabel
-                    }) {
-                        Box(Modifier.size(36.dp).background(colors.primaryContainer, CircleShape),
-                            contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLAY, colors.onPrimaryContainer, 16) }
-                    }
+                    PlayButton(stringResource(R.string.quick_play_for, item.title)) { play(item) }
                 }
                 var menu by remember { mutableStateOf(false) }
                 Box {
@@ -153,12 +147,10 @@ internal fun DailyRow(
                     // Quick reasons only fill the optional field; skipping never requires one.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SkipReasons.forEach { option ->
-                            FilterChip(selected = reason == option, onClick = {
-                                reason = if (reason == option) "" else option
-                            }, label = { Text(option) })
+                            OrbitChip(reason == option, { reason = if (reason == option) "" else option }, option)
                         }
                     }
-                    OutlinedTextField(reason, { reason = it }, label = { Text("原因（選填）") }, maxLines = 3)
+                    OrbitTextField(reason, { reason = it }, label = "原因（選填）", maxLines = 3)
                 }
             },
             confirmButton = {
@@ -194,11 +186,11 @@ internal fun DecisionHistory(id: Long, date: LocalDate, manager: IntentionViewMo
     }
 }
 
+/** Summary duration in whole minutes (SPEC §5.5); under a minute is not shown as 0. */
 internal fun durationText(seconds: Long?): String = when {
     seconds == null -> "時長未知"
-    seconds < 60 -> "$seconds 秒"
-    seconds % 60 == 0L -> "${seconds / 60} 分"
-    else -> "${seconds / 60} 分 ${seconds % 60} 秒"
+    seconds in 1..59 -> "不到 1 分"
+    else -> "${seconds / 60} 分"
 }
 
 /** Uses the full text unless it would be cut off, then the short form with the same facts (ADR 0012). */

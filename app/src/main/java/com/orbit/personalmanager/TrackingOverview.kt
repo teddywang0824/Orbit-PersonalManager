@@ -74,12 +74,12 @@ internal fun TrackingOverview(summary: IntentionSummary, status: IntentionStatus
 internal fun QuickActions(mode: TrackingMode?, play: () -> Unit, setup: () -> Unit, log: () -> Unit) {
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Button(onClick = play, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 14.dp)) {
+        Button(onClick = play, contentPadding = PaddingValues(horizontal = 14.dp)) {
             OrbitIcon(Symbol.PLAY, size = 16)
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.timer_start))
         }
-        FilledTonalButton(onClick = log, shape = RoundedCornerShape(12.dp)) {
+        OrbitOutlinedButton(onClick = log) {
             Text(stringResource(if (mode == TrackingMode.QUANTITY) R.string.update_quantity else R.string.log_general))
         }
         val options = stringResource(R.string.timer_options)

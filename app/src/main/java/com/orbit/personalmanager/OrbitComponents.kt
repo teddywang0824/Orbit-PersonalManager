@@ -1,5 +1,22 @@
 package com.orbit.personalmanager
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -180,4 +197,186 @@ internal fun DayTrackAxis(dayStartMinutes: Int) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** The prototype's track tone (--trk): borders of chips, secondary buttons and inputs, and disabled icons. */
+internal val ColorScheme.track: Color
+    get() = if (background.luminance() > 0.5f) Color(0xFFD3CABF) else Color(0xFF4A433D)
+
+/**
+ * A bare icon action (prototype `.ib`): no fill, secondary text colour. IconButton keeps the 48dp touch target.
+ */
+@Composable
+internal fun IconControl(symbol: Symbol, label: Int, action: () -> Unit) {
+    val description = stringResource(label)
+    IconButton(onClick = action, modifier = Modifier.semantics { contentDescription = description }) {
+        OrbitIcon(symbol, MaterialTheme.colorScheme.onSurfaceVariant, 24)
+    }
+}
+
+/** A row's one start action (prototype `.ib.play`): a plain teal triangle with no fill. */
+@Composable
+internal fun PlayButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.semantics { contentDescription = label }) {
+        OrbitIcon(Symbol.PLAY, if (enabled) colors.primary else colors.track, 20)
+    }
+}
+
+/**
+ * Sub-page heading (prototype `topBar`): back and a 22sp serif title on one line. The icon sits on the content
+ * edge, so the button is pulled 12dp left of it.
+ */
+@Composable
+internal fun SubPageTitle(title: String?, back: () -> Unit, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.offset(x = (-12).dp)) { IconControl(Symbol.BACK, R.string.back, back) }
+        if (title != null) {
+            Text(title, Modifier.weight(1f).offset(x = (-8).dp).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else {
+            Box(Modifier.weight(1f))
+        }
+        trailing()
+    }
+}
+
+/** Secondary button (prototype `.btn.tonal`): 44dp pill, transparent with a thin border and body-coloured text. */
+@Composable
+internal fun OrbitOutlinedButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    OutlinedButton(onClick, modifier.heightIn(min = 44.dp), enabled,
+        border = BorderStroke(1.dp, if (enabled) colors.track else colors.track.copy(alpha = .5f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
+        contentPadding = contentPadding, content = content)
+}
+
+/** Filter chip (prototype `.chip`): 32dp, 12dp corners, thin border; the selected one adds a check mark. */
+@Composable
+internal fun OrbitChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, style = MaterialTheme.typography.labelLarge) },
+        modifier = modifier,
+        enabled = enabled,
+        leadingIcon = if (selected) {
+            { OrbitIcon(Symbol.CHECK, colors.onPrimaryContainer, 16) }
+        } else null,
+        shape = RoundedCornerShape(12.dp),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Color.Transparent,
+            labelColor = colors.onSurfaceVariant,
+            selectedContainerColor = colors.primaryContainer,
+            selectedLabelColor = colors.onPrimaryContainer,
+            selectedLeadingIconColor = colors.onPrimaryContainer,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = enabled, selected = selected,
+            borderColor = colors.track, selectedBorderColor = colors.primaryContainer,
+            disabledBorderColor = colors.track.copy(alpha = .5f),
+            borderWidth = 1.dp, selectedBorderWidth = 1.dp,
+        ),
+    )
+}
+
+/**
+ * Text input (prototype `.field`): a small label above a 12dp-cornered box with a thin border. The label is also
+ * the field's content description, because it is not drawn inside the box.
+ */
+@Composable
+internal fun OrbitTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String?,
+    modifier: Modifier = Modifier,
+    fieldModifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    placeholder: String? = null,
+    isError: Boolean = false,
+    supportingText: String? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    readOnly: Boolean = false,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier) {
+        if (label != null) {
+            Text(label, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {},
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isError) colors.error else colors.onSurfaceVariant)
+        }
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = fieldModifier.fillMaxWidth()
+                .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
+            enabled = enabled,
+            readOnly = readOnly,
+            singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
+            placeholder = placeholder?.let { { Text(it) } },
+            supportingText = supportingText?.let { { Text(it) } },
+            isError = isError,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            trailingIcon = trailingIcon,
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = colors.track,
+                disabledBorderColor = colors.track.copy(alpha = .5f),
+                unfocusedContainerColor = Color.Transparent,
+                focusedContainerColor = Color.Transparent,
+            ),
+        )
+    }
+}
+
+/** Search (prototype `.search`): a magnifier and an underline, not a box. */
+@Composable
+internal fun OrbitSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    fieldModifier: Modifier = Modifier,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+) {
+    val colors = MaterialTheme.colorScheme
+    TextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.then(fieldModifier).fillMaxWidth().semantics { contentDescription = placeholder },
+        singleLine = true,
+        placeholder = { Text(placeholder) },
+        leadingIcon = { OrbitIcon(Symbol.SEARCH, colors.onSurfaceVariant, 20) },
+        trailingIcon = trailingIcon,
+        keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        keyboardActions = keyboardActions,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            unfocusedIndicatorColor = colors.track,
+            focusedIndicatorColor = colors.primary,
+        ),
+    )
 }

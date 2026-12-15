@@ -200,14 +200,14 @@ internal fun IntentionsList(
                 LaunchedEffect(searching) { if (searching && query.isEmpty()) searchFocus.requestFocus() }
                 AnimatedVisibility(searchOpen, enter = expandVertically(tween(240)) + fadeIn(tween(240)),
                     exit = shrinkVertically(tween(240)) + fadeOut(tween(240))) {
-                OutlinedTextField(
+                OrbitSearchField(
                     value = query,
                     onValueChange = {
                         query = it
                         listState.requestScrollToItem(0)
                     },
-                    modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
-                    label = { Text(stringResource(R.string.intentions_list_search)) },
+                    fieldModifier = Modifier.focusRequester(searchFocus),
+                    placeholder = stringResource(R.string.intentions_list_search),
                     trailingIcon = if (query.isEmpty()) null else {
                         {
                             TextButton(onClick = {
@@ -218,14 +218,6 @@ internal fun IntentionsList(
                             }
                         }
                     },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-                    ),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 )
                 }
@@ -384,12 +376,7 @@ internal fun EndedIntentions(
     ) {
         item(key = "ended-header") {
             Column(Modifier.padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconControl(Symbol.BACK, R.string.back, back)
-                    Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.ended_title), Modifier.weight(1f).semantics { heading() },
-                        style = MaterialTheme.typography.titleLarge)
-                }
+                SubPageTitle(stringResource(R.string.ended_title), back)
                 Text(stringResource(R.string.ended_hint), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (removable.isNotEmpty()) {
@@ -564,11 +551,7 @@ private fun IntentionListRow(
             // One primary action per row (start); adding to Today and backfilling sit in the menu.
             val active = intention.status == IntentionStatus.ACTIVE
             if (active && onPlay != null) {
-                val startLabel = stringResource(R.string.quick_play_for, intention.title)
-                IconButton(onClick = onPlay, modifier = Modifier.size(48.dp).semantics { contentDescription = startLabel }) {
-                    Box(Modifier.size(36.dp).background(colors.primaryContainer, CircleShape),
-                        contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLAY, colors.onPrimaryContainer, 16) }
-                }
+                PlayButton(stringResource(R.string.quick_play_for, intention.title), onClick = onPlay)
             }
             val canAdd = todayIds != null && active && intention.id !in todayIds
             if (canAdd || onLog != null) {
@@ -674,21 +657,7 @@ private fun IntentionMenuHeading(@StringRes label: Int) {
 
 @Composable
 private fun IntentionFilterChip(selected: Boolean, onClick: () -> Unit, label: String) {
-    val theme = MaterialTheme.colorScheme
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        shape = RoundedCornerShape(50),
-        modifier = Modifier.widthIn(max = 180.dp),
-        border = null,
-        colors = FilterChipDefaults.filterChipColors(
-            containerColor = theme.surfaceVariant,
-            labelColor = theme.onSurfaceVariant,
-            selectedContainerColor = theme.primaryContainer,
-            selectedLabelColor = theme.onPrimaryContainer,
-        ),
-    )
+    OrbitChip(selected, onClick, label, Modifier.widthIn(max = 180.dp))
 }
 
 @Composable

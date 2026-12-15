@@ -202,11 +202,7 @@ private fun SuggestionRow(
             if (why.isNotEmpty()) Text(why.joinToString(" · "), color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall)
         }
-        IconButton(onClick = play, enabled = !busy, modifier = Modifier.size(48.dp)
-            .semantics { contentDescription = "直接開始，$title" }) {
-            Box(Modifier.size(36.dp).background(colors.primaryContainer, CircleShape),
-                contentAlignment = Alignment.Center) { OrbitIcon(Symbol.PLAY, colors.onPrimaryContainer, 16) }
-        }
+        PlayButton("直接開始，$title", enabled = !busy, onClick = play)
         Box {
             IconButton(onClick = { menu = true }, enabled = !busy,
                 modifier = Modifier.semantics { contentDescription = "推薦選項，$title" }) {

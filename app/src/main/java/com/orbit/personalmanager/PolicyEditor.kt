@@ -176,11 +176,7 @@ internal fun PolicyEditor(
                 Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(
-                    stringResource(R.string.policy_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
+                SubPageTitle(stringResource(R.string.policy_title), { if (!saving) onDismiss() })
                 if (title != null) {
                     Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -369,19 +365,7 @@ private fun <T> PolicyChoices(
 ) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((value, label) in choices) {
-            FilterChip(
-                shape = CircleShape,
-                border = null,
-                colors = FilterChipDefaults.filterChipColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                ),
-                selected = selected == value,
-                onClick = { onSelect(value) },
-                label = { Text(stringResource(label)) },
-                enabled = enabled,
-            )
+            OrbitChip(selected == value, { onSelect(value) }, stringResource(label), enabled = enabled)
         }
     }
 }
@@ -452,16 +436,12 @@ private fun PolicyField(
     @StringRes error: Int? = null,
     onChange: (String) -> Unit,
 ) {
-    OutlinedTextField(
+    OrbitTextField(
         value = value,
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(label)) },
-        supportingText = if (error != null) {
-            { Text(stringResource(error)) }
-        } else {
-            null
-        },
+        label = stringResource(label),
+        supportingText = if (error != null) stringResource(error) else null,
         singleLine = true,
         enabled = enabled,
         isError = error != null,

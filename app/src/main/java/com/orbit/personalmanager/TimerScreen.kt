@@ -274,14 +274,13 @@ private fun TimerSetup(item: Intention?, busy: Boolean, onStart: (Intention?, St
     val valid = (item != null || title.isNotBlank()) && (!countdown || planned != null)
 
     if (item == null) {
-        OutlinedTextField(
+        OrbitTextField(
             value = title,
             onValueChange = { title = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.timer_activity_title)) },
+            label = stringResource(R.string.timer_activity_title),
             singleLine = true,
             enabled = !busy,
-            shape = TimerShape,
         )
     } else {
         Text(item.title, style = MaterialTheme.typography.titleLarge)
@@ -300,28 +299,22 @@ private fun TimerSetup(item: Intention?, busy: Boolean, onStart: (Intention?, St
     }
 
     if (countdown) {
-        OutlinedTextField(
+        OrbitTextField(
             value = minutes,
             onValueChange = { minutes = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.timer_countdown_minutes)) },
+            label = stringResource(R.string.timer_countdown_minutes),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             isError = planned == null,
-            supportingText = if (planned == null) {
-                { Text(stringResource(R.string.timer_invalid_minutes)) }
-            } else {
-                null
-            },
+            supportingText = if (planned == null) stringResource(R.string.timer_invalid_minutes) else null,
             enabled = !busy,
-            shape = TimerShape,
         )
         TimerHint(R.string.timer_countdown_hint)
     }
     Button(
         onClick = { onStart(item, title, planned.takeIf { countdown }) },
         modifier = Modifier.fillMaxWidth(),
-        shape = TimerShape,
         enabled = valid && !busy,
     ) {
         Text(stringResource(R.string.timer_start))
@@ -413,10 +406,9 @@ private fun ActiveTimer(timer: TimerEntity, reading: TimerReading, busy: Boolean
         TimerHint(R.string.timer_expired_hint)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(
+        OrbitOutlinedButton(
             modifier = Modifier.weight(1f),
             onClick = { if (reading.running) model.pause(timer.id) else model.resume(timer.id) },
-            shape = TimerShape,
             enabled = !busy,
         ) {
             Text(stringResource(if (reading.running) R.string.timer_pause else R.string.timer_resume))
@@ -424,7 +416,6 @@ private fun ActiveTimer(timer: TimerEntity, reading: TimerReading, busy: Boolean
         Button(
             modifier = Modifier.weight(1f),
             onClick = { model.stop(timer.id) },
-            shape = TimerShape,
             enabled = !busy,
         ) {
             Text(stringResource(if (reading.needsRecovery) R.string.timer_save_confirmed else R.string.timer_stop_save))

@@ -198,7 +198,7 @@ private fun ActivityLogSheet(
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(draft.date, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                activityDurationLabel(editor.original?.durationSeconds),
+                                activityDurationLabel(editor.original?.durationSeconds, precise = true),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -243,19 +243,15 @@ private fun ActivityLogSheet(
                             stringResource(label, metric.unit)
                         }
                         val incompatibleProgress = metricResult?.isSuccess == true && metric == null
-                        OutlinedTextField(
+                        OrbitTextField(
                             draft.progress,
                             { change(draft.copy(progress = it)) },
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text(progressLabel) },
+                            label = progressLabel,
                             singleLine = true,
                             enabled = !editor.saving,
                             isError = editor.issue == ActivityInputIssue.PROGRESS || incompatibleProgress,
-                            supportingText = if (incompatibleProgress) {
-                                { Text(stringResource(R.string.activity_progress_incompatible)) }
-                            } else null,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = activityFieldColors(),
+                            supportingText = if (incompatibleProgress) stringResource(R.string.activity_progress_incompatible) else null,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         )
                     }
@@ -324,7 +320,6 @@ private fun ActivityLogSheet(
                         model.save()
                     },
                     enabled = !editor.saving,
-                    shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(stringResource(if (editor.saving) R.string.intention_saving else R.string.intention_save))
                 }
@@ -425,11 +420,10 @@ private fun ActivityRelationPicker(
         else -> stringResource(R.string.activity_independent)
     }
     Box(Modifier.fillMaxWidth()) {
-        OutlinedButton(
+        OrbitOutlinedButton(
             onClick = { expanded = true },
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
         ) {
             Text(
                 stringResource(R.string.activity_relation, name),
@@ -472,26 +466,17 @@ private fun ActivityField(
     error: Boolean = false,
     singleLine: Boolean = true,
 ) {
-    OutlinedTextField(
+    OrbitTextField(
         value,
         onChange,
         modifier = modifier.fillMaxWidth(),
-        label = { Text(stringResource(label)) },
+        label = stringResource(label),
         singleLine = singleLine,
         maxLines = if (singleLine) 1 else 4,
         enabled = !saving,
         isError = error,
-        shape = RoundedCornerShape(12.dp),
-        colors = activityFieldColors(),
     )
 }
-
-@Composable
-private fun activityFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-)
 
 @Composable
 private fun ActivityFormHint(@StringRes label: Int) {

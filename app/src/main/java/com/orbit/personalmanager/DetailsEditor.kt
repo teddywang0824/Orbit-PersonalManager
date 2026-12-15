@@ -89,11 +89,6 @@ internal fun DetailsEditor(
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
     ) {
         val focus = LocalFocusManager.current
-        val fieldColors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
-        )
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp)) {
             LazyColumn(
                 Modifier.weight(1f, fill = false),
@@ -107,16 +102,14 @@ internal fun DetailsEditor(
                             Modifier.semantics { heading() },
                             style = MaterialTheme.typography.titleLarge,
                         )
-                        OutlinedTextField(
+                        OrbitTextField(
                             value = description,
                             onValueChange = { description = it },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !saving,
-                            label = { Text(stringResource(R.string.intention_details_description)) },
+                            label = stringResource(R.string.intention_details_description),
                             minLines = 3,
                             maxLines = 6,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = fieldColors,
                         )
                     }
                 }
@@ -127,15 +120,13 @@ internal fun DetailsEditor(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            OutlinedTextField(
+                            OrbitTextField(
                                 value = tagInput,
                                 onValueChange = { tagInput = it },
                                 modifier = Modifier.weight(1f),
                                 enabled = !saving,
-                                label = { Text(stringResource(R.string.intention_details_tags)) },
+                                label = stringResource(R.string.intention_details_tags),
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = fieldColors,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = { addTag() }),
                             )
@@ -244,7 +235,6 @@ internal fun DetailsEditor(
                         onSave(description, tags + listOfNotNull(newTag), relatedIds.toList())
                     },
                     enabled = !saving,
-                    shape = RoundedCornerShape(12.dp),
                 ) {
                     Text(stringResource(if (saving) R.string.intention_saving else R.string.intention_save_changes))
                 }
