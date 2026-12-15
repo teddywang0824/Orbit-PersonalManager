@@ -299,7 +299,7 @@ private fun TodayPage(
             }
             if (activity != null && state.activitiesLoaded && !state.activitiesFailed) {
                 Text(todaySummary(activity), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodyLarge)
-                val description = trackDescription(activity)
+                val description = dayTrackDescription(activity)
                 val openLabel = stringResource(R.string.today_track_open)
                 Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp))
                     .clickable(onClickLabel = openLabel, onClick = openActivity).padding(vertical = 8.dp),
@@ -420,7 +420,7 @@ private fun todaySummary(activity: DayActivity): AnnotatedString {
 }
 
 @Composable
-private fun trackDescription(activity: DayActivity): String {
+internal fun dayTrackDescription(activity: DayActivity): String {
     if (activity.spans.isEmpty()) return stringResource(R.string.today_track_empty)
     val clock = DateTimeFormatter.ofPattern("HH:mm").withZone(java.time.ZoneId.systemDefault())
     val unknown = stringResource(R.string.activity_unknown_duration)

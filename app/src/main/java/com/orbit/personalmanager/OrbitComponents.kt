@@ -127,12 +127,14 @@ internal fun DayTrack(
     now: Long?,
     modifier: Modifier = Modifier,
     description: String,
+    small: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val track = colors.outlineVariant
     val past = if (colors.background.luminance() < .5f) Color(0xFF4A433D) else Color(0xFFD3CABF)
     val span = (dayEnd - dayStart).coerceAtLeast(1L).toFloat()
-    androidx.compose.foundation.Canvas(modifier.fillMaxWidth().height(20.dp).semantics { contentDescription = description }) {
+    androidx.compose.foundation.Canvas(modifier.fillMaxWidth().height(if (small) 12.dp else 20.dp)
+        .semantics { contentDescription = description }) {
         fun x(millis: Long) = ((millis - dayStart) / span).coerceIn(0f, 1f) * size.width
         val mid = size.height / 2
         val thin = 2.dp.toPx()
@@ -140,11 +142,11 @@ internal fun DayTrack(
             thin, StrokeCap.Round)
         if (now != null) drawLine(past, androidx.compose.ui.geometry.Offset(0f, mid),
             androidx.compose.ui.geometry.Offset(x(now), mid), thin, StrokeCap.Round)
-        val bar = 10.dp.toPx()
+        val bar = (if (small) 8.dp else 10.dp).toPx()
         marks.forEach { mark ->
             val start = x(mark.start)
             if (mark.end == null) {
-                val radius = 5.dp.toPx()
+                val radius = (if (small) 4.dp else 5.dp).toPx()
                 drawCircle(colors.background, radius, androidx.compose.ui.geometry.Offset(start, mid))
                 drawCircle(colors.onSurfaceVariant, radius, androidx.compose.ui.geometry.Offset(start, mid),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(thin))

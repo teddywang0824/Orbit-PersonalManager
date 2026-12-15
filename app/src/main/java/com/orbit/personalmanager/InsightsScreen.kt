@@ -1,6 +1,29 @@
 package com.orbit.personalmanager
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import com.orbit.personalmanager.data.DayActivity
+import com.orbit.personalmanager.data.DayStart
+import com.orbit.personalmanager.data.dayActivity
+import com.orbit.personalmanager.data.hourOfDay
+import java.time.Instant
+import java.time.ZoneId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -90,6 +113,10 @@ private data class InsightChart(
     val activities: List<InsightActivity>,
     val buckets: List<InsightBucket>,
     val period: InsightPeriod,
+    /** One day track per day of a week view (ADR 0012 item 12); empty for other spans. */
+    val days: List<DayActivity> = emptyList(),
+    /** Recorded seconds per hour of the Orbit day; null for the day view. */
+    val hours: LongArray? = null,
 )
 
 @Composable
@@ -112,7 +139,13 @@ internal fun InsightsScreen(
             val span = range.span
             val dates = if (span == null) insightDates(today, null, activities, daily) else insightWindow(span, anchor)
             val buckets = if (span == null) insightBuckets(dates, activities) else insightSpanBuckets(span, dates, activities)
-            InsightChart(dates, activities, buckets, insightPeriod(dates, activities, intentions, daily))
+            val zone = ZoneId.systemDefault()
+            val days = if (span == InsightSpan.WEEK) {
+                generateSequence(dates.first) { it.plusDays(1) }.takeWhile { it <= dates.last }
+                    .map { dayActivity(it, sessions, zone) }.toList()
+            } else emptyList()
+            val hours = if (span == InsightSpan.DAY) null else hourOfDay(sessions, dates.first, dates.last, zone)
+            InsightChart(dates, activities, buckets, insightPeriod(dates, activities, intentions, daily), days, hours)
         }
     }
     val activeChart = chart
@@ -145,10 +178,14 @@ internal fun InsightsScreen(
                 range = choice
             }
         }
-        range.span?.let { span ->
-            item(key = "insights-stepper") {
-                InsightStepper(insightWindowLabel(span, insightWindow(span, anchor), today), offset < 0,
-                    { offset -= 1 }, { offset += 1 })
+        item(key = "insights-stepper") {
+            val span = range.span
+            if (span == null) {
+                InsightStepper(stringResource(R.string.insights_all_title), stringResource(R.string.insights_all_note),
+                    null, false, {}, {})
+            } else {
+                InsightStepper(insightWindowLabel(span, insightWindow(span, anchor)), insightRelative(span, offset),
+                    offset, offset < 0, { offset -= 1 }, { offset += 1 })
             }
         }
         if (activeChart != null) {
@@ -156,6 +193,9 @@ internal fun InsightsScreen(
                 InsightChartCard(activeChart, selection, { selectedStart = null }) {
                     selectedStart = it.dates.first.toEpochDay()
                 }
+            }
+            activeChart.hours?.let { hours ->
+                if (activeChart.period.totals.count > 0) item(key = "insights-hours") { InsightHours(hours, activeChart) }
             }
         }
         if (period == null) {
@@ -172,14 +212,6 @@ internal fun InsightsScreen(
             }
             items(period.distribution, key = { it.intentionId?.let { id -> "intention-$id" } ?: "activity-${it.title}" }) {
                 InsightDistributionRow(it, period.totals.seconds, onOpen)
-            }
-            if (period.totals.recordedDays > 0) {
-                item(key = "insights-observations") {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        InsightHeading(R.string.insights_observations)
-                        InsightSecondaryText(stringResource(R.string.insights_recorded_days, period.totals.recordedDays))
-                    }
-                }
             }
             item(key = "insights-daily") { InsightHeading(R.string.insights_daily_progress) }
             if (period.daily.isEmpty()) {
@@ -202,6 +234,14 @@ private fun InsightRangeChoices(range: InsightRange, onSelect: (InsightRange) ->
     SegmentedChoice(InsightRange.entries, range, { stringResource(it.label) }, onSelect)
 }
 
+/** The chart grows from zero each time its data changes (ADR 0012 motion: 360ms). */
+@Composable
+private fun rememberGrowth(key: Any): Float {
+    val growth = remember(key) { Animatable(0f) }
+    LaunchedEffect(key) { growth.animateTo(1f, tween(360)) }
+    return growth.value
+}
+
 @Composable
 private fun InsightChartCard(
     chart: InsightChart,
@@ -210,41 +250,148 @@ private fun InsightChartCard(
     onSelect: (InsightBucket) -> Unit,
 ) {
     val totals = chart.period.totals
-    Surface(shape = InsightCardShape, color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                insightDuration(totals),
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
-            )
-            InsightSecondaryText(stringResource(R.string.activity_counts, totals.count, totals.unknown))
-            if (totals.count > 0 && chart.buckets.size > 1) {
-                InsightBars(chart.buckets, selected, onSelect)
-                if (totals.seconds != null) InsightSecondaryText(stringResource(R.string.insights_totals_scope))
-            }
-            if (chart.period.overlaps && selected != null) {
-                InsightSecondaryText(stringResource(R.string.activity_overlap))
-            }
-            if (selected != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(insightDateSpan(selected.dates), style = MaterialTheme.typography.titleSmall)
-                        InsightSecondaryText(stringResource(
-                            R.string.insights_selection_counts, insightDuration(selected.totals),
-                            stringResource(R.string.activity_counts, selected.totals.count, selected.totals.unknown),
-                        ))
-                    }
-                    TextButton(onClick = onClear) { Text(stringResource(R.string.insights_entire_period)) }
+    val growth = rememberGrowth(chart)
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(insightSentence(totals), Modifier.semantics { heading() }, style = MaterialTheme.typography.bodyLarge)
+        if (totals.seconds != null && totals.unknown > 0) {
+            InsightSecondaryText(stringResource(R.string.insights_unknown_line, totals.unknown))
+        }
+        if (chart.days.isNotEmpty() && totals.count > 0) {
+            InsightWeekTracks(chart, selected, growth, onSelect)
+        } else if (totals.count > 0 && chart.buckets.size > 1) {
+            InsightBars(chart.buckets, selected, growth, onSelect)
+            if (totals.seconds != null) InsightSecondaryText(stringResource(R.string.insights_totals_scope))
+        }
+        if (chart.period.overlaps && selected != null) {
+            InsightSecondaryText(stringResource(R.string.activity_overlap))
+        }
+        if (selected != null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(insightDateSpan(selected.dates), style = MaterialTheme.typography.titleSmall)
+                    InsightSecondaryText(stringResource(
+                        R.string.insights_selection_counts, insightDuration(selected.totals),
+                        stringResource(R.string.activity_counts, selected.totals.count, selected.totals.unknown),
+                    ))
                 }
+                TextButton(onClick = onClear) { Text(stringResource(R.string.insights_entire_period)) }
+            }
+            if (chart.days.isNotEmpty()) InsightDayRecords(selected.dates.first, chart.activities)
+        }
+    }
+}
+
+/** Seven day tracks; tapping one selects that day and lists its records under the tracks. */
+@Composable
+private fun InsightWeekTracks(chart: InsightChart, selected: InsightBucket?, growth: Float, onSelect: (InsightBucket) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().selectableGroup()) {
+        chart.days.forEachIndexed { index, day ->
+            val bucket = chart.buckets.firstOrNull { it.dates.first == day.date } ?: return@forEachIndexed
+            val active = selected == bucket
+            val length = when {
+                day.knownSeconds > 0 -> summaryDuration(day.knownSeconds)
+                day.unknownCount > 0 -> stringResource(R.string.activity_unknown_duration)
+                else -> ""
+            }
+            val label = "${InsightWeekdays[day.date.dayOfWeek.value - 1]} ${day.date.format(InsightShortDate)}"
+            val description = stringResource(R.string.insights_track_row, label, dayTrackDescription(day))
+            // Later rows start a little later, so the week reads top to bottom as it grows.
+            val rowGrowth = ((growth * 1.3f) - index * .05f).coerceIn(0f, 1f)
+            Row(
+                Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton) { onSelect(bucket) }
+                    .clearAndSetSemantics { contentDescription = description; this.selected = active }
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(label, Modifier.width(76.dp), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = if (active) colors.primary else colors.onSurfaceVariant,
+                    fontWeight = if (active) FontWeight.SemiBold else null)
+                DayTrack(day.dayStart, day.dayEnd,
+                    day.spans.map { span ->
+                        TrackMark(span.start, span.end?.let { span.start + ((it - span.start) * rowGrowth).toLong() }, span.title)
+                    },
+                    null, Modifier.weight(1f), description = "", small = true)
+                Text(length, Modifier.width(72.dp), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    color = colors.onSurfaceVariant, textAlign = TextAlign.End, maxLines = 1)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.width(76.dp))
+            Box(Modifier.weight(1f)) { DayTrackAxis(DayStart.minutes) }
+            Spacer(Modifier.width(72.dp))
+        }
+    }
+}
+
+/** Every record of the selected day, date-only ones included (they have no time of day, so no clock). */
+@Composable
+private fun InsightDayRecords(date: LocalDate, activities: List<InsightActivity>) {
+    val zone = remember { ZoneId.systemDefault() }
+    val clock = remember { DateTimeFormatter.ofPattern("HH:mm").withZone(zone) }
+    val unknown = stringResource(R.string.activity_unknown_duration)
+    val rows = activities.filter { date in it.byDate }
+        .sortedWith(compareBy(nullsLast()) { it.session.startMillis })
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        rows.forEach { row ->
+            val length = row.byDate[date]?.let { summaryDuration(it) } ?: unknown
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(row.session.startMillis?.let { clock.format(Instant.ofEpochMilli(it)) } ?: "", Modifier.width(48.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(row.session.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+                InsightSecondaryText(length)
             }
         }
     }
 }
 
+/**
+ * Recorded time per hour of the Orbit day (ADR 0012). Only records with a start and an end have a time
+ * of day; date-only and unknown-duration records are left out rather than guessed.
+ */
 @Composable
-private fun InsightBars(buckets: List<InsightBucket>, selected: InsightBucket?, onSelect: (InsightBucket) -> Unit) {
+private fun InsightHours(hours: LongArray, chart: InsightChart) {
+    val colors = MaterialTheme.colorScheme
+    val growth = rememberGrowth(chart)
+    val peak = hours.indices.maxByOrNull { hours[it] } ?: 0
+    val first = DayStart.minutes / 60
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        InsightHeading(R.string.insights_hours)
+        if (hours.all { it == 0L }) {
+            InsightSecondaryText(stringResource(R.string.insights_hours_none))
+            return@Column
+        }
+        val peakHour = (first + peak) % 24
+        val description = stringResource(R.string.insights_hours_description,
+            hours.indices.filter { hours[it] > 0 }.map {
+                "${(first + it) % 24} 點 ${summaryDuration(hours[it])}"
+            }.joinToString("、"))
+        val scale = hours.max().toFloat()
+        Canvas(Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = description }) {
+            val slot = size.width / 24
+            val bar = slot * .6f
+            hours.forEachIndexed { index, seconds ->
+                if (seconds == 0L) return@forEachIndexed
+                val height = (size.height * seconds / scale * growth).coerceAtLeast(2.dp.toPx())
+                drawRoundRect(if (index == peak) colors.primary else colors.primary.copy(alpha = .5f),
+                    Offset(index * slot + (slot - bar) / 2, size.height - height), Size(bar, height),
+                    CornerRadius(2.dp.toPx()))
+            }
+            drawLine(colors.outlineVariant, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+        }
+        DayTrackAxis(DayStart.minutes)
+        InsightSecondaryText(stringResource(R.string.insights_hours_peak, peakHour, (peakHour + 1) % 24))
+        InsightSecondaryText(stringResource(R.string.insights_hours_scope))
+    }
+}
+
+@Composable
+private fun InsightBars(buckets: List<InsightBucket>, selected: InsightBucket?, growth: Float, onSelect: (InsightBucket) -> Unit) {
     val scale = buckets.maxOf { it.totals.seconds ?: 0L }.coerceAtLeast(1)
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
@@ -270,7 +417,7 @@ private fun InsightBars(buckets: List<InsightBucket>, selected: InsightBucket?, 
                 Box(Modifier.fillMaxWidth().height(76.dp), contentAlignment = Alignment.BottomCenter) {
                     if (bar > 0L) {
                         Box(Modifier.fillMaxWidth(0.6f)
-                            .height((64f * (bar.toDouble() / scale).toFloat()).coerceAtLeast(4f).dp)
+                            .height((64f * growth * (bar.toDouble() / scale).toFloat()).coerceAtLeast(4f).dp)
                             .background(if (active) colors.primary else colors.primary.copy(alpha = .55f), shape))
                     }
                     if (totals.unknown > 0) {
@@ -378,36 +525,83 @@ private fun insightDateSpan(dates: InsightDates): String {
     else stringResource(R.string.activity_date_span, first, dates.last.format(InsightFullDate))
 }
 
+/** Period title in serif titleLarge with a plain note ("本週", "上週") under it. */
 @Composable
-private fun InsightStepper(label: String, canForward: Boolean, onBack: () -> Unit, onForward: () -> Unit) {
+private fun InsightStepper(
+    label: String, note: String, offset: Long?, canForward: Boolean, onBack: () -> Unit, onForward: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        val back = stringResource(R.string.insights_previous)
-        IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = back }) {
-            OrbitIcon(Symbol.BACK, colors.onSurfaceVariant, 20)
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            AnimatedContent(label, transitionSpec = {
+                // The new period slides in from the side of the arrow that was pressed.
+                val forward = (targetState > initialState)
+                (slideInHorizontally(tween(240)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(240)))
+                    .togetherWith(fadeOut(tween(120)))
+            }, label = "period") { text ->
+                Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            }
+            InsightSecondaryText(note)
         }
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
-        val next = stringResource(R.string.insights_next)
-        // The current period is the latest one; there is nothing to show ahead of it.
-        IconButton(onClick = onForward, enabled = canForward, modifier = Modifier.semantics { contentDescription = next }) {
-            OrbitIcon(Symbol.NEXT, if (canForward) colors.onSurfaceVariant else colors.outlineVariant, 20)
+        if (offset != null) {
+            val back = stringResource(R.string.insights_previous)
+            IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = back }) {
+                OrbitIcon(Symbol.BACK, colors.onSurfaceVariant, 20)
+            }
+            val next = stringResource(R.string.insights_next)
+            // The current period is the latest one; there is nothing to show ahead of it.
+            IconButton(onClick = onForward, enabled = canForward, modifier = Modifier.semantics { contentDescription = next }) {
+                OrbitIcon(Symbol.NEXT, if (canForward) colors.onSurfaceVariant else colors.outlineVariant, 20)
+            }
         }
     }
 }
 
 @Composable
-private fun insightWindowLabel(span: InsightSpan, dates: InsightDates, today: LocalDate): String {
-    val label = when (span) {
-        InsightSpan.DAY -> dates.first.format(InsightFullDate)
-        InsightSpan.WEEK -> stringResource(R.string.activity_date_span,
-            dates.first.format(InsightFullDate), dates.last.format(InsightShortDate))
-        InsightSpan.MONTH -> stringResource(R.string.insights_month_label, dates.first.year, dates.first.monthValue)
-        InsightSpan.YEAR -> stringResource(R.string.insights_year_label, dates.first.year)
-    }
-    return if (today in dates) stringResource(R.string.insights_current_suffix, label, stringResource(when (span) {
-        InsightSpan.DAY -> R.string.insights_this_day
-        InsightSpan.WEEK -> R.string.insights_this_week
-        InsightSpan.MONTH -> R.string.insights_this_month
-        InsightSpan.YEAR -> R.string.insights_this_year
-    })) else label
+private fun insightWindowLabel(span: InsightSpan, dates: InsightDates): String = when (span) {
+    InsightSpan.DAY -> dates.first.format(InsightFullDate)
+    InsightSpan.WEEK -> stringResource(R.string.activity_date_span,
+        dates.first.format(InsightShortDate), dates.last.format(InsightShortDate))
+    InsightSpan.MONTH -> stringResource(R.string.insights_month_label, dates.first.year, dates.first.monthValue)
+    InsightSpan.YEAR -> stringResource(R.string.insights_year_label, dates.first.year)
 }
+
+@Composable
+private fun insightRelative(span: InsightSpan, offset: Long): String {
+    val back = (-offset).toInt()
+    return when (span) {
+        InsightSpan.DAY -> when (back) {
+            0 -> stringResource(R.string.insights_this_day); 1 -> stringResource(R.string.insights_yesterday)
+            else -> stringResource(R.string.insights_days_ago, back)
+        }
+        InsightSpan.WEEK -> when (back) {
+            0 -> stringResource(R.string.insights_this_week); 1 -> stringResource(R.string.insights_last_week)
+            else -> stringResource(R.string.insights_weeks_ago, back)
+        }
+        InsightSpan.MONTH -> when (back) {
+            0 -> stringResource(R.string.insights_this_month); 1 -> stringResource(R.string.insights_last_month)
+            else -> stringResource(R.string.insights_months_ago, back)
+        }
+        InsightSpan.YEAR -> when (back) {
+            0 -> stringResource(R.string.insights_this_year); 1 -> stringResource(R.string.insights_last_year)
+            else -> stringResource(R.string.insights_years_ago, back)
+        }
+    }
+}
+
+/** "記下了 6 小時 15 分，分在 7 天。" with the numbers in serif, as on Today (ADR 0012). */
+@Composable
+private fun insightSentence(totals: InsightTotals): AnnotatedString {
+    val text = when {
+        totals.count == 0 -> stringResource(R.string.insights_no_activity)
+        totals.seconds == null -> stringResource(R.string.insights_sentence_unknown, totals.count, totals.recordedDays)
+        else -> stringResource(R.string.insights_sentence, summaryDuration(totals.seconds), totals.recordedDays)
+    }
+    val number = MaterialTheme.typography.headlineSmall.toSpanStyle()
+    return buildAnnotatedString {
+        append(text)
+        Regex("\\d+").findAll(text).forEach { addStyle(number, it.range.first, it.range.last + 1) }
+    }
+}
+
+private val InsightWeekdays = listOf("週一", "週二", "週三", "週四", "週五", "週六", "週日")

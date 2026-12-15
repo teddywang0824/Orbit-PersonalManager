@@ -1,6 +1,19 @@
 package com.orbit.personalmanager
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.stateDescription
+import com.orbit.personalmanager.data.DayStart
+import com.orbit.personalmanager.data.dayActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -71,8 +84,6 @@ private val ActivityLongDate = DateTimeFormatter.ofPattern("M 月 d 日 EEEE", L
 private val ActivityShortDate = DateTimeFormatter.ofPattern("M/d", Locale.TAIWAN)
 private val ActivityClockFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.TAIWAN)
 private val ActivityWeekdays = listOf("一", "二", "三", "四", "五", "六", "日")
-private val ActivityCardShape = RoundedCornerShape(14.dp)
-
 internal enum class ActivityTypeFilter(@param:StringRes val label: Int) {
     ALL(R.string.activity_all), LINKED(R.string.activity_linked), INDEPENDENT(R.string.activity_independent),
 }
@@ -111,6 +122,8 @@ internal fun ActivityScreen(
     onEdit: (ActivitySession) -> Unit,
     onTimer: () -> Unit,
 ) {
+    // One record open at a time; it survives rotation and process death.
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var filter by rememberSaveable { mutableStateOf(ActivityTypeFilter.ALL) }
     var search by rememberSaveable { mutableStateOf("") }
@@ -233,21 +246,37 @@ internal fun ActivityScreen(
                     )
                 }
             }
-        }
-        if (visible.isEmpty()) {
-            item(key = "activity-empty") {
-                ActivityCard {
-                    Text(
-                        stringResource(if (searching) R.string.activity_no_results else R.string.activity_no_records),
-                        color = theme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                    )
+            item(key = "activity-track") {
+                // The selected day as a track (ADR 0012), drawn from the same records the list shows.
+                val zone = remember { ZoneId.systemDefault() }
+                val day = remember(visible, selected) { dayActivity(selected, visible.map { it.session }, zone) }
+                val now = System.currentTimeMillis().takeIf { it in day.dayStart until day.dayEnd }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    DayTrack(day.dayStart, day.dayEnd, day.spans.map { TrackMark(it.start, it.end, it.title) }, now,
+                        description = dayTrackDescription(day))
+                    DayTrackAxis(DayStart.minutes)
                 }
             }
         }
+        if (visible.isEmpty()) {
+            item(key = "activity-empty") {
+                Text(
+                    stringResource(if (searching) R.string.activity_no_results else R.string.activity_no_records),
+                    Modifier.padding(vertical = 8.dp),
+                    color = theme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
         items(visible, key = { it.session.id }) { row ->
-            ActivityTimelineEntry(row, selected, searching) {
-                focus.clearFocus()
-                onEdit(row.session)
+            Column(Modifier.animateItem()) {
+                ActivityTimelineEntry(row, selected, searching, open == row.session.id, {
+                    focus.clearFocus()
+                    open = if (open == row.session.id) null else row.session.id
+                }) {
+                    focus.clearFocus()
+                    onEdit(row.session)
+                }
+                HorizontalDivider(color = theme.outlineVariant)
             }
         }
     }
@@ -279,7 +308,7 @@ private fun ActivityWeek(
         timeline.flatMap { row -> row.dailySeconds.filterKeys { it in days }.values }
     }
     val theme = MaterialTheme.colorScheme
-    ActivityCard {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ActivityWeekArrow(R.string.activity_previous_week, "‹", first < weekStart) {
                 onDate(selected.minusWeeks(1).coerceAtLeast(first))
@@ -345,8 +374,19 @@ private fun ActivityWeekArrow(@StringRes label: Int, glyph: String, enabled: Boo
     }
 }
 
+/**
+ * A record as a list row. Tapping opens a small card in place with the full note (line breaks kept);
+ * "編輯" there still opens the existing edit sheet (user decision 2026-12-15).
+ */
 @Composable
-private fun ActivityTimelineEntry(row: ActivityTimelineRecord, day: LocalDate, searching: Boolean, onEdit: () -> Unit) {
+private fun ActivityTimelineEntry(
+    row: ActivityTimelineRecord,
+    day: LocalDate,
+    searching: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+) {
     val record = row.session
     val time = record.startMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneId.of(record.zoneId)) }
     val timeText = when {
@@ -355,36 +395,48 @@ private fun ActivityTimelineEntry(row: ActivityTimelineRecord, day: LocalDate, s
         else -> time?.format(ActivityClockFormat)
     }
     val theme = MaterialTheme.colorScheme
-    Surface(onClick = onEdit, shape = ActivityCardShape, color = theme.surface, modifier = Modifier.fillMaxWidth()) {
+    val state = stringResource(if (expanded) R.string.tree_collapse else R.string.tree_expand)
+    val progress = if (record.progress != null && record.unit != null) {
+        stringResource(if (record.quantityMode == QuantityMode.DELTA) R.string.activity_delta_value
+            else R.string.activity_absolute_value, record.progress, record.unit)
+    } else null
+    val duration = activityDurationLabel(if (searching) record.durationSeconds else row.dailySeconds[day])
+    Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().padding(12.dp),
+            Modifier.fillMaxWidth().clickable(onClickLabel = state, onClick = onToggle)
+                .semantics { stateDescription = state }.heightIn(min = 56.dp).padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (timeText != null) Text(timeText, color = theme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                Text(record.title, style = MaterialTheme.typography.titleMedium)
-                if (record.progress != null && record.unit != null) {
-                    val label = if (record.quantityMode == QuantityMode.DELTA) {
-                        R.string.activity_delta_value
-                    } else R.string.activity_absolute_value
-                    Text(
-                        stringResource(label, record.progress, record.unit),
-                        color = theme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                if (record.note.isNotBlank()) {
-                    Text(
-                        record.note, color = theme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
+            Text(timeText.orEmpty(), Modifier.widthIn(min = 44.dp), color = theme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(record.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val sub = listOfNotNull(progress, record.note.takeIf { it.isNotBlank() })
+                if (sub.isNotEmpty()) Text(sub.joinToString(" · "), color = theme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(duration, color = if (record.durationSeconds == null) theme.onSurfaceVariant.copy(alpha = .7f)
+                else theme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
+        }
+        AnimatedVisibility(expanded, enter = expandVertically(tween(240)) + fadeIn(tween(240)),
+            exit = shrinkVertically(tween(240)) + fadeOut(tween(240))) {
+            Surface(Modifier.fillMaxWidth().padding(bottom = 12.dp), shape = RoundedCornerShape(12.dp),
+                color = theme.surface, border = BorderStroke(1.dp, theme.outlineVariant)) {
+                Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val date = LocalDate.parse(record.localDate)
+                    Text(listOfNotNull(date.format(ActivityLongDate), time?.format(ActivityClockFormat), duration,
+                        if (record.intentionId == null) stringResource(R.string.tree_general) else record.title,
+                    ).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = theme.onSurfaceVariant)
+                    if (record.note.isBlank()) Text(stringResource(R.string.tree_no_note),
+                        style = MaterialTheme.typography.bodyLarge, color = theme.onSurfaceVariant)
+                    else Text(record.note, style = MaterialTheme.typography.bodyLarge)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onEdit) { Text(stringResource(R.string.tree_edit)) }
+                    }
                 }
             }
-            Text(
-                activityDurationLabel(if (searching) record.durationSeconds else row.dailySeconds[day]),
-                color = theme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-            )
         }
     }
 }
@@ -412,13 +464,6 @@ private fun ActivityCalendarDialog(
             }, enabled = state.selectedDateMillis != null) { Text(stringResource(R.string.activity_choose_date)) }
         },
     ) { DatePicker(state) }
-}
-
-@Composable
-private fun ActivityCard(content: @Composable ColumnScope.() -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = ActivityCardShape, color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
-    }
 }
 
 @Composable

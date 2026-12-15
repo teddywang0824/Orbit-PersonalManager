@@ -57,4 +57,22 @@ class TodayActivityTest {
         assertEquals("昨天", todayShortLabel(DailyProgress("自由紀錄"), 1))
         assertEquals("尚無紀錄", todayShortLabel(DailyProgress("自由紀錄"), null))
     }
+
+    @Test
+    fun hourOfDaySplitsIntervalsAndSkipsRecordsWithoutTime() {
+        val sessions = listOf(
+            session("cross", date, 3600, at(date, 9, 30), at(date, 10, 30)),
+            session("dateOnly", date, 1800),
+            session("open", date, null, at(date, 14)),
+            session("outside", date.plusDays(1), 600, at(date.plusDays(1), 9), at(date.plusDays(1), 9, 10)),
+        )
+        val hours = hourOfDay(sessions, date, date, zone, offset = 0)
+        assertEquals(1800L, hours[9])
+        assertEquals(1800L, hours[10])
+        assertEquals(3600L, hours.sum())
+        // With a 04:00 day start, 09:30 falls in the sixth hour of the Orbit day.
+        val shifted = hourOfDay(sessions.take(1), date, date, zone, offset = 4 * 60)
+        assertEquals(1800L, shifted[5])
+        assertEquals(1800L, shifted[6])
+    }
 }

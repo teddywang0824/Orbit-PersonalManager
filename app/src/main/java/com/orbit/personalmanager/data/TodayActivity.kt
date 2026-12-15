@@ -13,6 +13,7 @@ internal data class DayActivity(
     val knownSeconds: Long,
     val unknownCount: Int,
     val spans: List<TrackSpan>,
+    val date: LocalDate = LocalDate.MIN,
 )
 
 internal fun dayActivity(
@@ -43,5 +44,39 @@ internal fun dayActivity(
             }
         }
     }
-    return DayActivity(start, end, known, unknown, spans.sortedBy { it.start })
+    return DayActivity(start, end, known, unknown, spans.sortedBy { it.start }, date)
+}
+
+/**
+ * Recorded seconds per hour of the Orbit day (index 0 starts at the day start), for the dates given.
+ * Only records with real clock intervals count: a date-only or unknown-duration record has no time of
+ * day, so nothing is invented for it.
+ */
+internal fun hourOfDay(
+    sessions: List<ActivitySession>,
+    first: LocalDate,
+    last: LocalDate,
+    zone: ZoneId,
+    offset: Int = DayStart.minutes,
+): LongArray {
+    val hours = LongArray(24)
+    val from = first.dayStartMillis(zone, offset)
+    val until = last.plusDays(1).dayStartMillis(zone, offset)
+    for (session in sessions) {
+        if (session.durationSeconds == null) continue
+        for ((start, end) in session.recordedIntervals()) {
+            var cursor = maxOf(start, from)
+            val stop = minOf(end, until)
+            while (cursor < stop) {
+                val local = java.time.Instant.ofEpochMilli(cursor).atZone(zone)
+                val hourStart = local.withMinute(0).withSecond(0).withNano(0)
+                val next = minOf(stop, hourStart.plusHours(1).toInstant().toEpochMilli())
+                // Shift by the day start so index 0 is the first hour of the Orbit day.
+                val index = Math.floorMod(local.hour * 60 - offset, 24 * 60) / 60
+                hours[index] += (next - cursor) / 1000
+                cursor = next
+            }
+        }
+    }
+    return hours
 }
