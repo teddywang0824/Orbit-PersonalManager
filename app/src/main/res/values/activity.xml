@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="activity_screen_title">活動</string>
-    <string name="activity_log_title">新增活動</string>
+    <string name="activity_log_title">補登活動</string>
     <string name="activity_quick_log_title">補登活動</string>
     <string name="activity_edit_title">編輯活動</string>
     <string name="activity_start_timer">開始計時</string>
@@ -32,19 +32,18 @@
     <string name="activity_seconds">%1$d 秒</string>
     <string name="activity_under_minute">不到 1 分鐘</string>
     <string name="activity_name">活動名稱</string>
-    <string name="activity_relation">關聯事項：%1$s</string>
-    <string name="activity_date">日期（YYYY-MM-DD）</string>
+    <string name="activity_relation">記到：%1$s</string>
+    <string name="activity_date">日期</string>
     <string name="activity_duration">時長（分鐘或分:秒，選填）</string>
     <string name="activity_duration_blank">時長和起訖都留空時，會記為時長未知。</string>
     <string name="activity_quick_minutes">%1$d 分</string>
-    <string name="activity_quick_name_summary">活動名稱 · %1$s</string>
     <string name="activity_quick_date_summary">日期 · %1$s</string>
     <string name="activity_quick_interval_summary">起訖 · %1$s 至 %2$s</string>
     <string name="activity_field_blank">未填</string>
     <string name="activity_show_details">展開其他欄位</string>
     <string name="activity_hide_details">收起其他欄位</string>
-    <string name="activity_start">開始（HH:MM）</string>
-    <string name="activity_end">結束（HH:MM）</string>
+    <string name="activity_start">開始</string>
+    <string name="activity_end">結束</string>
     <string name="activity_edit_timing">調整日期或時長</string>
     <string name="activity_replace_segments">修改日期、起訖或時長會以輸入時間取代原本的計時分段</string>
     <string name="activity_ends_next_day">結束時間會記在隔天</string>
@@ -86,4 +85,9 @@
     <string name="tree_no_records_hint">在概覽按「開始計時」或「補登活動」，紀錄會依時間排在這裡。</string>
     <string name="activity_no_records_hint">想補記的話，按右上角的補登。</string>
     <string name="activity_no_results_hint">換個關鍵字試試。</string>
+    <string name="activity_pick_date">選擇日期</string>
+    <string name="activity_time_unset">未設定</string>
+    <string name="activity_time_clear">清除</string>
+    <string name="activity_picker_ok">確定</string>
+    <string name="activity_timing_auto">填開始和結束會自動算時長；填開始和時長會自動算結束。</string>
 </resources>

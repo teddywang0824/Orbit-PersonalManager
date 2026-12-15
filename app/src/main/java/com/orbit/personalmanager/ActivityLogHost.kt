@@ -54,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbit.personalmanager.data.ActivityInputIssue
+import com.orbit.personalmanager.data.deriveTiming
+import com.orbit.personalmanager.data.TimingField
 import com.orbit.personalmanager.data.ActivityMetric
 import com.orbit.personalmanager.data.ActivitySession
 import com.orbit.personalmanager.data.Intention
@@ -113,7 +115,7 @@ private fun ActivityLogSheet(
             ActivityInputIssue.DATE, ActivityInputIssue.TIMES, ActivityInputIssue.DURATION_MISMATCH -> true
             else -> false
         }
-        if (newRecord && issueInDetails) expandedDetails = true
+        if (newRecord && issueInDetails && editor.issue != ActivityInputIssue.TITLE) expandedDetails = true
     }
     val saving by rememberUpdatedState(editor.saving)
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true) { value ->
@@ -137,40 +139,38 @@ private fun ActivityLogSheet(
         val relationField: @Composable () -> Unit = {
             ActivityRelationPicker(intentions, draft.intentionId, enabled = !editor.saving) { item ->
                 if (draft.intentionId != item?.id) {
-                    change(draft.copy(
-                        intentionId = item?.id,
-                        title = draft.title.ifBlank { item?.title.orEmpty() },
-                        progress = "",
-                    ))
+                    // A new record linked to an item is named after it; only 一般活動 asks for a name.
+                    val title = when {
+                        !newRecord -> draft.title.ifBlank { item?.title.orEmpty() }
+                        item != null -> item.title
+                        draft.title == linkedItem?.title -> ""
+                        else -> draft.title
+                    }
+                    change(draft.copy(intentionId = item?.id, title = title, progress = ""))
                 }
             }
         }
+        // Date on a calendar, times on a clock; the third timing field follows the other two.
         val dateField: @Composable () -> Unit = {
-            ActivityField(
-                draft.date, { change(draft.copy(date = it)) }, R.string.activity_date,
-                editor.saving, error = editor.issue == ActivityInputIssue.DATE,
-            )
+            ActivityDatePicker(draft.date, !editor.saving, editor.issue == ActivityInputIssue.DATE) {
+                change(draft.copy(date = it))
+            }
         }
         val intervalFields: @Composable () -> Unit = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val error = editor.issue == ActivityInputIssue.TIMES || editor.issue == ActivityInputIssue.DURATION_MISMATCH
-                ActivityField(
-                    draft.start, { change(draft.copy(start = it)) }, R.string.activity_start,
-                    editor.saving, Modifier.weight(1f), error = error,
-                )
-                ActivityField(
-                    draft.end, { change(draft.copy(end = it)) }, R.string.activity_end,
-                    editor.saving, Modifier.weight(1f), error = error,
-                )
+                ActivityTimePicker(R.string.activity_start, draft.start, !editor.saving, error, Modifier.weight(1f)) {
+                    change(draft.copy(start = it).deriveTiming(TimingField.START))
+                }
+                ActivityTimePicker(R.string.activity_end, draft.end, !editor.saving, error, Modifier.weight(1f)) {
+                    change(draft.copy(end = it).deriveTiming(TimingField.END))
+                }
             }
             if (activityEndsNextDay(draft)) ActivityFormHint(R.string.activity_ends_next_day)
+            ActivityFormHint(R.string.activity_timing_auto)
         }
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp)) {
-            val headingLabel = when {
-                !newRecord -> R.string.activity_edit_title
-                draft.intentionId != null -> R.string.activity_quick_log_title
-                else -> R.string.activity_log_title
-            }
+            val headingLabel = if (newRecord) R.string.activity_quick_log_title else R.string.activity_edit_title
             Text(
                 stringResource(headingLabel),
                 Modifier.padding(bottom = 12.dp).semantics { heading() },
@@ -181,16 +181,13 @@ private fun ActivityLogSheet(
                 contentPadding = PaddingValues(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (!newRecord || draft.intentionId == null) {
-                    item(key = "name") { nameField() }
-                }
+                // A new record starts from which item it counts toward; a name is asked only for 一般活動.
                 if (newRecord) {
-                    if (!expandedDetails || draft.intentionId != null) {
-                        item(key = "quick-summary") {
-                            ActivityQuickSummary(editor, linkedItem, expandedDetails)
-                        }
-                    }
+                    item(key = "relation-top") { relationField() }
+                    if (draft.intentionId == null) item(key = "name") { nameField() }
+                    if (!expandedDetails) item(key = "quick-summary") { ActivityQuickSummary(editor) }
                 } else {
+                    item(key = "name") { nameField() }
                     item(key = "relation") { relationField() }
                 }
                 if (!editTiming) {
@@ -216,14 +213,15 @@ private fun ActivityLogSheet(
                     }
                     item(key = "duration") {
                         ActivityField(
-                            draft.duration, { change(draft.copy(duration = it)) }, R.string.activity_duration,
+                            draft.duration, { change(draft.copy(duration = it).deriveTiming(TimingField.DURATION)) },
+                            R.string.activity_duration,
                             editor.saving,
                             error = editor.issue == ActivityInputIssue.DURATION ||
                                 editor.issue == ActivityInputIssue.DURATION_MISMATCH,
                         )
                         if (newRecord) {
                             ActivityDurationPresets(draft.duration, enabled = !editor.saving) {
-                                change(draft.copy(duration = it))
+                                change(draft.copy(duration = it).deriveTiming(TimingField.DURATION))
                             }
                             ActivityFormHint(R.string.activity_duration_blank)
                         }
@@ -280,8 +278,6 @@ private fun ActivityLogSheet(
                         }
                     }
                     if (expandedDetails) {
-                        if (draft.intentionId != null) item(key = "detail-name") { nameField() }
-                        item(key = "detail-relation") { relationField() }
                         item(key = "detail-date") { dateField() }
                         item(key = "detail-interval") { intervalFields() }
                     }
@@ -347,26 +343,12 @@ private fun ActivityLogSheet(
 }
 
 @Composable
-private fun ActivityQuickSummary(editor: ActivityEditorState, linkedItem: Intention?, expanded: Boolean) {
+private fun ActivityQuickSummary(editor: ActivityEditorState) {
     val draft = editor.draft
     val colors = MaterialTheme.colorScheme
     val blank = stringResource(R.string.activity_field_blank)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (draft.intentionId != null) {
-            Text(
-                linkedItem?.title ?: draft.title.ifBlank { blank },
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-            )
-            if (!expanded && linkedItem != null && draft.title != linkedItem.title) {
-                Text(
-                    stringResource(R.string.activity_quick_name_summary, draft.title.ifBlank { blank }),
-                    color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
-        if (!expanded) {
+        run {
             Text(
                 stringResource(R.string.activity_quick_date_summary, draft.date.ifBlank { blank }),
                 color = if (editor.issue == ActivityInputIssue.DATE) colors.error else colors.onSurfaceVariant,
@@ -405,7 +387,7 @@ private fun ActivityDurationPresets(selectedDuration: String, enabled: Boolean, 
 private val ActivityMinutePresets = listOf(10, 15, 25, 30)
 
 @Composable
-private fun ActivityRelationPicker(
+internal fun ActivityRelationPicker(
     intentions: List<Intention>,
     selected: Long?,
     enabled: Boolean,
@@ -438,7 +420,8 @@ private fun ActivityRelationPicker(
                     onSelect(null)
                 },
             )
-            intentions.forEach { item ->
+            // Ongoing items only, plus the current link so an ended item is not silently dropped from an edit.
+            intentions.filter { !it.status.ended || it.id == selected }.forEach { item ->
                 DropdownMenuItem(
                     text = { Text(activityRelationLabel(item, titleCounts.getValue(item.title))) },
                     onClick = {

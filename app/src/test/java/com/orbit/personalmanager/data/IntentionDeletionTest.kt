@@ -46,6 +46,35 @@ class IntentionDeletionTest {
         assertEquals(DeleteResult.NOT_FOUND, RecordingDeletionDao(deletedRows = 0).deletePermanently(9, keepActivities = true))
     }
 
+    @Test
+    fun clearingActivitiesKeepsItemsAndClearingEverythingRemovesAll() = runBlocking {
+        val activities = RecordingDeletionDao()
+        assertEquals(ClearResult.CLEARED, activities.clear(ClearScope.ACTIVITIES))
+        assertEquals(listOf("all:activities"), activities.calls)
+        val everything = RecordingDeletionDao()
+        assertEquals(ClearResult.CLEARED, everything.clear(ClearScope.EVERYTHING))
+        assertEquals("all:intentions", everything.calls.last())
+        assertEquals(11, everything.calls.size)
+    }
+
+    @Test
+    fun clearingIsRefusedWhileATimerRuns() = runBlocking {
+        val dao = RecordingDeletionDao(timers = 1)
+        assertEquals(ClearResult.TIMER_RUNNING, dao.clear(ClearScope.EVERYTHING))
+        assertEquals(emptyList<String>(), dao.calls)
+    }
+
+    @Test
+    fun aTagIsRenamedOrRemovedOnEveryItemThatHasIt() = runBlocking {
+        val dao = RecordingDeletionDao()
+        assertEquals(2, dao.changeTag("健康", "身體"))
+        assertEquals(listOf("Study", "身體"), dao.tagRows[1])
+        assertEquals(listOf("身體"), dao.tagRows[2])
+        assertEquals(1, dao.changeTag("Study", null))
+        assertEquals(listOf("身體"), dao.tagRows[1])
+        assertEquals(emptyList<String>(), dao.tagRows[3])
+    }
+
     private class RecordingDeletionDao(
         private val timers: Int = 0,
         private val relations: List<IntentionRelations> = emptyList(),
@@ -72,6 +101,22 @@ class IntentionDeletionTest {
             rewrittenRelations[id] = relatedIds
         }
         override suspend fun deleteRow(id: Long): Int { calls += "deleteRow"; return deletedRows }
+        override suspend fun runningTimers() = timers
+        override suspend fun allIntentionIds() = listOf(1L, 2L)
+        override suspend fun deleteAllActivities(): Int { calls += "all:activities"; return 3 }
+        override suspend fun deleteAllDecisions() { calls += "all:decisions" }
+        override suspend fun deleteAllSnapshots() { calls += "all:snapshots" }
+        override suspend fun deleteAllMemberships() { calls += "all:memberships" }
+        override suspend fun deleteAllPolicyVersions() { calls += "all:policyVersions" }
+        override suspend fun deleteAllPolicies() { calls += "all:policies" }
+        override suspend fun deleteAllReminderDeliveries() { calls += "all:reminderDeliveries" }
+        override suspend fun deleteAllReminderDayStates() { calls += "all:reminderDayStates" }
+        override suspend fun deleteAllReminderActivations() { calls += "all:reminderActivations" }
+        override suspend fun deleteAllRecommendationFeedback() { calls += "all:recommendationFeedback" }
+        override suspend fun deleteAllIntentions() { calls += "all:intentions" }
+        val tagRows = mutableMapOf(1L to listOf("Study", "健康"), 2L to listOf("健康"), 3L to emptyList())
+        override suspend fun allTags() = tagRows.map { IntentionTags(it.key, it.value) }
+        override suspend fun setTags(id: Long, tags: List<String>): Int { tagRows[id] = tags; return 1 }
     }
 
     private companion object {

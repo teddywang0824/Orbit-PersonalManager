@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
                     )
                 }
                 ActivityLogHost(logModel, state.intentions.orEmpty(), state.sessions)
-                TimerHost(timerModel, tapOrigin) { id -> today.days?.firstOrNull { it.intention.id == id } }
+                TimerHost(timerModel, tapOrigin, state.intentions.orEmpty()) { id -> today.days?.firstOrNull { it.intention.id == id } }
               }
             }
         }

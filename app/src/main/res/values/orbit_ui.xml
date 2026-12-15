@@ -31,7 +31,15 @@
     <string name="recommendations_error">無法讀取推薦設定</string>
     <string name="insights_error">無法讀取每日進度</string>
     <string name="widget_title">桌面小工具</string>
-    <string name="widget_help">長按桌面空白處，從小工具選擇「個人管理」。小工具外觀跟隨系統。</string>
+    <string name="widget_help">長按桌面空白處，在小工具清單找到「Orbit」，加入「今日」。小工具外觀跟隨系統。</string>
+    <string name="widget_preview_description">今日小工具預覽：標題、今天待進行的事項、開始計時與略過按鈕。</string>
+    <string name="widget_preview_date">12/16 週三</string>
+    <string name="widget_preview_recorded">45 分</string>
+    <string name="widget_preview_first">閱讀</string>
+    <string name="widget_preview_first_meta">15 / 30 分</string>
+    <string name="widget_preview_second">散步</string>
+    <string name="widget_preview_second_meta">今天還沒開始</string>
+    <string name="widget_preview_size">預設 4 × 3 格，可以拉大或縮小；以上是示意內容。</string>
     <string name="today_pick">從所有事項挑選</string>
     <string name="recent_title">最近記下</string>
     <string name="see_all">所有事項</string>

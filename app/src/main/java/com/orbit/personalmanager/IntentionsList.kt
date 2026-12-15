@@ -235,6 +235,21 @@ internal fun IntentionsList(
                     keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 )
                 }
+                // Tags filter right on the page (INT-05); tapping the chosen tag again shows everything.
+                if (tags.isNotEmpty() || tag != null) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item(key = "all-tags") {
+                        OrbitChip(tag == null, {
+                            tag = null
+                            listState.requestScrollToItem(0)
+                        }, stringResource(R.string.intentions_list_all_tags))
+                    }
+                    items((tags + listOfNotNull(tag)).distinct(), key = { "tag-$it" }) { option ->
+                        OrbitChip(tag == option, {
+                            tag = if (tag == option) null else option
+                            listState.requestScrollToItem(0)
+                        }, "#$option")
+                    }
+                }
                 // What the list is showing, in words; filters and sorting live in the view options.
                 val filters = listOfNotNull(
                     status?.let { statusLabel(it) },
@@ -290,7 +305,7 @@ internal fun IntentionsList(
             }
             itemsIndexed(members, key = { _, intention -> intention.id }) { index, intention ->
             val last = index == members.lastIndex
-            Column(Modifier.animateItem()) {
+            Column(Modifier.animateItem().blockSegment(index == 0, last, MaterialTheme.colorScheme)) {
             IntentionListRow(
                 modifier = Modifier,
                 intention = intention,
@@ -316,7 +331,6 @@ internal fun IntentionsList(
                 onPlay = { onPlay(intention) },
                 onLog = { onLog(intention) },
             )
-            if (!last) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
             }
         }
@@ -357,7 +371,6 @@ private fun DistanceHeader(distance: Distance, count: Int, modifier: Modifier = 
             Text(count.toString(), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = colors.onSurfaceVariant)
         }
-        HorizontalDivider(color = colors.outlineVariant)
     }
 }
 
@@ -512,8 +525,9 @@ private fun IntentionListRow(
         },
     ) {
         Row(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
-                .heightIn(min = if (compact) 48.dp else 56.dp),
+            // The block colour hides the swipe background; the row pads itself inside its block.
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                .heightIn(min = if (compact) 48.dp else 56.dp).padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onCheck != null) CheckOffBox(intention.title, !checking, onCheck = onCheck)
@@ -642,16 +656,6 @@ private fun IntentionViewOptions(
             SegmentedChoice(listOf(null, IntentionStatus.ACTIVE, IntentionStatus.PAUSED), status, {
                 if (it == null) stringResource(R.string.intentions_list_all) else statusLabel(it)
             }, onStatus, height = 40.dp)
-            if (tags.isNotEmpty() || tag != null) androidx.compose.foundation.layout.FlowRow(
-                Modifier.fillMaxWidth().padding(top = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OrbitChip(tag == null, { onTag(null) }, stringResource(R.string.intentions_list_all_tags))
-                for (option in (tags + listOfNotNull(tag)).distinct()) {
-                    OrbitChip(tag == option, { onTag(option) }, "#$option")
-                }
-            }
             IntentionSheetFilter(R.string.intentions_list_recurring, recurringOnly, onRecurring)
             IntentionSheetFilter(R.string.intentions_list_without_activity, withoutActivityOnly, onWithoutActivity)
         }

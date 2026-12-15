@@ -5,6 +5,8 @@ import android.database.sqlite.SQLiteException
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.orbit.personalmanager.data.ClearResult
+import com.orbit.personalmanager.data.ClearScope
 import com.orbit.personalmanager.data.ActivitySession
 import com.orbit.personalmanager.data.DailyItem
 import com.orbit.personalmanager.data.DeleteResult
@@ -373,6 +375,57 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
             items.forEach { platform.cancel(it.id) }
             refreshOrbitSurfaces(getApplication())
             mutableCleanupCount.value = deleted
+        }
+    }
+
+    private val mutableDataMessage = MutableStateFlow<Int?>(null)
+    /** A one-off line for Settings after clearing data or changing a tag. */
+    val dataMessage = mutableDataMessage.asStateFlow()
+
+    fun clearDataMessage() {
+        mutableDataMessage.value = null
+    }
+
+    /** Settings → 資料, after the typed and the final confirmation. */
+    fun clearData(scope: ClearScope) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val dao = IntentionDatabase.get(app).deletion()
+            val result = try {
+                val ids = if (scope == ClearScope.EVERYTHING) dao.allIntentionIds() else emptyList()
+                dao.clear(scope).also { if (it == ClearResult.CLEARED) ids.forEach { ReminderPlatform(app).cancel(it) } }
+            } catch (_: SQLiteException) {
+                null
+            } catch (_: IllegalStateException) {
+                null
+            }
+            mutableDataMessage.value = when (result) {
+                ClearResult.CLEARED -> {
+                    refreshOrbitSurfaces(app)
+                    refreshSummaries()
+                    if (scope == ClearScope.EVERYTHING) R.string.clear_done_all else R.string.clear_done_activities
+                }
+                ClearResult.TIMER_RUNNING -> R.string.clear_timer_running
+                null -> R.string.management_failed
+            }
+        }
+    }
+
+    /** Settings → 標籤: rename a tag on every item, or remove it when [to] is null. */
+    fun changeTag(from: String, to: String?) {
+        val name = to?.trim()
+        // A blank new name is not a removal; removal is asked for explicitly with null.
+        if (to != null && (name.isNullOrEmpty() || name == from)) return
+        viewModelScope.launch {
+            val saved = try {
+                IntentionDatabase.get(getApplication()).deletion().changeTag(from, name)
+                true
+            } catch (_: SQLiteException) {
+                false
+            } catch (_: IllegalStateException) {
+                false
+            }
+            if (!saved) mutableDataMessage.value = R.string.management_failed
         }
     }
 

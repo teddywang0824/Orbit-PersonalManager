@@ -1,5 +1,10 @@
 package com.orbit.personalmanager
 
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.PathEffect
@@ -168,6 +173,26 @@ internal fun OrbitBlock(
         verticalArrangement = Arrangement.spacedBy(spacing),
         content = content,
     )
+}
+
+/**
+ * One row of a block that a lazy list draws row by row: the first row rounds the top, the last the bottom,
+ * and each row after the first draws the line above it, so the rows read as one [OrbitBlock] while the
+ * list keeps its per-row animation. The row pads its own content, so its ripple fills the block's width.
+ */
+internal fun Modifier.blockSegment(first: Boolean, last: Boolean, colors: ColorScheme): Modifier {
+    val top = if (first) 16.dp else 0.dp
+    val bottom = if (last) 16.dp else 0.dp
+    val shape = RoundedCornerShape(top, top, bottom, bottom)
+    return clip(shape).background(colors.surface).drawWithContent {
+        drawContent()
+        val line = 1.dp.toPx()
+        val outline = shape.createOutline(Size(size.width - line, size.height - line), layoutDirection, this)
+        // Without its bottom edge, the next row's top edge is the single line between them.
+        clipRect(bottom = if (last) size.height else size.height - line) {
+            translate(line / 2, line / 2) { drawOutline(outline, colors.outlineVariant, style = Stroke(line)) }
+        }
+    }
 }
 
 /**

@@ -128,6 +128,13 @@ internal fun IntentionScreen(
     var settingsPage by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(settings) { if (!settings) settingsPage = null }
     BackHandler(settings && settingsPage != null && detailId == null) { settingsPage = null }
+    val dataMessage by manager.dataMessage.collectAsStateWithLifecycle()
+    val dataText = dataMessage?.let { stringResource(it) }
+    LaunchedEffect(dataMessage) {
+        if (dataText == null) return@LaunchedEffect
+        snack.showSnackbar(dataText, duration = SnackbarDuration.Short)
+        manager.clearDataMessage()
+    }
     val cleaned by manager.cleanupCount.collectAsStateWithLifecycle()
     val cleanedText = cleaned?.let { stringResource(R.string.cleanup_done, it) }
     LaunchedEffect(cleaned) {
@@ -156,10 +163,15 @@ internal fun IntentionScreen(
                         state.sessions.mapNotNull { it.intentionId }.toSet()
                             .takeIf { state.activitiesLoaded && !state.activitiesFailed },
                         change.busy, { settingsPage = null }, onOpen, manager::openPolicies, manager::deleteFinished)
+                    settings && settingsPage == SETTINGS_TAGS -> TagsPage(all, manager) { settingsPage = null }
                     settings -> SettingsPage(appearance, onAppearance, dayStart, onDayStart, { onSettings(false) },
-                        all.count { it.status.ended }, { settingsPage = SETTINGS_ENDED }) { settingsPage = SETTINGS_REMINDERS }
-                    else -> holder.SaveableStateProvider(page.name) {
-                        when (page) {
+                        all.count { it.status.ended }, { settingsPage = SETTINGS_ENDED },
+                        tagCount = allTags(LocalContext.current, all).size, openTags = { settingsPage = SETTINGS_TAGS },
+                        activityCount = state.sessions.size, itemCount = all.size, timerRunning = timer != null,
+                        clear = manager::clearData) { settingsPage = SETTINGS_REMINDERS }
+                    // The four main pages turn by swiping as well as from the dock (ADR 0012).
+                    else -> MainPages(page, onTab) { current -> holder.SaveableStateProvider(current.name) {
+                        when (current) {
                             OrbitPage.TODAY -> TodayPage(state, today, manager, logModel, onTimer, play, playRecommendation, onOpen, changeMembership,
                                 { onSettings(true) }, { onTab(OrbitPage.INTENTIONS) }, { onTab(OrbitPage.ACTIVITY) })
                             OrbitPage.INTENTIONS -> when {
@@ -198,7 +210,7 @@ internal fun IntentionScreen(
                                 }
                             }
                         }
-                    }
+                    } }
                 }
                 if (showDock) {
                     // Fade scrolling content into the floating dock, keeping the last row reachable.
@@ -326,7 +338,7 @@ private fun TodayPage(
                 }
             }
             SectionHeader(stringResource(R.string.today_wanted), Modifier.padding(bottom = 4.dp),
-                note = if (pending.isNotEmpty()) stringResource(R.string.today_swipe_hint) else null)
+                note = if (pending.isNotEmpty()) stringResource(R.string.today_swipe_hint) else null, divider = false)
             TodayMessage(today, manager::refreshToday)
             when {
                 today.readFailed -> Unit
@@ -343,10 +355,9 @@ private fun TodayPage(
             val shown = if (showAll) pending else pending.take(5)
             itemsIndexed(shown, key = { _, it -> "today-${today.date}-${it.intention.id}" }) { index, item ->
                 val oneOff = canCheckOff(item.intention, oneOffIds)
-                Column(Modifier.animateItem()) {
+                Column(Modifier.animateItem().blockSegment(index == 0, index == shown.lastIndex, colors)) {
                     DailyRow(item, today, manager, logModel, onTimer, play, { open(item.intention.id) },
                         if (oneOff) {{ manager.quickComplete(item.intention) }} else null)
-                    if (index < shown.lastIndex) HorizontalDivider(color = colors.outlineVariant)
                 }
             }
             if (pending.size > 5) item(key = "today-more") {
@@ -358,11 +369,12 @@ private fun TodayPage(
             if (history.isNotEmpty()) {
                 item(key = "today-done-toggle") {
                     val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(240), label = "chevron")
-                    Row(Modifier.fillMaxWidth().animateItem().padding(top = 8.dp).heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                    // The toggle heads its own block; opened, the reached and skipped rows join it.
+                    Row(Modifier.fillMaxWidth().animateItem().padding(top = 16.dp)
+                        .blockSegment(first = true, last = !expanded, colors).heightIn(min = 48.dp)
                         .clickable(onClickLabel = stringResource(if (expanded) R.string.today_done_hide else R.string.today_done_show)) {
                             expanded = !expanded
-                        },
+                        }.padding(start = 16.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.today_done_title, history.size), Modifier.weight(1f),
                             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -371,8 +383,8 @@ private fun TodayPage(
                         }
                     }
                 }
-                if (expanded) items(history, key = { "history-${today.date}-${it.intention.id}" }) { item ->
-                    Column(Modifier.animateItem()) {
+                if (expanded) itemsIndexed(history, key = { _, it -> "history-${today.date}-${it.intention.id}" }) { index, item ->
+                    Column(Modifier.animateItem().blockSegment(first = false, last = index == history.lastIndex, colors)) {
                         DoneRow(item, today, manager, animateStrike = item.intention.id in justDone) {
                             open(item.intention.id)
                         }
@@ -387,15 +399,17 @@ private fun TodayPage(
         if (state.readFailed) item { ReadError(R.string.intention_read_failed, manager::retryRead) }
         if (!state.readFailed && !today.readFailed && today.days != null && recent.isNotEmpty()) {
             item {
-                Box(Modifier.fillMaxWidth()) {
-                    SectionHeader(stringResource(R.string.recent_title))
+                Box(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    SectionHeader(stringResource(R.string.recent_title), divider = false)
                     TextButton(onClick = browse, Modifier.align(Alignment.BottomEnd).padding(bottom = 2.dp)) {
                         Text(stringResource(R.string.see_all))
                     }
                 }
             }
-            items(recent, key = { "recent-${it.id}" }) { item ->
-                RecentRow(item, today.writing, { open(item.id) }, { membership(item.id, true) })
+            itemsIndexed(recent, key = { _, it -> "recent-${it.id}" }) { index, item ->
+                Box(Modifier.blockSegment(index == 0, index == recent.lastIndex, colors)) {
+                    RecentRow(item, today.writing, { open(item.id) }, { membership(item.id, true) })
+                }
             }
         }
     }
@@ -453,7 +467,7 @@ private fun RecentRow(item: Intention, busy: Boolean, open: () -> Unit, membersh
     val colors = MaterialTheme.colorScheme
     val label = stringResource(R.string.today_add)
     val action = stringResource(R.string.today_membership_action, label, item.title)
-    Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 64.dp),
+    Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.title, style = MaterialTheme.typography.bodyLarge,
@@ -797,6 +811,12 @@ private fun SettingsPage(
     back: () -> Unit,
     endedCount: Int,
     openEnded: () -> Unit,
+    tagCount: Int,
+    openTags: () -> Unit,
+    activityCount: Int,
+    itemCount: Int,
+    timerRunning: Boolean,
+    clear: (ClearScope) -> Unit,
     openReminders: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -806,19 +826,37 @@ private fun SettingsPage(
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SubPageTitle(stringResource(R.string.settings_title), back)
-        SectionHeading(R.string.settings_manage)
-        Column {
+        // Each group is a heading on the page and one block of rows, so the parts read apart at a glance.
+        SettingsGroup(stringResource(R.string.settings_manage)) {
             SettingsLink(stringResource(R.string.reminder_settings_title), reminderSummary(reminder), openReminders)
-            HorizontalDivider()
+            SettingsRule()
             SettingsLink(stringResource(R.string.ended_title), stringResource(R.string.ended_entry, endedCount), openEnded)
+            SettingsRule()
+            SettingsLink(stringResource(R.string.tags_title), stringResource(R.string.tags_entry, tagCount), openTags)
         }
-        SectionHeading(R.string.appearance_title)
-        SegmentedChoice(Appearance.entries, appearance, { stringResource(it.label) }, onAppearance)
-        DayStartSetting(dayStart, onDayStart)
-        SectionHeading(R.string.data_title)
-        SecondaryText(R.string.data_note)
-        SectionHeading(R.string.widget_title)
-        SecondaryText(R.string.widget_help)
+        SettingsGroup(stringResource(R.string.appearance_title)) {
+            ThemeChoice(appearance, onAppearance)
+        }
+        SettingsGroup(stringResource(R.string.day_start_section)) { DayStartSetting(dayStart, onDayStart) }
+        var clearing by rememberSaveable { mutableStateOf<ClearScope?>(null) }
+        var dataSheet by rememberSaveable { mutableStateOf<DataSheet?>(null) }
+        SettingsGroup(stringResource(R.string.data_title)) {
+            Text(stringResource(R.string.data_note), Modifier.padding(vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            SettingsRule()
+            DataLinks { dataSheet = it }
+            SettingsRule()
+            ClearDataRows(activityCount, itemCount) { clearing = it }
+        }
+        dataSheet?.let { DataOptionsSheet(it) { dataSheet = null } }
+        SettingsGroup(stringResource(R.string.widget_title)) {
+            WidgetPreview()
+            Text(stringResource(R.string.widget_help), Modifier.padding(vertical = 8.dp),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+        clearing?.let { scope ->
+            ClearSheet(scope, activityCount, itemCount, timerRunning, { clearing = null }) { clear(scope) }
+        }
     }
 }
 
@@ -968,7 +1006,6 @@ private fun TodayMessage(today: TodayScreenState, onRetry: () -> Unit) {
 private fun DayStartSetting(minutes: Int, onChange: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
-    SectionHeading(R.string.day_start_section)
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = true }
         .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1007,6 +1044,31 @@ private fun CaptureShortcut(symbol: Symbol, label: Int, enabled: Boolean, onClic
 
 private const val SETTINGS_ENDED = "ended"
 private const val SETTINGS_REMINDERS = "reminders"
+private const val SETTINGS_TAGS = "tags"
+
+/**
+ * Today, Intentions, Activity and Insights side by side: a swipe turns to the next page and the dock
+ * follows; a dock tap or a link from Today turns the pager. Each page keeps its own saved state.
+ */
+@Composable
+private fun MainPages(page: OrbitPage, onTab: (OrbitPage) -> Unit, content: @Composable (OrbitPage) -> Unit) {
+    val pages = OrbitPage.entries
+    val pager = rememberPagerState(initialPage = page.ordinal) { pages.size }
+    val shown by rememberUpdatedState(page)
+    val select by rememberUpdatedState(onTab)
+    LaunchedEffect(page) { if (pager.settledPage != page.ordinal) pager.animateScrollToPage(page.ordinal) }
+    // Only a page the pager settled on counts, so passing over a page during an animation changes nothing.
+    // Both values are read together: settledPage can change while the scroll is still winding down, and
+    // checking the scroll state afterwards missed that page, leaving the dock on the old tab.
+    LaunchedEffect(pager) {
+        snapshotFlow { if (pager.isScrollInProgress) null else pager.settledPage }.collect {
+            if (it != null && it != shown.ordinal) select(pages[it])
+        }
+    }
+    HorizontalPager(pager, Modifier.fillMaxSize(), key = { pages[it].name }, verticalAlignment = Alignment.Top) {
+        content(pages[it])
+    }
+}
 
 /** A settings row that opens a sub-page: title, current value underneath, and a chevron. */
 @Composable

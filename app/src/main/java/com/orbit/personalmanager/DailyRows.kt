@@ -86,12 +86,13 @@ internal fun DailyRow(
             day.scheduled -> "依排程"
             else -> "手動加入"
         }
-        // List rows sit straight on the page (no card); on the detail page the row sits in an OrbitBlock.
-        // Either way the solid colour hides the swipe background.
+        // The row sits in a block (Today's list or the detail page's OrbitBlock); the block colour hides the
+        // swipe background. In Today's list the row pads itself so its ripple fills the block's width.
         Row(Modifier.fillMaxWidth()
-            .background(if (isDetail) colors.surface else colors.background)
+            .background(colors.surface)
             .then(if (open != null) Modifier.clickable(onClick = open) else Modifier)
-            .heightIn(min = if (isDetail) 48.dp else 64.dp),
+            .heightIn(min = if (isDetail) 48.dp else 64.dp)
+            .then(if (isDetail) Modifier else Modifier.padding(start = 16.dp, end = 8.dp)),
             verticalAlignment = Alignment.CenterVertically) {
             if (checkOff != null && day.pending) CheckOffBox(item.title, enabled, onCheck = checkOff)
             Column(Modifier.weight(1f).padding(vertical = if (isDetail) 4.dp else 12.dp),
@@ -267,7 +268,7 @@ internal fun DoneRow(day: DailyItem, today: TodayScreenState, manager: Intention
     LaunchedEffect(item.id, skipped) {
         if (!skipped && strike.value < 1f) strike.animateTo(1f, tween(360, delayMillis = 240))
     }
-    Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 56.dp),
+    Row(Modifier.fillMaxWidth().clickable(onClick = open).heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (day.completedToday) {
             CheckOffBox(item.title, enabled, checked = true) {

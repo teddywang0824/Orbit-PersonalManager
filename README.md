@@ -1,4 +1,4 @@
-# 個人管理
+# Orbit
 
 **Orbit · Your goals. Your pace. Your orbit.**
 
@@ -76,7 +76,7 @@ $serial = 'emulator-5554'
 
 3. 記下模擬器原本的 Wi-Fi 和行動數據狀態。在 Android 設定中關閉兩者，確認裝置已離線。
 4. 在 App 輸入一個容易辨識的合成標題並儲存。確認清單出現後，執行 `& $adb -s $serial shell am force-stop com.orbit.personalmanager`。可用 `& $adb -s $serial shell pidof com.orbit.personalmanager` 確認程序已結束。
-5. 從桌面應用程式清單點選「個人管理」，確認先前的標題仍出現在清單。恢復原本的網路狀態。
+5. 從桌面應用程式清單點選「Orbit」，確認先前的標題仍出現在清單。恢復原本的網路狀態。
 
 各切片的實測證據見[測試紀錄](docs/testing.md)。專案工具鏈見 [M0.1 建置決策](docs/decisions/0001-android-scaffold.md)。
 
@@ -94,6 +94,6 @@ $serial = 'emulator-5554'
 
 ## 驗證基本桌面 Widget
 
-1. 在 Pixel Launcher 長按桌面空白處，開啟小工具選擇器，找到「個人管理」並放到桌面。記下當前待進行數 N，包含排程和手動加入的事項。
+1. 在 Pixel Launcher 長按桌面空白處，開啟小工具選擇器，找到「Orbit」的「今日」並放到桌面。記下當前待進行數 N，包含排程和手動加入的事項。
 2. 在 App 儲存兩個不同的合成標題，僅將其中一個明確加入今日。返回桌面後，待進行數應增加至 N + 1。若超過三筆，請從今日頁查看完整清單。
 3. 點選 Widget 標題開啟今日清單，返回桌面再點事項列，應開啟該事項的畫面。在 App 將該事項從今日移除，桌面應回到原來數量 N，原始事項仍可在 App 查到。

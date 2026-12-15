@@ -1,5 +1,6 @@
 package com.orbit.personalmanager
 
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -121,8 +122,9 @@ internal fun LazyListScope.suggestionsSection(
         }
     }
     val rows = suggestions.rows ?: return
-    items(if (suggestions.expanded) rows else rows.take(5), key = { "suggest-${it.intention.id}" }) { row ->
-        Box(Modifier.animateItem()) { SuggestionRow(row, today.writing, suggestions.minutes != null,
+    val shownRows = if (suggestions.expanded) rows else rows.take(5)
+    itemsIndexed(shownRows, key = { _, it -> "suggest-${it.intention.id}" }) { index, row ->
+        Box(Modifier.animateItem().blockSegment(index == 0, index == shownRows.lastIndex, MaterialTheme.colorScheme)) { SuggestionRow(row, today.writing, suggestions.minutes != null,
             review = { manager.review(row); open(row.intention.id) },
             play = { play(row) },
             log = { logModel.log(row.intention, today.date, row.codes()) },
@@ -150,7 +152,7 @@ private fun SuggestionOptions(options: Suggestions) {
         "最久未活動".takeIf { options.sort != RecommendationSort.SMART },
         options.minutes?.let { "我有 $it 分鐘" },
     ).joinToString(" · ").ifEmpty { null }
-    SectionHeader("可以回來看看", note = custom, trailing = {
+    SectionHeader("可以回來看看", Modifier.padding(bottom = 4.dp), note = custom, divider = false, trailing = {
         Box {
             IconControl(Symbol.VIEW, R.string.recommendation_options) { menu = true }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -196,7 +198,7 @@ private fun SuggestionRow(
             .joinToString(" · ").ifEmpty { durationText(record.durationSeconds) }
     }
     // A list row like Today's: one main action (start), everything else in ⋯ (ADR 0012).
-    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "檢視事項", onClick = review).heightIn(min = 64.dp),
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "檢視事項", onClick = review).heightIn(min = 64.dp).padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -178,7 +178,47 @@ private fun activityDurationSeconds(text: String): Long? {
     return if (minutes <= (Long.MAX_VALUE - seconds) / 60) minutes * 60 + seconds else null
 }
 
-private fun activityTime(text: String): LocalTime? = try {
+/** Which timing field the user just changed, so the other two can follow it. */
+internal enum class TimingField { START, END, DURATION }
+
+/** Duration text as the form writes it: whole minutes, or "m:ss" when there are leftover seconds. */
+internal fun draftDurationText(seconds: Long): String =
+    if (seconds % 60 == 0L) (seconds / 60).toString() else "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+
+/**
+ * Fills in the third timing field from the two the user gave: start and end give the duration (an end
+ * before the start is the next day); start and duration give the end; end and duration give an empty
+ * start. Nothing is filled from a field that does not parse, and a blank field is never overwritten
+ * by a guess: an unknown duration stays unknown (null, not zero).
+ */
+internal fun ActivityDraft.deriveTiming(changed: TimingField): ActivityDraft {
+    val start = activityTime(this.start)
+    val end = activityTime(this.end)
+    val seconds = duration.trim().takeIf { it.isNotEmpty() }?.let(::activityDurationSeconds)
+    // Seconds stay when a duration has them, so the derived end never disagrees with the duration on save.
+    fun clock(time: LocalTime) = time.withNano(0).toString()
+    return when (changed) {
+        TimingField.START, TimingField.END -> when {
+            start != null && end != null -> {
+                val elapsed = java.time.Duration.between(start, end).seconds.let { if (it < 0) it + 86_400 else it }
+                copy(duration = draftDurationText(elapsed))
+            }
+            changed == TimingField.START && start != null && seconds != null && this.end.isBlank() ->
+                copy(end = clock(start.plusSeconds(seconds)))
+            changed == TimingField.END && end != null && seconds != null && this.start.isBlank() ->
+                copy(start = clock(end.minusSeconds(seconds)))
+            else -> this
+        }
+        TimingField.DURATION -> when {
+            seconds == null || seconds >= 86_400 -> this
+            start != null -> copy(end = clock(start.plusSeconds(seconds)))
+            end != null -> copy(start = clock(end.minusSeconds(seconds)))
+            else -> this
+        }
+    }
+}
+
+internal fun activityTime(text: String): LocalTime? = try {
     LocalTime.parse(text.trim())
 } catch (_: DateTimeParseException) {
     null

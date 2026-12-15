@@ -59,6 +59,17 @@ data class IntentionRelations(
 
 enum class DeleteResult { DELETED, NOT_FOUND, TIMER_RUNNING }
 
+/** What Settings → 資料 clears: every activity record, or everything the app has stored. */
+enum class ClearScope { ACTIVITIES, EVERYTHING }
+
+enum class ClearResult { CLEARED, TIMER_RUNNING }
+
+data class IntentionTags(val id: Long, val tags: List<String>)
+
+/** [from] renamed to [to] in a tag list, keeping its position and never leaving a duplicate. */
+internal fun List<String>.renameTag(from: String, to: String): List<String> =
+    map { if (it == from) to else it }.distinct()
+
 internal fun List<Long>.withoutRelation(id: Long): List<Long> = filter { it != id }
 
 class IntentionListConverters {
@@ -169,6 +180,83 @@ interface IntentionDeletionDao {
 
     @Query("DELETE FROM intentions WHERE id = :id")
     suspend fun deleteRow(id: Long): Int
+
+    @Query("SELECT COUNT(*) FROM active_timer")
+    suspend fun runningTimers(): Int
+
+    @Query("SELECT id FROM intentions")
+    suspend fun allIntentionIds(): List<Long>
+
+    @Query("DELETE FROM activity_sessions")
+    suspend fun deleteAllActivities(): Int
+
+    @Query("DELETE FROM daily_decisions")
+    suspend fun deleteAllDecisions()
+
+    @Query("DELETE FROM daily_snapshots")
+    suspend fun deleteAllSnapshots()
+
+    @Query("DELETE FROM today_memberships")
+    suspend fun deleteAllMemberships()
+
+    @Query("DELETE FROM daily_policy_versions")
+    suspend fun deleteAllPolicyVersions()
+
+    @Query("DELETE FROM intention_policies")
+    suspend fun deleteAllPolicies()
+
+    @Query("DELETE FROM reminder_deliveries")
+    suspend fun deleteAllReminderDeliveries()
+
+    @Query("DELETE FROM reminder_day_states")
+    suspend fun deleteAllReminderDayStates()
+
+    @Query("DELETE FROM reminder_activations")
+    suspend fun deleteAllReminderActivations()
+
+    @Query("DELETE FROM recommendation_feedback")
+    suspend fun deleteAllRecommendationFeedback()
+
+    @Query("DELETE FROM intentions")
+    suspend fun deleteAllIntentions()
+
+    /**
+     * Settings → 資料. [ClearScope.ACTIVITIES] removes every activity record and keeps the items and their
+     * policies; [ClearScope.EVERYTHING] also removes every item, policy, daily, reminder and recommendation
+     * row. One transaction, and refused while a timer runs so its pending session is never orphaned.
+     */
+    @Transaction
+    suspend fun clear(scope: ClearScope): ClearResult {
+        if (runningTimers() > 0) return ClearResult.TIMER_RUNNING
+        deleteAllActivities()
+        if (scope == ClearScope.EVERYTHING) {
+            deleteAllDecisions()
+            deleteAllSnapshots()
+            deleteAllMemberships()
+            deleteAllPolicyVersions()
+            deleteAllPolicies()
+            deleteAllReminderDeliveries()
+            deleteAllReminderDayStates()
+            deleteAllReminderActivations()
+            deleteAllRecommendationFeedback()
+            deleteAllIntentions()
+        }
+        return ClearResult.CLEARED
+    }
+
+    @Query("SELECT id, tags FROM intentions")
+    suspend fun allTags(): List<IntentionTags>
+
+    @Query("UPDATE intentions SET tags = :tags WHERE id = :id")
+    suspend fun setTags(id: Long, tags: List<String>): Int
+
+    /** Renames a tag on every item, or removes it when [to] is null. Items themselves are untouched. */
+    @Transaction
+    suspend fun changeTag(from: String, to: String?): Int {
+        val affected = allTags().filter { from in it.tags }
+        affected.forEach { row -> setTags(row.id, if (to == null) row.tags - from else row.tags.renameTag(from, to)) }
+        return affected.size
+    }
 
     /**
      * Removes the intention and its per-day, policy, reminder and recommendation rows in one transaction.

@@ -151,7 +151,12 @@ internal fun Modifier.trackTaps(origin: TapOrigin): Modifier = pointerInput(orig
  * closed. The data and actions are unchanged: it is the same TimerViewModel the sheet used.
  */
 @Composable
-internal fun TimerHost(model: TimerViewModel, origin: TapOrigin, itemFor: (Long) -> DailyItem?) {
+internal fun TimerHost(
+    model: TimerViewModel,
+    origin: TapOrigin,
+    intentions: List<Intention>,
+    itemFor: (Long) -> DailyItem?,
+) {
     val timer by model.timer.collectAsStateWithLifecycle()
     val panel by model.panel.collectAsStateWithLifecycle()
     val status by model.status.collectAsStateWithLifecycle()
@@ -263,7 +268,7 @@ internal fun TimerHost(model: TimerViewModel, origin: TapOrigin, itemFor: (Long)
                 TimerLoadStatus.READY -> {
                     val active = timer
                     if (active == null) {
-                        TimerSetup(requested.requested, busy, onStart = model::start)
+                        TimerSetup(requested.requested, intentions, busy, onStart = model::start)
                     } else if (reading != null) {
                         ActiveTimer(active, reading, busy, model, active.intentionId?.let(itemFor))
                     }
@@ -286,14 +291,23 @@ private class RevealShape(private val center: Offset?, private val progress: Flo
 }
 
 @Composable
-private fun TimerSetup(item: Intention?, busy: Boolean, onStart: (Intention?, String, Long?) -> Unit) {
+private fun TimerSetup(
+    item: Intention?,
+    intentions: List<Intention>,
+    busy: Boolean,
+    onStart: (Intention?, String, Long?) -> Unit,
+) {
     var title by rememberSaveable(item?.id) { mutableStateOf("") }
+    // Like 補登: pick which item the timer counts toward; only 一般活動 needs a name of its own.
+    var chosenId by rememberSaveable(item?.id) { mutableStateOf(item?.id) }
+    val chosen = chosenId?.let { id -> intentions.find { it.id == id } ?: item?.takeIf { it.id == id } }
     var countdown by rememberSaveable { mutableStateOf(false) }
     var minutes by rememberSaveable { mutableStateOf("25") }
     val planned = minutes.trim().toIntOrNull()?.takeIf { it > 0 }?.toLong()?.times(60)
-    val valid = (item != null || title.isNotBlank()) && (!countdown || planned != null)
+    val valid = (chosen != null || title.isNotBlank()) && (!countdown || planned != null)
 
-    if (item == null) {
+    ActivityRelationPicker(intentions, chosen?.id, enabled = !busy) { chosenId = it?.id }
+    if (chosen == null) {
         OrbitTextField(
             value = title,
             onValueChange = { title = it },
@@ -302,8 +316,6 @@ private fun TimerSetup(item: Intention?, busy: Boolean, onStart: (Intention?, St
             singleLine = true,
             enabled = !busy,
         )
-    } else {
-        Text(item.title, style = MaterialTheme.typography.titleLarge)
     }
 
     Row(
@@ -333,7 +345,7 @@ private fun TimerSetup(item: Intention?, busy: Boolean, onStart: (Intention?, St
         TimerHint(R.string.timer_countdown_hint)
     }
     Button(
-        onClick = { onStart(item, title, planned.takeIf { countdown }) },
+        onClick = { onStart(chosen, title, planned.takeIf { countdown }) },
         modifier = Modifier.fillMaxWidth(),
         enabled = valid && !busy,
     ) {

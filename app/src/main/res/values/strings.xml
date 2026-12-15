@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">個人管理</string>
+    <string name="app_name">Orbit</string>
     <string name="edit_details">編輯資料</string>
     <string name="manage_policy">管理策略</string>
     <string name="management_failed">操作未完成，請再試一次。</string>

@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -69,7 +70,8 @@ internal fun DetailsEditor(
     var relatedIds by rememberSaveable(intention.id) { mutableStateOf(intention.relatedIds.toLongArray()) }
     val otherIntentions = remember(intentions, intention.id) { intentions.filter { it.id != intention.id } }
     val titleCounts = remember(intentions) { intentions.groupingBy { it.title }.eachCount() }
-    val newTag = tagInput.trim().takeIf { it.isNotEmpty() && it !in tags }
+    val context = LocalContext.current
+    val newTag = cleanTag(tagInput)?.takeIf { it !in tags }
     val addTag = {
         if (!saving && newTag != null) {
             tags = tags + newTag
@@ -151,6 +153,17 @@ internal fun DetailsEditor(
                                             containerColor = MaterialTheme.colorScheme.surfaceVariant,
                                         ),
                                     )
+                                }
+                            }
+                        }
+                        // Tags made in Settings or used on other items, one tap to add (INT-05, still optional).
+                        val suggestions = allTags(context, intentions).filter { it !in tags }
+                        if (suggestions.isNotEmpty()) {
+                            Text(stringResource(R.string.tags_suggest), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(suggestions, key = { "suggest-$it" }) { tag ->
+                                    OrbitChip(false, { if (!saving) tags = tags + tag }, "#$tag")
                                 }
                             }
                         }

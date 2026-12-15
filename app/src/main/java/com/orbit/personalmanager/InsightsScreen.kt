@@ -152,14 +152,20 @@ internal fun InsightsScreen(
     val activeChart = chart
     val selection = activeChart?.buckets?.firstOrNull { it.dates.first.toEpochDay() == selectedStart }
     var selectionPeriod by remember(activeChart, selection) { mutableStateOf<InsightPeriod?>(null) }
+    var selectionHours by remember(activeChart, selection) { mutableStateOf<LongArray?>(null) }
     LaunchedEffect(activeChart, selection) {
         if (activeChart != null && selection != null) {
-            selectionPeriod = withContext(Dispatchers.Default) {
-                insightPeriod(selection.dates, activeChart.activities, intentions, daily)
+            withContext(Dispatchers.Default) {
+                selectionPeriod = insightPeriod(selection.dates, activeChart.activities, intentions, daily)
+                // The time-of-day chart follows a selected bar, like the distribution below it.
+                if (activeChart.hours != null) {
+                    selectionHours = hourOfDay(sessions, selection.dates.first, selection.dates.last, ZoneId.systemDefault())
+                }
             }
         }
     }
     val period = if (selection == null) activeChart?.period else selectionPeriod
+    val hours = if (selection == null) activeChart?.hours else selectionHours
     val colors = MaterialTheme.colorScheme
     LazyColumn(
         Modifier.fillMaxSize().background(colors.background),
@@ -191,39 +197,53 @@ internal fun InsightsScreen(
         }
         if (activeChart != null) {
             item(key = "insights-chart") {
-                InsightChartCard(activeChart, selection, { selectedStart = null }) {
-                    selectedStart = it.dates.first.toEpochDay()
+                OrbitBlock(Modifier.padding(top = 8.dp)) {
+                    InsightChartCard(activeChart, selection, { selectedStart = null }) {
+                        selectedStart = it.dates.first.toEpochDay()
+                    }
                 }
             }
-            activeChart.hours?.let { hours ->
-                if (activeChart.period.totals.count > 0) item(key = "insights-hours") { InsightHours(hours, activeChart) }
+            if (hours != null && (period?.totals?.count ?: 0) > 0) item(key = "insights-hours") {
+                Column {
+                    InsightHeading(R.string.insights_hours)
+                    OrbitBlock { InsightHours(hours, activeChart, selection) }
+                }
             }
         }
         if (period == null) {
             item(key = "insights-loading") { InsightSecondaryText(stringResource(R.string.intention_loading)) }
         } else {
+            // Each part is a heading on the page and one block, so the sections read apart (ADR 0012).
             item(key = "insights-distribution") {
-                InsightHeading(R.string.insights_distribution)
-            }
-            if (period.overlaps) {
-                item(key = "insights-overlap") { InsightSecondaryText(stringResource(R.string.activity_overlap)) }
-            }
-            if (period.distribution.isEmpty()) {
-                item(key = "insights-no-distribution") { InsightSecondaryText(stringResource(R.string.insights_no_activity)) }
-            }
-            items(period.distribution, key = { it.intentionId?.let { id -> "intention-$id" } ?: "activity-${it.title}" }) {
-                InsightDistributionRow(it, period.totals.seconds, onOpen)
-            }
-            item(key = "insights-daily") { InsightHeading(R.string.insights_daily_progress) }
-            if (period.daily.isEmpty()) {
-                item(key = "insights-no-daily") { InsightSecondaryText(stringResource(R.string.insights_no_daily)) }
-            }
-            period.daily.groupBy { it.date }.forEach { (date, rows) ->
-                item(key = "insights-daily-$date") {
-                    InsightSecondaryText(date.format(InsightFullDate), Modifier.semantics { heading() })
+                Column {
+                    InsightHeading(R.string.insights_distribution)
+                    if (period.overlaps) InsightSecondaryText(stringResource(R.string.activity_overlap), Modifier.padding(bottom = 8.dp))
+                    if (period.distribution.isEmpty()) {
+                        InsightSecondaryText(stringResource(R.string.insights_no_activity))
+                    } else OrbitBlock(spacing = 0.dp) {
+                        period.distribution.forEachIndexed { index, item ->
+                            InsightDistributionRow(item, period.totals.seconds, onOpen)
+                            if (index < period.distribution.lastIndex) {
+                                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.outlineVariant)
+                            }
+                        }
+                    }
                 }
-                items(rows, key = { "insights-daily-${it.date}-${it.intention.id}" }) {
-                    InsightDailyRow(it) { onOpen(it.intention.id) }
+            }
+            // The daily list is a per-day record; longer spans already summarise it in the distribution.
+            if (range == InsightRange.DAY) item(key = "insights-daily") {
+                Column {
+                    InsightHeading(R.string.insights_daily_progress)
+                    if (period.daily.isEmpty()) {
+                        InsightSecondaryText(stringResource(R.string.insights_no_daily))
+                    } else OrbitBlock(spacing = 0.dp) {
+                        period.daily.forEachIndexed { index, row ->
+                            InsightDailyRow(row) { onOpen(row.intention.id) }
+                            if (index < period.daily.lastIndex) {
+                                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.outlineVariant)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -252,7 +272,7 @@ private fun InsightChartCard(
 ) {
     val totals = chart.period.totals
     val growth = rememberGrowth(chart)
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(insightSentence(totals), Modifier.semantics { heading() }, style = MaterialTheme.typography.bodyLarge)
         if (totals.seconds != null && totals.unknown > 0) {
             InsightSecondaryText(stringResource(R.string.insights_unknown_line, totals.unknown))
@@ -358,13 +378,12 @@ private fun InsightDayRecords(date: LocalDate, activities: List<InsightActivity>
  * of day; date-only and unknown-duration records are left out rather than guessed.
  */
 @Composable
-private fun InsightHours(hours: LongArray, chart: InsightChart) {
+private fun InsightHours(hours: LongArray, chart: InsightChart, selected: InsightBucket?) {
     val colors = MaterialTheme.colorScheme
-    val growth = rememberGrowth(chart)
+    val growth = rememberGrowth(chart to selected)
     val peak = hours.indices.maxByOrNull { hours[it] } ?: 0
     val first = DayStart.minutes / 60
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        InsightHeading(R.string.insights_hours)
         if (hours.all { it == 0L }) {
             InsightSecondaryText(stringResource(R.string.insights_hours_none))
             return@Column
@@ -506,7 +525,7 @@ private fun InsightDailyRow(row: InsightDailyStatus, onOpen: () -> Unit) {
 @Composable
 private fun InsightHeading(@StringRes label: Int) {
     // Items are spaced by 8dp, so 24dp more keeps the 32dp section rhythm.
-    SectionHeader(stringResource(label), top = 24.dp)
+    SectionHeader(stringResource(label), Modifier.padding(bottom = 4.dp), top = 24.dp, divider = false)
 }
 
 @Composable
