@@ -133,6 +133,24 @@
   - 列首有勾選框的一次性事項，標題比其他列內縮，左緣沒有對齊。
   - 系統字級 1.3 倍的情況沒有測，HTML 原型無法模擬。
 
+## 2026-12-15 介面重新設計第 5 片：計時畫面
+
+範圍：計時畫面、今日頁的計時列。截圖 `s5-ring.png`、`s5-reveal.png`、`s5-countdown.png`、`s5-setup.png`、`s5-dark.png`、`s5-dark2.png`、`s5-banner.png`（未納入版控）。
+
+- **全螢幕**
+  - 計時從底部面板改成全螢幕，從按下的按鈕展開（360ms），收起時縮回去（240ms）。
+  - 從 ＋ 面板或通知打開時沒有按下的位置，改成淡入。
+- **外圈**
+  - 264dp，6dp 線條；底圈用 outlineVariant，進度用 teal 和圓頭線。
+  - 沒有期望量時只有底圈，不畫進度。
+  - 外圈下方用文字寫出期望（「期望 1 / 30 分」「本次 01:00」），不只靠圖形。
+- **字級**：事項名稱用襯線 titleLarge，計時數字用 displayMedium 和等寬數字。原本包住計時數字的卡片拿掉了。
+- **計時列**：加上 16dp 左右邊距和 8dp 上邊距，不再貼齊螢幕。
+- **待觀察**
+  - 設定畫面在全螢幕下方留白很多，欄位只占上半部。
+  - 深色下底圈很淡，但進度清楚，暫不調整。
+  - 外圈跟著期望的週期走（每週期望看的是本週累計），ADR 寫「今天的累積量」，見 ADR 的差異說明。
+
 ## 2026-12-15 介面重新設計第 4 片：活動頁軌跡與回顧
 
 範圍：活動頁、回顧頁。截圖 `s4-activity.png`、`s4-activity-day.png`、`s4-activity-open.png`、`s4-activity-edit.png`、`s4-activity-dark.png`、`s4-insights.png`、`s4-insights-week.png`、`s4-insights-day.png`、`s4-insights-hours.png`、`s4-insights-dark.png`（未納入版控）。

@@ -3,6 +3,33 @@ package com.orbit.personalmanager
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import com.orbit.personalmanager.data.DailyItem
+import com.orbit.personalmanager.data.timerRing
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,16 +49,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +62,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -97,9 +119,33 @@ internal fun TimerBanner(timer: TimerEntity, onOpen: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Where the last tap landed, in root coordinates, so the timer can open from that button (ADR 0012). */
+internal class TapOrigin {
+    var position by mutableStateOf<Offset?>(null)
+    var atMillis = 0L
+
+    /** Only a tap from the last second counts; a timer opened from a notification has no origin. */
+    fun recent(now: Long = SystemClock.uptimeMillis()): Offset? = position.takeIf { now - atMillis < 1_000 }
+}
+
+internal fun Modifier.trackTaps(origin: TapOrigin): Modifier = pointerInput(origin) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (event.type == PointerEventType.Press) {
+                origin.position = event.changes.first().position
+                origin.atMillis = SystemClock.uptimeMillis()
+            }
+        }
+    }
+}
+
+/**
+ * The timer as a full screen that grows out of the button that opened it (360ms) and shrinks back when
+ * closed. The data and actions are unchanged: it is the same TimerViewModel the sheet used.
+ */
 @Composable
-internal fun TimerHost(model: TimerViewModel) {
+internal fun TimerHost(model: TimerViewModel, origin: TapOrigin, itemFor: (Long) -> DailyItem?) {
     val timer by model.timer.collectAsStateWithLifecycle()
     val panel by model.panel.collectAsStateWithLifecycle()
     val status by model.status.collectAsStateWithLifecycle()
@@ -133,21 +179,46 @@ internal fun TimerHost(model: TimerViewModel) {
         }
     }
 
-    val requested = panel ?: return
-    val stillBusy by rememberUpdatedState(busy)
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true) {
-        it != SheetValue.Hidden || !stillBusy
+    // Keep the last panel while the screen shrinks away, then drop it.
+    var shown by remember { mutableStateOf<TimerPanel?>(null) }
+    var center by remember { mutableStateOf<Offset?>(null) }
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(panel) {
+        val opening = panel
+        if (opening != null) {
+            if (shown == null) {
+                center = origin.recent()
+                reveal.snapTo(0f)
+            }
+            shown = opening
+            reveal.animateTo(1f, tween(360, easing = FastOutSlowInEasing))
+        } else if (shown != null) {
+            reveal.animateTo(0f, tween(240, easing = FastOutSlowInEasing))
+            shown = null
+        }
     }
-    ModalBottomSheet(
-        onDismissRequest = model::close,
-        sheetState = sheet,
-        containerColor = MaterialTheme.colorScheme.surface,
+    val requested = shown ?: return
+    BackHandler(enabled = panel != null) { model.close() }
+    val colors = MaterialTheme.colorScheme
+    val progress = reveal.value
+    Surface(
+        Modifier.fillMaxSize()
+            .graphicsLayer {
+                clip = true
+                shape = RevealShape(center, progress)
+                // Without a tap to grow from, the screen rises from the bottom edge instead.
+                alpha = if (center == null) progress else 1f
+            },
+        // Surface blocks touches, so nothing underneath reacts while the timer is open.
+        color = colors.background,
     ) {
         Column(
-            Modifier.fillMaxWidth()
+            Modifier.fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
@@ -158,7 +229,7 @@ internal fun TimerHost(model: TimerViewModel) {
                 Text(
                     stringResource(R.string.timer_heading),
                     Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineMedium,
                 )
                 TextButton(onClick = model::close, enabled = !busy) {
                     Text(stringResource(if (timer == null) R.string.intention_cancel else R.string.timer_close))
@@ -175,12 +246,22 @@ internal fun TimerHost(model: TimerViewModel) {
                     if (active == null) {
                         TimerSetup(requested.requested, busy, onStart = model::start)
                     } else if (reading != null) {
-                        ActiveTimer(active, reading, busy, model)
+                        ActiveTimer(active, reading, busy, model, active.intentionId?.let(itemFor))
                     }
                 }
             }
             if (failed) TimerHint(R.string.timer_operation_failed, error = true)
         }
+    }
+}
+
+/** A circle around the tap that grows until it covers the whole screen. */
+private class RevealShape(private val center: Offset?, private val progress: Float) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        if (center == null || progress >= 1f) return Outline.Rectangle(Rect(Offset.Zero, size))
+        val far = listOf(Offset.Zero, Offset(size.width, 0f), Offset(0f, size.height), Offset(size.width, size.height))
+            .maxOf { (it - center).getDistance() }
+        return Outline.Generic(Path().apply { addOval(Rect(center, far * progress)) })
     }
 }
 
@@ -203,7 +284,7 @@ private fun TimerSetup(item: Intention?, busy: Boolean, onStart: (Intention?, St
             shape = TimerShape,
         )
     } else {
-        Text(item.title, style = MaterialTheme.typography.titleMedium)
+        Text(item.title, style = MaterialTheme.typography.titleLarge)
     }
 
     Row(
@@ -263,32 +344,65 @@ private fun TimerModeChoice(label: Int, active: Boolean, enabled: Boolean, onCli
 }
 
 @Composable
-private fun ActiveTimer(timer: TimerEntity, reading: TimerReading, busy: Boolean, model: TimerViewModel) {
+private fun ActiveTimer(timer: TimerEntity, reading: TimerReading, busy: Boolean, model: TimerViewModel, item: DailyItem?) {
     var confirmDiscard by rememberSaveable(timer.id) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    Surface(color = colors.surfaceVariant, contentColor = colors.onSurfaceVariant, shape = TimerShape) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+    val elapsed = reading.elapsedMillis / 1_000
+    val ring = timerRing(item, timer.plannedSeconds, elapsed)
+    val expectation = when {
+        timer.plannedSeconds != null -> stringResource(R.string.timer_ring_countdown, formatTimer(timer.plannedSeconds))
+        item?.targetSeconds != null -> stringResource(R.string.timer_ring_duration,
+            ((item.durationSeconds ?: 0L) + elapsed) / 60, item.targetSeconds / 60)
+        ring != null -> item?.progressLabel
+        else -> null
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(timer.title, style = MaterialTheme.typography.titleLarge, color = colors.onSurface)
+        val ringDescription = expectation?.let { stringResource(R.string.timer_ring_description, it) }
+        Box(
+            Modifier.size(264.dp).then(
+                if (ringDescription != null) Modifier.semantics { contentDescription = ringDescription } else Modifier,
+            ),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(timer.title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
-            Text(
-                timerClockText(reading),
-                color = colors.onSurface,
-                style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
-            )
-            Text(
-                stringResource(timerStatus(timer, reading)),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (timer.plannedSeconds != null) {
+            // The ring moves once a second with the clock: it is the expectation, not decoration.
+            Canvas(Modifier.fillMaxSize()) {
+                val stroke = 6.dp.toPx()
+                val inset = stroke / 2
+                val arc = Size(size.width - stroke, size.height - stroke)
+                drawArc(colors.outlineVariant, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
+                if (ring != null && ring > 0f) {
+                    drawArc(colors.primary, -90f, 360f * ring, false, Offset(inset, inset), arc,
+                        style = Stroke(stroke, cap = StrokeCap.Round))
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    stringResource(R.string.timer_elapsed, formatTimer(reading.elapsedMillis / 1_000)),
-                    style = MaterialTheme.typography.bodySmall,
+                    timerClockText(reading),
+                    color = colors.onSurface,
+                    style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+                )
+                Text(
+                    stringResource(timerStatus(timer, reading)),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
                 )
             }
+        }
+        if (expectation != null) {
+            Text(expectation, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+        if (timer.plannedSeconds != null) {
+            Text(
+                stringResource(R.string.timer_elapsed, formatTimer(elapsed)),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
         }
     }
     if (reading.needsRecovery) {

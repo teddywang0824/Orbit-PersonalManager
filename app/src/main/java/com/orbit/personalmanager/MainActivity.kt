@@ -11,6 +11,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.core.view.WindowCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -112,7 +115,9 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
                     else -> page = OrbitPage.TODAY
                 }
             }
+            val tapOrigin = remember { TapOrigin() }
             OrbitTheme(dark) {
+              Box(Modifier.fillMaxSize().trackTaps(tapOrigin)) {
                 IntentionScreen(
                     state, today, selectedId, widgetOpenCount, viewModel, page, settings, capture, appearance,
                     logModel, timer, timerModel::open, { timerModel.play(it) }, { timerModel.play(it.intention, it.codes()) },
@@ -158,7 +163,8 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
                     )
                 }
                 ActivityLogHost(logModel, state.intentions.orEmpty(), state.sessions)
-                TimerHost(timerModel)
+                TimerHost(timerModel, tapOrigin) { id -> today.days?.firstOrNull { it.intention.id == id } }
+              }
             }
         }
     }

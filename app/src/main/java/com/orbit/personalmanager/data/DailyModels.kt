@@ -27,6 +27,10 @@ data class DailyItem(
     val completedToday: Boolean = false,
     /** The same facts in fewer characters, for rows where the full label would be cut off. */
     val progressShort: String = progressLabel,
+    /** Known seconds recorded in the expectation's period, when the expectation is a duration. */
+    val durationSeconds: Long? = null,
+    /** The duration expectation in seconds; null when there is none or it is not a duration. */
+    val targetSeconds: Long? = null,
 ) {
     /** Still waiting on the user today: the shared definition for Today, the widget and reminders. */
     val open: Boolean get() = disposition == Disposition.OPEN && !reached && !completedToday

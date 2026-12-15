@@ -129,7 +129,9 @@ internal fun IntentionScreen(
     }
     Surface(Modifier.fillMaxSize(), color = colors.background) {
         Column(Modifier.safeDrawingPadding()) {
-            if (timer != null) TimerBanner(timer) { onTimer(null) }
+            if (timer != null) Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                TimerBanner(timer) { onTimer(null) }
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     // Detail comes first so an item opened from the ended page returns there on back.

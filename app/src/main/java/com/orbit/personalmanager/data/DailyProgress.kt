@@ -64,11 +64,21 @@ internal fun projectDailyItems(
             inactive || disposition != Disposition.OPEN || progress.reached,
             completedToday,
             todayShortLabel(progress, since),
+            progress.durationSeconds,
+            progress.targetSeconds,
         )
     }
 }
 
-internal data class DailyProgress(val label: String, val reached: Boolean = false, val fraction: Float? = null, val hasMetric: Boolean = false)
+internal data class DailyProgress(
+    val label: String,
+    val reached: Boolean = false,
+    val fraction: Float? = null,
+    val hasMetric: Boolean = false,
+    /** For a duration expectation: known seconds already recorded in the period, and the expected seconds. */
+    val durationSeconds: Long? = null,
+    val targetSeconds: Long? = null,
+)
 
 internal fun dailyProgress(
     date: LocalDate,
@@ -137,7 +147,13 @@ internal fun dailyProgress(
     // Reaching a period target affects the daily view only, never the intention's long-term status.
     val reached = period != TrackingPeriod.NONE && actual != null && target != null && actual >= target
     val hasMetric = target != null || (actual != null && (mode != TrackingMode.FREQUENCY || actual.signum() > 0))
-    return DailyProgress(label, reached, fraction, hasMetric)
+    val durationTarget = if (mode == TrackingMode.DURATION && target != null) {
+        target.multiply(BigDecimal.valueOf(60)).setScale(0, RoundingMode.HALF_UP).toLong()
+    } else null
+    val durationSoFar = if (durationTarget != null) {
+        durationRecords.sumOf { it.value ?: 0L }
+    } else null
+    return DailyProgress(label, reached, fraction, hasMetric, durationSoFar, durationTarget)
 }
 
 /** Whole days since the latest activity on or before [date]; null when the intention has none yet. */

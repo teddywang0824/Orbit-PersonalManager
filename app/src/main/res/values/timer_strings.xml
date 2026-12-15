@@ -33,4 +33,7 @@
     <string name="timer_notifications_enabled">離開 App 後可收到到期通知，Android 可能延後送達。</string>
     <string name="timer_notifications_disabled">在 App 內可查看到期狀態。開啟通知後，也可在背景收到到期提示。</string>
     <string name="timer_enable_notifications">開啟倒數通知</string>
+    <string name="timer_ring_countdown">本次 %1$s</string>
+    <string name="timer_ring_duration">期望 %1$d / %2$d 分</string>
+    <string name="timer_ring_description">期望量外圈：%1$s</string>
 </resources>
