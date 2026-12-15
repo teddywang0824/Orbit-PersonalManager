@@ -35,7 +35,6 @@
     <string name="test_reminder_title">本機測試提醒</string>
     <string name="test_reminder_body">你已收到這次排程的測試通知。</string>
     <string name="today_title">今日清單</string>
-    <string name="today_count">待進行 %1$d 項</string>
     <string name="today_add">加入今日</string>
     <string name="today_remove">從今日移除</string>
     <string name="today_membership_action">%1$s：%2$s</string>
@@ -43,7 +42,6 @@
     <string name="today_read_failed">無法讀取今日清單。</string>
     <string name="today_date_changed">日期已變更，請確認今日清單後再操作。</string>
     <string name="intention_unavailable">找不到這個意圖。</string>
-    <string name="widget_header">%1$s · %2$s</string>
     <string name="widget_open_today">開啟今日清單，%1$s</string>
     <string name="widget_open_intention">開啟意圖：%1$s</string>
     <string name="widget_more">另有 %1$d 項</string>

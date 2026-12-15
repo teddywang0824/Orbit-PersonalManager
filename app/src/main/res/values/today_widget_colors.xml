@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="today_widget_surface">#FFFFFF</color>
-    <color name="today_widget_primary">#161B22</color>
-    <color name="today_widget_secondary">#566170</color>
-    <color name="today_widget_line">#E1E5E9</color>
-    <color name="today_widget_accent">#2C6B72</color>
-    <color name="today_widget_accent_surface">#DCEAEC</color>
+    <!-- The journal palette of ADR 0012, so the widget matches the app. -->
+    <color name="today_widget_surface">#FFFDF9</color>
+    <color name="today_widget_primary">#231F1B</color>
+    <color name="today_widget_secondary">#665D54</color>
+    <color name="today_widget_line">#E5DED4</color>
+    <color name="today_widget_accent">#17736B</color>
+    <color name="today_widget_accent_surface">#DCEDE8</color>
 </resources>

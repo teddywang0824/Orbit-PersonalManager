@@ -27,13 +27,15 @@
             android:orientation="vertical">
 
             <TextView
+                android:id="@+id/widget_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
+                android:fontFamily="serif"
                 android:importantForAccessibility="no"
                 android:text="@string/today_widget_title"
                 android:textColor="@color/today_widget_primary"
-                android:textSize="16sp" />
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/widget_summary"
@@ -69,4 +71,15 @@
         style="@style/TodayWidgetStatus"
         android:text="@string/intention_loading"
         android:visibility="visible" />
+
+    <!-- The system may delay updates, so the widget says when it was last drawn (WID-03). -->
+    <TextView
+        android:id="@+id/widget_updated"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
+        android:paddingTop="4dp"
+        android:textColor="@color/today_widget_secondary"
+        android:textSize="11sp"
+        android:visibility="gone" />
 </LinearLayout>

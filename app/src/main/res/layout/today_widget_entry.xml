@@ -3,17 +3,51 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="@drawable/today_widget_row_divider"
     android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:visibility="visible">
+    android:orientation="horizontal">
 
-    <TextView
+    <LinearLayout
         android:id="@+id/widget_row"
-        style="@style/TodayWidgetRow"
         android:layout_width="0dp"
+        android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:minHeight="48dp"
-        android:visibility="visible" />
+        android:gravity="center_vertical"
+        android:minHeight="52dp"
+        android:orientation="vertical"
+        android:paddingVertical="4dp">
+
+        <TextView
+            android:id="@+id/widget_row_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:textColor="@color/today_widget_primary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/widget_row_meta"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFeatureSettings="tnum"
+            android:importantForAccessibility="no"
+            android:maxLines="1"
+            android:textColor="@color/today_widget_secondary"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/widget_start"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/today_widget_play_background"
+        android:contentDescription="@string/activity_start_timer"
+        android:padding="16dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/today_widget_play" />
 
     <TextView
         android:id="@+id/widget_skip"

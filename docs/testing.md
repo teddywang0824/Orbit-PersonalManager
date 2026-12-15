@@ -1,5 +1,29 @@
 # Android 測試紀錄
 
+## 介面重新設計：Widget｜2026-12-15
+
+參見[決策 0012](decisions/0012-ui-redesign.md) 第 18 項，以及 WID-01～04、T24～T26。
+
+- 建置與測試：117/117 通過。Lint 0 errors、10 warnings、5 hints；比之前少 3 個 warning（移除了兩個不再使用的字串，Widget 的 URI 改用 `Uri.Builder`）。
+- 新增與調整的測試（`WidgetActionTest`）：
+  - `startIsRefusedForAnotherDayOrAnItemNoLongerOpen`：昨天畫的 Widget 即使事項今天仍待進行也拒絕；今天已不在待進行清單的事項也拒絕。
+  - `durationUsesMinutePrecision`：「已記錄」使用分鐘精度。
+  - `sizeReservesMoreLinkOnlyWhenNecessary`：每列改為 52dp、預留「更新於」一行之後，重新計算可容納的列數。
+- APK：11,530,844 → 10,914,519 bytes（debug 版本；debug 版的大小每次建置會有起伏，這次變小不代表功能減少）。
+- 模擬器（Android 15，桌面上原本就有一個 Widget）：
+  - 標題改成「今日 · 12/15 週二」，用襯線字；下面寫「待進行 1」。今天有已知時長時會寫「待進行 N · 已記錄 X」，今天沒有紀錄，這次沒有看到。
+  - 每列是名稱和次要文字（「0 / 30 分 · 2 天前」），右邊是圓形開始鍵與「略過」。最下面是「更新於 10:44」。
+  - 色票改成 App 的暖色：淺色與深色都截圖看過（用 `cmd uimode night yes` 切換，之後已改回 no）。
+  - 按開始鍵：App 打開並直接進入 OrbitM1Case 的計時畫面，active_timer 寫入 intention_id 9。冷啟動時計時畫面約幾秒後出現。之後已捨棄。
+  - 用 `am start` 送出昨天日期（2026-12-14）的開始動作：顯示「小工具上的日期已經過了，已重新整理，沒有變更任何事項。」，沒有開始計時。
+  - 送出今天日期、但不在清單上的事項 ID：顯示「這個事項今天已不在待進行清單，沒有開始計時。」，沒有開始計時。
+  - 測試結束時 active_timer 0 筆、activity_sessions 仍是 6 筆。
+- 沒有在模擬器驗證：
+  - 「略過」：沿用原本的流程沒有改，按下會改到今天的資料，所以沒有按。
+  - 「已記錄 X」的顯示、多於可顯示列數時的「另有 N 項」，以及調整 Widget 大小。
+  - TalkBack 朗讀開始鍵。
+- 實機未驗證，使用者決定第一版完成後再測。
+
 ## 介面重新設計第 5 片：計時畫面｜2026-12-15
 
 參見[決策 0012](decisions/0012-ui-redesign.md) 第 13 項。

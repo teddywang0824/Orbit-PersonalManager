@@ -17,6 +17,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import com.orbit.personalmanager.data.TodayRepository
+import com.orbit.personalmanager.widget.TodayWidgetProvider
+import com.orbit.personalmanager.widget.WidgetStart
+import com.orbit.personalmanager.widget.widgetStart
 import kotlinx.coroutines.launch
 
 internal data class TimerPanel(val requested: Intention?)
@@ -74,6 +79,36 @@ internal class TimerViewModel(application: Application) : AndroidViewModel(appli
                         RecommendationFeedbackRepository(db).record(item.id, RecommendationAction.STARTED_ACTIVITY, reasons)
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * The widget's start button: checked against today's list before anything is written, so a widget
+     * drawn yesterday cannot start a timer for today (WID-04). Returns the refusal message, if any.
+     */
+    fun startFromWidget(path: List<String>, onRefused: (Int) -> Unit) {
+        viewModelScope.launch {
+            val refusal = try {
+                val repository = TodayRepository(db)
+                val date = repository.date()
+                val open = repository.observeDays(date).first().filter { it.open }
+                when (val decision = widgetStart(path, date, open.map { it.intention.id })) {
+                    is WidgetStart.Start -> {
+                        loadStatus.first { it != TimerLoadStatus.LOADING }
+                        play(open.first { it.intention.id == decision.id }.intention)
+                        null
+                    }
+                    WidgetStart.Stale -> R.string.widget_stale
+                    WidgetStart.NotOpen -> R.string.widget_start_refused
+                }
+            } catch (failure: Exception) {
+                if (!failure.isStorageFailure()) throw failure
+                R.string.timer_operation_failed
+            }
+            if (refusal != null) {
+                onRefused(refusal)
+                TodayWidgetProvider.enqueueRefresh(getApplication())
             }
         }
     }

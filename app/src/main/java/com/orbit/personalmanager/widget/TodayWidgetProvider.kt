@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.first
 import com.orbit.personalmanager.data.IntentionDatabase
 import com.orbit.personalmanager.data.TodayRepository
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import com.orbit.personalmanager.data.dayActivity
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -85,6 +88,9 @@ class TodayWidgetProvider : AppWidgetProvider() {
         internal const val OPEN_TODAY = "com.orbit.personalmanager.OPEN_TODAY"
         internal const val OPEN_INTENTION = "com.orbit.personalmanager.OPEN_INTENTION"
         internal const val OPEN_CAPTURE = "com.orbit.personalmanager.OPEN_CAPTURE"
+        /** Opens the app and starts a stopwatch; the data carries the widget's date and the item id. */
+        internal const val START_TIMER = "com.orbit.personalmanager.WIDGET_START"
+        private val clockFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.TAIWAN)
         private const val DATE_REFRESH = "com.orbit.personalmanager.WIDGET_DATE_REFRESH"
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val refreshLock = Mutex()
@@ -118,7 +124,9 @@ class TodayWidgetProvider : AppWidgetProvider() {
             alarms.set(AlarmManager.RTC, repository.nextDayStartMillis(), pending)
             val snapshot = try {
                 val date = repository.date()
-                date to repository.observeDays(date).first().filter { it.open }
+                val sessions = IntentionDatabase.get(context).activities().observeAll().first()
+                WidgetSnapshot(date, repository.observeDays(date).first().filter { it.open },
+                    dayActivity(date, sessions, ZoneId.systemDefault()).knownSeconds)
             } catch (_: SQLiteException) {
                 null
             } catch (_: IllegalStateException) {
@@ -127,34 +135,47 @@ class TodayWidgetProvider : AppWidgetProvider() {
             ids.forEach { widgetId ->
                 val size = manager.getAppWidgetOptions(widgetId)
                 val height = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 220)
-                val capacity = widgetCapacity(height, snapshot?.second?.size ?: 0)
-                manager.updateAppWidget(widgetId,
-                    render(context, snapshot?.first ?: repository.date(), snapshot?.second, capacity))
+                val capacity = widgetCapacity(height, snapshot?.items?.size ?: 0)
+                manager.updateAppWidget(widgetId, render(context, snapshot?.date ?: repository.date(),
+                    snapshot?.items, snapshot?.knownSeconds ?: 0L, capacity))
             }
         }
 
-        private fun render(context: Context, date: LocalDate, intentions: List<DailyItem>?, capacity: Int): RemoteViews {
+        private fun render(
+            context: Context, date: LocalDate, intentions: List<DailyItem>?, knownSeconds: Long, capacity: Int,
+        ): RemoteViews {
             return RemoteViews(context.packageName, R.layout.today_widget).apply {
                 val formattedDate = date.format(headerDateFormat)
-                val summary = if (intentions == null) {
-                    formattedDate
-                } else {
-                    val count = context.getString(R.string.today_count, intentions.size)
-                    context.getString(R.string.widget_header, formattedDate, count)
+                val title = context.getString(R.string.widget_title_date, formattedDate)
+                // What is already recorded today, so the widget also says what has been done (ADR 0012).
+                val summary = when {
+                    intentions == null -> ""
+                    knownSeconds > 0 -> context.getString(R.string.widget_summary_recorded, intentions.size,
+                        widgetDuration(knownSeconds, context::getString))
+                    else -> context.getString(R.string.widget_summary_pending, intentions.size)
                 }
+                setTextViewText(R.id.widget_title, title)
                 setTextViewText(R.id.widget_summary, summary)
-                setContentDescription(R.id.widget_header, context.getString(R.string.widget_open_today, summary))
+                setViewVisibility(R.id.widget_summary, if (summary.isEmpty()) View.GONE else View.VISIBLE)
+                setContentDescription(R.id.widget_header,
+                    context.getString(R.string.widget_open_today, listOf(title, summary).filter { it.isNotEmpty() }
+                        .joinToString("，")))
                 setOnClickPendingIntent(R.id.widget_header, activityIntent(context, OPEN_TODAY))
                 setOnClickPendingIntent(R.id.widget_capture, activityIntent(context, OPEN_CAPTURE))
                 removeAllViews(R.id.widget_entries)
                 intentions.orEmpty().take(capacity).forEach { item ->
                     val row = RemoteViews(context.packageName, R.layout.today_widget_entry).apply {
                         val label = context.getString(R.string.daily_widget_item, item.intention.title, item.progressLabel)
-                        setTextViewText(R.id.widget_row, label)
+                        setTextViewText(R.id.widget_row_title, item.intention.title)
+                        setTextViewText(R.id.widget_row_meta, item.progressShort)
                         setContentDescription(R.id.widget_row, context.getString(R.string.widget_open_intention, label))
                         setOnClickPendingIntent(R.id.widget_row, activityIntent(context, OPEN_INTENTION, item.intention.id))
+                        setContentDescription(R.id.widget_start,
+                            context.getString(R.string.widget_start_for, item.intention.title))
+                        setOnClickPendingIntent(R.id.widget_start, activityIntent(context, START_TIMER, item.intention.id,
+                            orbitUri("start", date.toString(), item.intention.id.toString())))
                         val skip = Intent(context, TodayWidgetProvider::class.java).setAction(SKIP)
-                            .setData(Uri.parse("orbit://skip/$date/${item.intention.id}"))
+                            .setData(orbitUri("skip", date.toString(), item.intention.id.toString()))
                         setContentDescription(R.id.widget_skip,
                             context.getString(R.string.widget_skip_for, item.intention.title))
                         setOnClickPendingIntent(R.id.widget_skip, PendingIntent.getBroadcast(
@@ -173,19 +194,54 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 setViewVisibility(R.id.widget_status, if (status == null) View.GONE else View.VISIBLE)
                 setTextViewText(R.id.widget_status, status.orEmpty())
                 setOnClickPendingIntent(R.id.widget_status, activityIntent(context, OPEN_TODAY))
+                val updated = if (intentions == null) null else
+                    context.getString(R.string.widget_updated, LocalTime.now().format(clockFormat))
+                setViewVisibility(R.id.widget_updated, if (updated == null) View.GONE else View.VISIBLE)
+                setTextViewText(R.id.widget_updated, updated.orEmpty())
             }
         }
 
-        private fun activityIntent(context: Context, action: String, id: Long? = null): PendingIntent {
+        private fun activityIntent(context: Context, action: String, id: Long? = null, data: Uri? = null): PendingIntent {
             val intent = Intent(context, MainActivity::class.java)
                 .setAction(action)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            if (id != null) intent.data = Uri.parse("orbit://intention/$id")
+            if (id != null) intent.data = data ?: orbitUri("intention", id.toString())
             return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         }
     }
 }
 
+
+/** orbit://<action>/<segments>; the path is read back with [currentWidgetTarget]. */
+private fun orbitUri(action: String, vararg segments: String): Uri =
+    Uri.Builder().scheme("orbit").authority(action).apply { segments.forEach(::appendPath) }.build()
+
+private data class WidgetSnapshot(val date: LocalDate, val items: List<DailyItem>, val knownSeconds: Long)
+
+/** Minute precision, as in the app's summaries: "不到 1 分", "25 分", "1 小時 5 分". */
+internal fun widgetDuration(seconds: Long, string: (Int, Array<out Any>) -> String): String {
+    val hours = seconds / 3600
+    val minutes = seconds % 3600 / 60
+    return when {
+        seconds in 1 until 60 -> string(R.string.duration_under_minute, emptyArray())
+        hours > 0 && minutes > 0 -> string(R.string.duration_hours_minutes, arrayOf(hours, minutes))
+        hours > 0 -> string(R.string.duration_hours, arrayOf(hours))
+        else -> string(R.string.duration_minutes, arrayOf(minutes))
+    }
+}
+
+internal sealed interface WidgetStart {
+    data class Start(val id: Long) : WidgetStart
+    /** The widget was drawn for another day: refuse and redraw it (WID-04, T26). */
+    data object Stale : WidgetStart
+    /** Same day, but the item is no longer waiting (skipped, reached or removed meanwhile). */
+    data object NotOpen : WidgetStart
+}
+
+internal fun widgetStart(path: List<String>, today: LocalDate, openIds: Collection<Long>): WidgetStart {
+    val id = currentWidgetTarget(path, today) ?: return WidgetStart.Stale
+    return if (id in openIds) WidgetStart.Start(id) else WidgetStart.NotOpen
+}
 
 internal fun currentWidgetTarget(path: List<String>, today: LocalDate): Long? {
     if (path.size != 2 || path.first() != today.toString()) return null
@@ -193,8 +249,9 @@ internal fun currentWidgetTarget(path: List<String>, today: LocalDate): Long? {
 }
 
 internal fun widgetCapacity(heightDp: Int, total: Int): Int {
-    // Reserve the footer only if some items must be hidden.
-    val available = (heightDp - 68).coerceAtLeast(48)
-    val slots = (available / 48).coerceIn(1, 5)
-    return if (total <= slots) slots else ((available - 28) / 48).coerceIn(1, 5)
+    // Header 56, padding 16 and the "更新於" line 16; rows are 52. The "另有 N 項" line (28) is
+    // reserved only if some items must be hidden.
+    val available = (heightDp - 88).coerceAtLeast(52)
+    val slots = (available / 52).coerceIn(1, 5)
+    return if (total <= slots) slots else ((available - 28) / 52).coerceIn(1, 5)
 }

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
@@ -91,6 +92,7 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
         }
         refreshNotificationAccess()
         if (savedInstanceState == null && intent.action == TimerExpiryReceiver.OPEN_TIMER) timerModel.open(null)
+        if (savedInstanceState == null && intent.action == TodayWidgetProvider.START_TIMER) startFromWidget(intent)
         enableEdgeToEdge()
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
@@ -174,7 +176,10 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
         setIntent(intent)
         if (intent.action == TimerExpiryReceiver.OPEN_TIMER) timerModel.open(null)
         logModel.dismiss()
-        if (intent.action != TimerExpiryReceiver.OPEN_TIMER) timerModel.close()
+        if (intent.action != TimerExpiryReceiver.OPEN_TIMER && intent.action != TodayWidgetProvider.START_TIMER) {
+            timerModel.close()
+        }
+        if (intent.action == TodayWidgetProvider.START_TIMER) startFromWidget(intent)
         viewModel.editTitle(null)
         viewModel.dismissManagement()
         page = OrbitPage.TODAY
@@ -185,6 +190,12 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
             intent.action == TodayWidgetProvider.OPEN_INTENTION
         ) {
             widgetOpenCount++
+        }
+    }
+
+    private fun startFromWidget(intent: Intent) {
+        timerModel.startFromWidget(intent.data?.pathSegments.orEmpty()) {
+            Toast.makeText(this, it, Toast.LENGTH_LONG).show()
         }
     }
 

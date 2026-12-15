@@ -5,4 +5,11 @@
     <string name="today_widget_empty">今日清單是空的</string>
     <string name="widget_skip">略過</string>
     <string name="widget_skip_for">今天先不做，%1$s</string>
+    <string name="widget_title_date">今日 · %1$s</string>
+    <string name="widget_summary_recorded">待進行 %1$d · 已記錄 %2$s</string>
+    <string name="widget_summary_pending">待進行 %1$d</string>
+    <string name="widget_updated">更新於 %1$s</string>
+    <string name="widget_start_for">開始計時：%1$s</string>
+    <string name="widget_stale">小工具上的日期已經過了，已重新整理，沒有變更任何事項。</string>
+    <string name="widget_start_refused">這個事項今天已不在待進行清單，沒有開始計時。</string>
 </resources>

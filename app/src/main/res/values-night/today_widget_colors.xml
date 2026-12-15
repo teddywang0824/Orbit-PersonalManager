@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="today_widget_surface">#14161B</color>
-    <color name="today_widget_primary">#ECEEF2</color>
-    <color name="today_widget_secondary">#9298A4</color>
-    <color name="today_widget_line">#22252C</color>
-    <color name="today_widget_accent">#7CC4C0</color>
-    <color name="today_widget_accent_surface">#18302F</color>
+    <color name="today_widget_surface">#201D1A</color>
+    <color name="today_widget_primary">#EEE8E0</color>
+    <color name="today_widget_secondary">#A89E94</color>
+    <color name="today_widget_line">#2E2A26</color>
+    <color name="today_widget_accent">#6FCABF</color>
+    <color name="today_widget_accent_surface">#1E3532</color>
 </resources>
