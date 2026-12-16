@@ -33,9 +33,10 @@ class IntentionRepository(
         description: String,
         tags: List<String>,
         relatedIds: List<Long>,
+        deadline: java.time.LocalDate? = null,
     ): Boolean {
         if (id in relatedIds) return false
-        return dao.updateDetails(IntentionDetails(id, description, tags.toList(), relatedIds.distinct()))
+        return dao.updateDetails(IntentionDetails(id, description, tags.toList(), relatedIds.distinct(), deadline?.toString()))
     }
 
     private fun validatedTitle(title: String): String {

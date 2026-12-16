@@ -54,6 +54,7 @@ data class IntentionDetails(
     val description: String,
     val tags: List<String>,
     @ColumnInfo(name = "related_ids") val relatedIds: List<Long>,
+    @ColumnInfo(name = "deadline_date") val deadlineDate: String? = null,
 )
 
 data class IntentionRelations(

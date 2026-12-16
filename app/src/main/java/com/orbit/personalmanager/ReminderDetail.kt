@@ -1,5 +1,11 @@
 package com.orbit.personalmanager
 
+import com.orbit.personalmanager.reminder.reminderRules
+
+import com.orbit.personalmanager.data.ReminderKind
+
+import java.time.LocalDate
+
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +29,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 
 @Composable
-internal fun ReminderDetail(id: Long, today: TodayScreenState, day: DailyItem?, manager: IntentionViewModel) {
+internal fun ReminderDetail(id: Long, today: TodayScreenState, day: DailyItem?, manager: IntentionViewModel, deadline: LocalDate? = null) {
     val context = LocalContext.current
     val date = today.date
     val info by remember(id, date) {
@@ -35,7 +41,8 @@ internal fun ReminderDetail(id: Long, today: TodayScreenState, day: DailyItem?, 
         ) { policy, state, sent -> Triple(policy, state, sent) }.catch { emit(Triple(null, null, false)) }
     }.collectAsStateWithLifecycle(initialValue = null)
     val (policy, state, sent) = info ?: return
-    if (policy == null || (policy.reminderLocalMinute == null && policy.reminderIdleDays == null)) return
+    val deadlineRule = policy?.reminderRules(deadline)?.firstOrNull { it.kind == ReminderKind.DEADLINE }
+    if (policy == null || (policy.reminderLocalMinute == null && policy.reminderIdleDays == null && deadlineRule == null)) return
     val clock = DateTimeFormatter.ofPattern("HH:mm")
     // Today's reminder state as plain lines; the policy itself is summarised in the policy section below.
     val note = MaterialTheme.typography.bodyMedium
@@ -52,6 +59,12 @@ internal fun ReminderDetail(id: Long, today: TodayScreenState, day: DailyItem?, 
                 style = note, color = muted)
         }
         policy.reminderIdleDays?.let { Text("連續 ${it} 天無活動紀錄時提醒 · 每日 12:00 檢查", style = note, color = muted) }
+        // Only an upcoming reminder day is listed; one that already passed will not fire again.
+        deadlineRule?.deadlineDay?.takeIf { !it.isBefore(date) }?.let { remindOn ->
+            val time = LocalTime.of(deadlineRule.localMinute / 60, deadlineRule.localMinute % 60).format(clock)
+            Text("期限提醒 · ${Deadline.lead(deadlineRule.leadDays)} · ${Deadline.date(remindOn, date)} $time",
+                style = note, color = muted)
+        }
         when {
             day != null && day.disposition != Disposition.OPEN -> Text("今天已停止提醒", style = note, color = muted)
             state?.mutedAt != null -> TextButton(

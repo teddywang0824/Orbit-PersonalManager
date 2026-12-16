@@ -63,6 +63,10 @@
     <string name="intentions_status_archived">封存</string>
     <string name="intention_details_edit">編輯補充資料</string>
     <string name="intention_details_description">描述</string>
+    <string name="deadline_label">期限</string>
+    <string name="deadline_none">沒有期限</string>
+    <string name="deadline_clear">清除</string>
+    <string name="deadline_hint">選填。只是給自己的時間點，過了也不會改變任何紀錄。</string>
     <string name="intention_details_tags">標籤</string>
     <string name="intention_details_add_tag">加入標籤</string>
     <string name="intention_details_remove_tag">移除標籤 %1$s</string>

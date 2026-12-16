@@ -88,6 +88,7 @@ internal fun rememberSuggestions(
                     item, policy?.recommendationEnabled ?: true,
                     policy?.recommendationSnoozedThrough?.let { LocalDate.parse(it) },
                     importance = policy?.recommendationImportance,
+                    deadline = Deadline.parse(item.deadlineDate),
                 )
             }
             recommend(
@@ -124,7 +125,7 @@ internal fun LazyListScope.suggestionsSection(
     val rows = suggestions.rows ?: return
     val shownRows = if (suggestions.expanded) rows else rows.take(5)
     itemsIndexed(shownRows, key = { _, it -> "suggest-${it.intention.id}" }) { index, row ->
-        Box(Modifier.animateItem().blockSegment(index == 0, index == shownRows.lastIndex, MaterialTheme.colorScheme)) { SuggestionRow(row, today.writing, suggestions.minutes != null,
+        Box(Modifier.animateItem().blockSegment(index == 0, index == shownRows.lastIndex, MaterialTheme.colorScheme)) { SuggestionRow(row, today.date, today.writing, suggestions.minutes != null,
             review = { manager.review(row); open(row.intention.id) },
             play = { play(row) },
             log = { logModel.log(row.intention, today.date, row.codes()) },
@@ -178,7 +179,7 @@ private fun SuggestionOptions(options: Suggestions) {
 
 @Composable
 private fun SuggestionRow(
-    row: Recommendation, busy: Boolean, showDuration: Boolean, review: () -> Unit,
+    row: Recommendation, today: java.time.LocalDate, busy: Boolean, showDuration: Boolean, review: () -> Unit,
     play: () -> Unit, log: () -> Unit, add: () -> Unit, snooze: (Long) -> Unit, policy: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -212,7 +213,10 @@ private fun SuggestionRow(
                 age == 0L -> "今天已有活動紀錄"
                 else -> "$age 天沒有活動紀錄"
             }
-            val why = listOfNotNull(reason,
+            val deadline = Deadline.parse(row.intention.deadlineDate)?.takeIf {
+                RecommendationReason.DEADLINE_SOON in row.reasons || RecommendationReason.DEADLINE_PASSED in row.reasons
+            }?.let { Deadline.label(it, today) }
+            val why = listOfNotNull(reason, deadline,
                 if (showDuration) row.typicalDurationSeconds?.let { "通常約 " + durationText(it) } ?: "時長未知" else null)
             Text(why.joinToString(" · "), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }

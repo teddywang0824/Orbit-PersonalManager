@@ -257,10 +257,11 @@ internal fun IntentionScreen(
         change.policy != null ->
             PolicyEditor(change.policy, change.todayPolicy, all.find { it.id == change.policy.intentionId }?.title,
                 today.date, today.days.orEmpty().any { it.intention.id == change.policy.intentionId },
-                change.busy, change.failed, manager::savePolicies, manager::dismissManagement)
+                change.busy, change.failed, manager::savePolicies, manager::dismissManagement,
+                deadline = Deadline.parse(all.find { it.id == change.policy.intentionId }?.deadlineDate))
         change.details && change.id == detailId -> all.find { it.id == detailId }?.let { item ->
             DetailsEditor(item, all, change.busy, change.failed,
-                { text, tags, related -> manager.saveDetails(item.id, text, tags, related) },
+                { text, tags, related, deadline -> manager.saveDetails(item.id, text, tags, related, deadline) },
                 manager::dismissManagement)
         }
     }
@@ -566,6 +567,11 @@ private fun DetailPage(
                                     schedule, created).joinToString(" · "),
                                     style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                                 if (item.tags.isNotEmpty()) Text(item.tags.joinToString("   ") { "#$it" }, color = colors.primary)
+                                // A plain fact, the same color as the other details: a passed date is not a warning.
+                                Deadline.parse(item.deadlineDate)?.let { deadline ->
+                                    Text(Deadline.label(deadline, today.date), style = MaterialTheme.typography.bodyMedium,
+                                        color = colors.onSurfaceVariant)
+                                }
                                 if (item.description.isNotBlank()) Text(item.description, Modifier.padding(top = 4.dp),
                                     style = MaterialTheme.typography.bodyLarge)
                             }
@@ -609,7 +615,7 @@ private fun DetailPage(
                                         val showReminder = item.status == IntentionStatus.ACTIVE && today.days != null && !today.readFailed
                                         if (showDay || showReminder) OrbitBlock(spacing = 0.dp) {
                                             if (showDay) key(today.date) { DailyRow(day!!, today, manager, logModel, onTimer, play) }
-                                            if (showReminder) key(id, today.date) { ReminderDetail(id, today, day, manager) }
+                                            if (showReminder) key(id, today.date) { ReminderDetail(id, today, day, manager, Deadline.parse(item.deadlineDate)) }
                                         }
                                         if (state.activitiesLoaded && !state.activitiesFailed && !ended) {
                                             val dots = remember(own, today.date) { recentDots(own, today.date ?: java.time.LocalDate.now()) }

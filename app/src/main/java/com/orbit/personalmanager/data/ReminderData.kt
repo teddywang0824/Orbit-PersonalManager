@@ -14,7 +14,7 @@ import androidx.room.Upsert
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
-internal enum class ReminderKind { TIMED, IDLE }
+internal enum class ReminderKind { TIMED, IDLE, DEADLINE }
 internal enum class ReminderResult { RESERVED, FAILED, SENT, EXPIRED }
 
 @Entity(
@@ -67,6 +67,7 @@ internal data class ReminderIntention(
     @Embedded val policy: PolicyEntity,
     val title: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "deadline_date") val deadlineDate: String? = null,
 )
 
 internal data class ReminderTimestamp(
@@ -77,10 +78,11 @@ internal data class ReminderTimestamp(
 @Dao
 internal interface ReminderDao {
     @Query("""
-        SELECT policy.*, intention.title, intention.created_at FROM intention_policies policy
+        SELECT policy.*, intention.title, intention.created_at, intention.deadline_date FROM intention_policies policy
         JOIN intentions intention ON intention.id = policy.intention_id
         WHERE intention.status = 'ACTIVE' AND
-        (policy.reminder_local_minute IS NOT NULL OR policy.reminder_idle_days IS NOT NULL)
+        (policy.reminder_local_minute IS NOT NULL OR policy.reminder_idle_days IS NOT NULL OR
+         (policy.deadline_reminder_days IS NOT NULL AND intention.deadline_date IS NOT NULL))
     """)
     suspend fun activePolicies(): List<ReminderIntention>
 

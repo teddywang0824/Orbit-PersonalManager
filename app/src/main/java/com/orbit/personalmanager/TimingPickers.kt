@@ -140,3 +140,37 @@ internal fun ActivityTimePicker(
 
 private fun clockLabel(time: LocalTime): String =
     if (time.second == 0) "%02d:%02d".format(time.hour, time.minute) else "%02d:%02d:%02d".format(time.hour, time.minute, time.second)
+
+/**
+ * The item's optional deadline (ADR 0014). Any day can be picked, past ones included, because the date is
+ * only the user's own marker. 清除 removes it; nothing else depends on having one.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DeadlineField(deadline: LocalDate?, enabled: Boolean, onChange: (LocalDate?) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PickerField(stringResource(R.string.deadline_label), deadline?.format(PickedDate) ?: stringResource(R.string.deadline_none),
+            Symbol.CALENDAR, enabled, false, Modifier.weight(1f)) { open = true }
+        if (deadline != null) {
+            TextButton(onClick = { onChange(null) }, enabled = enabled) { Text(stringResource(R.string.deadline_clear)) }
+        }
+    }
+    Text(stringResource(R.string.deadline_hint), style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (open) {
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = (deadline ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                    open = false
+                }) { Text(stringResource(R.string.activity_picker_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.cancel)) } },
+        ) { DatePicker(state) }
+    }
+}

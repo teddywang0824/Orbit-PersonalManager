@@ -27,25 +27,46 @@ internal data class ReminderRule(
     val weekdays: Int,
     val condition: ReminderCondition,
     val idleDays: Int? = null,
+    /** DEADLINE only: the item's deadline and how many days before it to remind (0 = on the day). */
+    val deadline: LocalDate? = null,
+    val leadDays: Int = 0,
 ) {
+    // A changed deadline or lead is a new rule, so it can remind again instead of counting as already sent.
     val fingerprint: String
-        get() = "$localMinute:$weekdays:${condition.name}:${idleDays ?: 0}"
+        get() = "$localMinute:$weekdays:${condition.name}:${idleDays ?: 0}" +
+            (deadline?.let { ":$it:$leadDays" } ?: "")
+
+    /** The one Orbit day a deadline reminder may fire; null for the other kinds. */
+    val deadlineDay: LocalDate? get() = deadline?.minusDays(leadDays.toLong())
 
     // A clock time earlier than the day start belongs to the night after the Orbit day's date.
-    fun trigger(day: ReminderDay, eligibleSince: Long): Long? = day.atMinute(localMinute,
-        day.date.calendarDateOf(LocalTime.ofSecondOfDay(localMinute * 60L))).takeIf {
-        it >= eligibleSince && weekdays and (1 shl (day.date.dayOfWeek.value - 1)) != 0
+    fun trigger(day: ReminderDay, eligibleSince: Long): Long? {
+        if (deadlineDay != null && day.date != deadlineDay) return null
+        return day.atMinute(localMinute, day.date.calendarDateOf(LocalTime.ofSecondOfDay(localMinute * 60L))).takeIf {
+            it >= eligibleSince && weekdays and (1 shl (day.date.dayOfWeek.value - 1)) != 0
+        }
     }
 }
 
-internal fun PolicyEntity.reminderRules(): List<ReminderRule> = buildList {
+/**
+ * The reminders a policy asks for. A deadline reminder needs both a lead and the item's [deadline]; it uses
+ * the item's reminder time, or 09:00 when the item has none (ADR 0014).
+ */
+internal fun PolicyEntity.reminderRules(deadline: LocalDate? = null): List<ReminderRule> = buildList {
     if (reminderLocalMinute != null && reminderLocalMinute in 0..1439 && reminderWeekdays in 1..127) {
         add(ReminderRule(ReminderKind.TIMED, reminderLocalMinute, reminderWeekdays, reminderCondition))
     }
     if (reminderIdleDays != null && reminderIdleDays > 0) {
         add(ReminderRule(ReminderKind.IDLE, 12 * 60, 127, ReminderCondition.ALWAYS, reminderIdleDays))
     }
+    if (deadline != null && deadlineReminderDays != null && deadlineReminderDays >= 0) {
+        val minute = reminderLocalMinute?.takeIf { it in 0..1439 } ?: DEADLINE_REMINDER_MINUTE
+        add(ReminderRule(ReminderKind.DEADLINE, minute, 127, ReminderCondition.ALWAYS,
+            deadline = deadline, leadDays = deadlineReminderDays))
+    }
 }
+
+internal const val DEADLINE_REMINDER_MINUTE = 9 * 60
 
 internal class ReminderDay(val now: Long, val zone: ZoneId) {
     val date: LocalDate = logicalDate(now, zone)
@@ -114,6 +135,12 @@ internal fun ReminderRule.message(
     lastActivity: LocalDate?,
     progress: DailyProgress?,
 ): String? {
+    if (deadline != null) {
+        val shown = if (deadline.year == day.date.year) "${deadline.monthValue}/${deadline.dayOfMonth}"
+        else "${deadline.year}/${deadline.monthValue}/${deadline.dayOfMonth}"
+        return if (leadDays == 0) "今天是你為這件事設定的期限（$shown）。有空時，可以回來看看。"
+        else "離你設定的期限（$shown）還有 $leadDays 天。有空時，可以回來看看。"
+    }
     if (idleDays != null) {
         val created = logicalDate(createdAt, day.zone)
         val since = ChronoUnit.DAYS.between(lastActivity ?: created, day.date)

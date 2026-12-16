@@ -191,7 +191,8 @@ internal class ReminderEngine(
                 dailyProgress(day.date, tracking, activity)
             }
             val source = state?.snoozeSourceId?.let(deliveriesById::get)
-            for (rule in intention.policy.reminderRules()) {
+            val deadline = intention.deadlineDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            for (rule in intention.policy.reminderRules(deadline)) {
                 val old = activations.remove(id to rule.kind)
                 val activeSince = old?.activeSince?.takeIf { old.fingerprint == rule.fingerprint && it <= day.now }
                     ?: day.now.also { reminders.saveActivation(ReminderActivation(id, rule.kind, rule.fingerprint, it)) }

@@ -96,6 +96,9 @@
     <string name="policy_reminder_needs_target">設定期望量後，才能選「還沒達到期望」。</string>
     <string name="policy_idle_reminder">很久沒有活動</string>
     <string name="policy_idle_hint">隔了幾天沒有紀錄時提醒一次。沒有紀錄不代表忘記，只是問問看。</string>
+    <string name="policy_deadline_reminder">期限提醒</string>
+    <string name="policy_deadline_reminder_hint">在你設定的期限前提醒一次。時間用上面的提醒時間，沒有的話是 09:00。</string>
+    <string name="policy_deadline_needs_date">這個事項還沒有期限。在「編輯詳情」設定期限後，這個提醒才會生效。</string>
     <string name="policy_days_count">%1$d 天</string>
     <string name="policy_sum_reminder_off">不提醒</string>
     <string name="policy_sum_reminder_empty">已開啟，但還沒有規則</string>

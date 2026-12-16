@@ -118,6 +118,60 @@ class ReminderRulesTest {
         durationSeconds = seconds, createdAt = 0,
     )
 
+    @Test
+    fun deadlineReminderNeedsBothALeadAndADeadline() {
+        val deadline = LocalDate.parse("2026-12-20")
+        assertTrue(PolicyEntity(1).reminderRules(deadline).isEmpty())
+        assertTrue(PolicyEntity(1, deadlineReminderDays = 3).reminderRules(null).isEmpty())
+        val rule = PolicyEntity(1, deadlineReminderDays = 3).reminderRules(deadline).single()
+        assertEquals(ReminderKind.DEADLINE, rule.kind)
+        assertEquals(DEADLINE_REMINDER_MINUTE, rule.localMinute)
+        assertEquals(LocalDate.parse("2026-12-17"), rule.deadlineDay)
+    }
+
+    @Test
+    fun deadlineReminderFiresOnlyOnItsDayAtTheItemsReminderTimeOrNine() {
+        val deadline = LocalDate.parse("2026-12-17")
+        val nine = PolicyEntity(1, deadlineReminderDays = 3).reminderRules(deadline).single()
+        val dayBefore = day("2026-12-13T00:00:00Z")
+        assertNull(nine.trigger(dayBefore, dayBefore.now))
+        val monday = day("2026-12-14T00:00:00Z")
+        // 09:00 in Taipei is 01:00 UTC.
+        assertEquals(instant("2026-12-14T01:00:00Z"), nine.trigger(monday, monday.now))
+        val dayAfter = day("2026-12-15T00:00:00Z")
+        assertNull(nine.trigger(dayAfter, dayAfter.now))
+        // The timed reminder's weekdays do not limit the deadline reminder, only its time is shared.
+        val timed = PolicyEntity(1, reminderLocalMinute = 19 * 60, reminderWeekdays = 1 shl 4, deadlineReminderDays = 3)
+            .reminderRules(deadline).single { it.kind == ReminderKind.DEADLINE }
+        assertEquals(instant("2026-12-14T11:00:00Z"), timed.trigger(monday, monday.now))
+    }
+
+    @Test
+    fun changingTheDeadlineOrLeadIsANewRule() {
+        val policy = PolicyEntity(1, deadlineReminderDays = 1)
+        val first = policy.reminderRules(LocalDate.parse("2026-12-20")).single().fingerprint
+        assertTrue(first != policy.reminderRules(LocalDate.parse("2026-12-21")).single().fingerprint)
+        assertTrue(first != policy.copy(deadlineReminderDays = 3).reminderRules(LocalDate.parse("2026-12-20")).single().fingerprint)
+        // Timed rules keep their old fingerprint, so existing reminder history still matches after the upgrade.
+        assertEquals("1140:127:ALWAYS:0", PolicyEntity(1, reminderLocalMinute = 19 * 60).reminderRules().single().fingerprint)
+    }
+
+    @Test
+    fun deadlineMessagesStateTheDateWithoutPressure() {
+        val today = day("2026-12-14T02:00:00Z")
+        val onTheDay = ReminderRule(ReminderKind.DEADLINE, 540, 127, ReminderCondition.ALWAYS,
+            deadline = LocalDate.parse("2026-12-14"))
+        val ahead = onTheDay.copy(deadline = LocalDate.parse("2026-12-17"), leadDays = 3)
+        val nextYear = onTheDay.copy(deadline = LocalDate.parse("2027-01-02"), leadDays = 7)
+        assertEquals("今天是你為這件事設定的期限（12/14）。有空時，可以回來看看。", onTheDay.message(today, 0, null, null))
+        assertEquals("離你設定的期限（12/17）還有 3 天。有空時，可以回來看看。", ahead.message(today, 0, null, null))
+        assertTrue(nextYear.message(today, 0, null, null).orEmpty().contains("2027/1/2"))
+        listOf(onTheDay, ahead, nextYear).forEach { rule ->
+            val text = rule.message(today, 0, null, null).orEmpty()
+            assertTrue(text, listOf("逾期", "失敗", "落後", "應該").none { it in text })
+        }
+    }
+
     private fun day(time: String) = ReminderDay(instant(time), taipei)
 
     private fun instant(time: String): Long = Instant.parse(time).toEpochMilli()

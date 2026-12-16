@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.orbit.personalmanager.data.Intention
+import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,13 +62,14 @@ internal fun DetailsEditor(
     intentions: List<Intention>,
     saving: Boolean,
     error: Boolean,
-    onSave: (String, List<String>, List<Long>) -> Unit,
+    onSave: (String, List<String>, List<Long>, LocalDate?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var description by rememberSaveable(intention.id) { mutableStateOf(intention.description) }
     var tags by rememberSaveable(intention.id) { mutableStateOf(intention.tags.toList()) }
     var tagInput by rememberSaveable(intention.id) { mutableStateOf("") }
     var relatedIds by rememberSaveable(intention.id) { mutableStateOf(intention.relatedIds.toLongArray()) }
+    var deadline by rememberSaveable(intention.id) { mutableStateOf(intention.deadlineDate.orEmpty()) }
     val otherIntentions = remember(intentions, intention.id) { intentions.filter { it.id != intention.id } }
     val titleCounts = remember(intentions) { intentions.groupingBy { it.title }.eachCount() }
     val context = LocalContext.current
@@ -113,6 +115,11 @@ internal fun DetailsEditor(
                             minLines = 3,
                             maxLines = 6,
                         )
+                    }
+                }
+                item(key = "deadline") {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        DeadlineField(Deadline.parse(deadline), !saving) { deadline = it?.toString().orEmpty() }
                     }
                 }
                 item(key = "tags") {
@@ -245,7 +252,7 @@ internal fun DetailsEditor(
                 Button(
                     onClick = {
                         focus.clearFocus()
-                        onSave(description, tags + listOfNotNull(newTag), relatedIds.toList())
+                        onSave(description, tags + listOfNotNull(newTag), relatedIds.toList(), Deadline.parse(deadline))
                     },
                     enabled = !saving,
                 ) {

@@ -140,6 +140,7 @@ internal fun PolicyEditor(
     error: Boolean,
     onSave: (PolicyEntity, Boolean) -> Unit,
     onDismiss: () -> Unit,
+    deadline: LocalDate? = null,
 ) {
     val id = policy.intentionId
     var applyToday by rememberSaveable(id) { mutableStateOf(false) }
@@ -159,7 +160,9 @@ internal fun PolicyEditor(
     var condition by rememberSaveable(id) { mutableStateOf(policy.reminderCondition) }
     var idleEnabled by rememberSaveable(id) { mutableStateOf(policy.reminderIdleDays != null) }
     var idleDays by rememberSaveable(id) { mutableIntStateOf(policy.reminderIdleDays ?: DefaultIdleDays) }
-    var reminderOn by rememberSaveable(id) { mutableStateOf(timeEnabled || idleEnabled) }
+    var deadlineEnabled by rememberSaveable(id) { mutableStateOf(policy.deadlineReminderDays != null) }
+    var deadlineLead by rememberSaveable(id) { mutableIntStateOf(policy.deadlineReminderDays ?: Deadline.reminderChoices[1]) }
+    var reminderOn by rememberSaveable(id) { mutableStateOf(timeEnabled || idleEnabled || deadlineEnabled) }
     var recommendation by rememberSaveable(id) { mutableStateOf(policy.recommendationEnabled) }
     var importance by rememberSaveable(id) { mutableStateOf(policy.recommendationImportance) }
     // An expired pause no longer does anything, so the page starts from "不暫停".
@@ -181,6 +184,7 @@ internal fun PolicyEditor(
         reminderWeekdays = reminderDays,
         reminderCondition = condition,
         reminderIdleDays = idleDays.takeIf { reminderOn && idleEnabled },
+        deadlineReminderDays = deadlineLead.takeIf { reminderOn && deadlineEnabled },
         recommendationEnabled = recommendation,
         recommendationImportance = importance,
         recommendationSnoozedThrough = snoozeDate.ifEmpty { null },
@@ -341,6 +345,14 @@ internal fun PolicyEditor(
                     if (idleEnabled) SubBlock {
                         val choices = (IdleChoices + idleDays).distinct().sorted()
                         ChipRow(choices, idleDays, { stringResource(R.string.policy_days_count, it) }, enabled) { idleDays = it }
+                    }
+                    PolicyToggle(R.string.policy_deadline_reminder, R.string.policy_deadline_reminder_hint, deadlineEnabled, enabled) {
+                        deadlineEnabled = it
+                    }
+                    if (deadlineEnabled) SubBlock {
+                        ChipRow(Deadline.reminderChoices, deadlineLead, { Deadline.lead(it) }, enabled) { deadlineLead = it }
+                        // Saved either way; it starts working once the item has a deadline.
+                        if (deadline == null) PolicyHint(R.string.policy_deadline_needs_date)
                     }
                 }
                 Summary(reminderSummary(draft, reminderOn), null)
@@ -727,6 +739,7 @@ internal fun reminderSummary(policy: PolicyEntity, on: Boolean): String {
             condition
     }
     policy.reminderIdleDays?.let { parts += stringResource(R.string.policy_sum_reminder_idle, it) }
+    policy.deadlineReminderDays?.let { parts += Deadline.lead(it) }
     return if (parts.isEmpty()) stringResource(R.string.policy_sum_reminder_empty) else parts.joinToString("；")
 }
 
@@ -760,7 +773,8 @@ internal fun PolicyLinks(id: Long, top: Dp = 32.dp, open: () -> Unit) {
             PolicyLink(R.string.policy_tracking, trackingSummary(current), open)
             PolicyLink(R.string.policy_schedule, scheduleSummary(current), open)
             PolicyLink(R.string.policy_reminder,
-                reminderSummary(current, current.reminderLocalMinute != null || current.reminderIdleDays != null), open)
+                reminderSummary(current, current.reminderLocalMinute != null || current.reminderIdleDays != null ||
+                    current.deadlineReminderDays != null), open)
             PolicyLink(R.string.policy_recommendation, recommendationSummary(current), open, last = true)
         }
     }

@@ -317,8 +317,9 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
         true
     }
 
-    fun saveDetails(id: Long, description: String, tags: List<String>, related: List<Long>) =
-        writeChange(id) { repository.updateDetails(id, description, tags, related) }
+    /** A changed deadline can move or remove its reminder, so reminders are rescheduled after saving. */
+    fun saveDetails(id: Long, description: String, tags: List<String>, related: List<Long>, deadline: java.time.LocalDate?) =
+        writeChange(id, refreshWidget = true) { repository.updateDetails(id, description, tags, related, deadline) }
 
     fun changeStatus(item: Intention, to: IntentionStatus) = writeChange(item.id, refreshWidget = true) {
         repository.changeStatus(item.id, item.status, to)
