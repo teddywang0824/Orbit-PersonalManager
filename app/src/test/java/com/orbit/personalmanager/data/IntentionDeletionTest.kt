@@ -54,7 +54,7 @@ class IntentionDeletionTest {
         val everything = RecordingDeletionDao()
         assertEquals(ClearResult.CLEARED, everything.clear(ClearScope.EVERYTHING))
         assertEquals("all:intentions", everything.calls.last())
-        assertEquals(11, everything.calls.size)
+        assertEquals(12, everything.calls.size)
     }
 
     @Test
@@ -95,6 +95,7 @@ class IntentionDeletionTest {
         override suspend fun deleteReminderDayStates(id: Long) { calls += "deleteReminderDayStates" }
         override suspend fun deleteReminderActivations(id: Long) { calls += "deleteReminderActivations" }
         override suspend fun deleteRecommendationFeedback(id: Long) { calls += "deleteRecommendationFeedback" }
+        override suspend fun deleteRecommendationExposures(id: Long) { calls += "deleteRecommendationExposures" }
         override suspend fun relations(id: Long) = relations
         override suspend fun setRelations(id: Long, relatedIds: List<Long>) {
             calls += "setRelations"
@@ -113,6 +114,7 @@ class IntentionDeletionTest {
         override suspend fun deleteAllReminderDayStates() { calls += "all:reminderDayStates" }
         override suspend fun deleteAllReminderActivations() { calls += "all:reminderActivations" }
         override suspend fun deleteAllRecommendationFeedback() { calls += "all:recommendationFeedback" }
+        override suspend fun deleteAllRecommendationExposures() { calls += "all:recommendationExposures" }
         override suspend fun deleteAllIntentions() { calls += "all:intentions" }
         val tagRows = mutableMapOf(1L to listOf("Study", "健康"), 2L to listOf("健康"), 3L to emptyList())
         override suspend fun allTags() = tagRows.map { IntentionTags(it.key, it.value) }
@@ -124,6 +126,7 @@ class IntentionDeletionTest {
             "deleteDecisions", "deleteSnapshots", "deleteMemberships", "deletePolicyVersions", "deletePolicies",
             "deleteReminderDeliveries", "deleteReminderDayStates", "deleteReminderActivations",
             "deleteRecommendationFeedback",
+            "deleteRecommendationExposures",
         )
     }
 }

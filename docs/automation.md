@@ -25,14 +25,15 @@
 {
   "format": "orbit-backup",
   "version": 1,
-  "schema": 7,
+  "schema": 8,
   "exportedAt": 1797388247147,
   "zone": "Asia/Taipei",
   "app": "1.0.0",
   "tables": {
     "intentions": [
       { "id": 1, "title": "閱讀", "created_at": 1796000000000, "status": "ACTIVE", "description": "",
-        "tags": "[\"學習\"]", "related_ids": "[]", "outcome": "", "completed_at": null }
+        "tags": "[\"學習\"]", "related_ids": "[]", "outcome": "", "completed_at": null,
+        "deadline_date": null, "updated_at": null }
     ],
     "activity_sessions": [
       { "id": "31e1…", "intention_id": 1, "title": "閱讀", "local_date": "2026-12-15", "zone_id": "Asia/Taipei",
@@ -47,10 +48,10 @@
 }
 ```
 
-- 資料表依父到子的順序：`intentions`、`intention_policies`、`daily_policy_versions`、`today_memberships`、`daily_snapshots`、`daily_decisions`、`activity_sessions`、`reminder_activations`、`reminder_day_states`、`reminder_deliveries`、`recommendation_feedback`。`active_timer` 不備份。
+- 資料表依父到子的順序：`intentions`、`intention_policies`、`daily_policy_versions`、`today_memberships`、`daily_snapshots`、`daily_decisions`、`activity_sessions`、`reminder_activations`、`reminder_day_states`、`reminder_deliveries`、`recommendation_feedback`、`recommendation_exposures`（v8 起）。`active_timer` 不備份。
 - 設定只包含允許清單：外觀、一天的開始、事項清單的緊湊模式、提醒的安靜時段／每日上限／間隔、標籤目錄。
 - `duration_seconds` 可為 `null`（時長未知）。
-- **相容性**：之後的版本必須能讀 version 1。資料庫升級新增欄位時，舊備份缺少的欄位用預設值；讀到較新的 `version` 或 `schema` 時拒絕，請使用者先更新 App。
+- **相容性**：之後的版本必須能讀 version 1。v7 的備份（沒有期限、最後修改、期限提醒和曝光）在 v8 可以恢復，缺少的部分是空值（[決策 0014](decisions/0014-deadline-modified-exposure-data.md)）。資料庫升級新增欄位時，舊備份缺少的欄位用預設值；讀到較新的 `version` 或 `schema` 時拒絕，請使用者先更新 App。
 - 驗證規則見 [決策 0013](decisions/0013-backup-restore.md)。
 
 ### Android 系統備份

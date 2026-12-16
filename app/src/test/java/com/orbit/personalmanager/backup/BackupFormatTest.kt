@@ -20,6 +20,7 @@ class BackupFormatTest {
         "reminder_day_states" to setOf("intention_id", "local_date"),
         "reminder_deliveries" to setOf("id", "intention_id", "occurrence_key"),
         "recommendation_feedback" to setOf("id", "intention_id", "action"),
+        "recommendation_exposures" to setOf("intention_id", "local_date", "shown_at"),
     )
 
     private fun intention(id: Long, related: String = "[]") = linkedMapOf<String, Any?>(
@@ -105,6 +106,28 @@ class BackupFormatTest {
             "activity_sessions" to listOf(mapOf("id" to 1L, "intention_id" to 1L, "title" to "x", "local_date" to "2026-12-15",
                 "duration_seconds" to -5L, "note" to "")),
         ))
+    }
+
+    @Test
+    fun aVersion7BackupStillReadsAfterTheVersion8Columns() {
+        // A v7 file has no deadline, updated_at, deadline reminder or exposure data; restore leaves those NULL.
+        val v8 = columns + mapOf(
+            "intentions" to columns.getValue("intentions") + setOf("deadline_date", "updated_at"),
+            "intention_policies" to columns.getValue("intention_policies") + "deadline_reminder_days",
+        )
+        val restored = BackupFormat.decode(BackupFormat.encode(document(schema = 7)), 8, v8)
+        assertEquals(7, restored.schema)
+        assertEquals(0, restored.rowCount("recommendation_exposures"))
+        assertTrue("deadline_date" !in restored.tables.getValue("intentions")[0])
+    }
+
+    @Test
+    fun exposuresMustBelongToAnItem() {
+        val tables = mapOf(
+            "intentions" to listOf(intention(1)),
+            "recommendation_exposures" to listOf(mapOf("intention_id" to 2L, "local_date" to "2026-12-15", "shown_at" to 1L)),
+        )
+        assertThrows(BackupFormatException::class.java) { decode(BackupFormat.encode(document(tables))) }
     }
 
     @Test

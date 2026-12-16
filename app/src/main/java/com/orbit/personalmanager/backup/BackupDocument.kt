@@ -51,6 +51,7 @@ internal object BackupFormat {
         "reminder_day_states",
         "reminder_deliveries",
         "recommendation_feedback",
+        "recommendation_exposures",
     )
 
     /** Settings kept outside the database: file → key → type. Anything else in a file is ignored on export. */

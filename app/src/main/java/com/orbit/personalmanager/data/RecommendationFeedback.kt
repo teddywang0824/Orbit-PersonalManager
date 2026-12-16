@@ -130,6 +130,27 @@ internal class RecommendationFeedbackRepository(
     }
 }
 
+/**
+ * A recommendation card that was actually on screen, at most once per item and local day. Used to lower
+ * the score of items shown repeatedly without any interaction (ADR 0014). Being shown is not a decision.
+ */
+@Entity(
+    tableName = "recommendation_exposures",
+    primaryKeys = ["intention_id", "local_date"],
+    foreignKeys = [ForeignKey(
+        entity = Intention::class,
+        parentColumns = ["id"],
+        childColumns = ["intention_id"],
+        onDelete = ForeignKey.RESTRICT,
+    )],
+    indices = [Index("local_date")],
+)
+data class RecommendationExposure(
+    @ColumnInfo(name = "intention_id") val intentionId: Long,
+    @ColumnInfo(name = "local_date") val localDate: String,
+    @ColumnInfo(name = "shown_at") val shownAtMillis: Long,
+)
+
 internal fun createRecommendationFeedbackTable(db: SupportSQLiteDatabase) {
     db.execSQL(
         """

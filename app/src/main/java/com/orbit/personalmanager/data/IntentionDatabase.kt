@@ -33,6 +33,10 @@ data class Intention(
     @ColumnInfo(defaultValue = "''") val outcome: String = "",
     /** Set when the user marks it complete; cleared on reopen. Null for items completed before v7. */
     @ColumnInfo(name = "completed_at") val completedAtMillis: Long? = null,
+    /** Optional local date (YYYY-MM-DD) the user wants it done by. A soft marker, never an obligation. */
+    @ColumnInfo(name = "deadline_date") val deadlineDate: String? = null,
+    /** When the user last changed the item. Null for items not edited since v8; never backfilled. */
+    @ColumnInfo(name = "updated_at") val updatedAtMillis: Long? = null,
 )
 
 enum class IntentionStatus {
@@ -172,6 +176,9 @@ interface IntentionDeletionDao {
     @Query("DELETE FROM recommendation_feedback WHERE intention_id = :id")
     suspend fun deleteRecommendationFeedback(id: Long)
 
+    @Query("DELETE FROM recommendation_exposures WHERE intention_id = :id")
+    suspend fun deleteRecommendationExposures(id: Long)
+
     @Query("SELECT id, related_ids FROM intentions WHERE id != :id")
     suspend fun relations(id: Long): List<IntentionRelations>
 
@@ -217,6 +224,9 @@ interface IntentionDeletionDao {
     @Query("DELETE FROM recommendation_feedback")
     suspend fun deleteAllRecommendationFeedback()
 
+    @Query("DELETE FROM recommendation_exposures")
+    suspend fun deleteAllRecommendationExposures()
+
     @Query("DELETE FROM intentions")
     suspend fun deleteAllIntentions()
 
@@ -239,6 +249,7 @@ interface IntentionDeletionDao {
             deleteAllReminderDayStates()
             deleteAllReminderActivations()
             deleteAllRecommendationFeedback()
+            deleteAllRecommendationExposures()
             deleteAllIntentions()
         }
         return ClearResult.CLEARED
@@ -276,6 +287,7 @@ interface IntentionDeletionDao {
         deleteReminderDayStates(id)
         deleteReminderActivations(id)
         deleteRecommendationFeedback(id)
+        deleteRecommendationExposures(id)
         relations(id).forEach { row ->
             if (id in row.relatedIds) setRelations(row.id, row.relatedIds.withoutRelation(id))
         }
@@ -289,9 +301,9 @@ interface IntentionDeletionDao {
         ActivitySession::class, TimerEntity::class,
         DailySnapshot::class, DailyDecision::class, DailyPolicyVersion::class,
         ReminderActivation::class, ReminderDayState::class, ReminderDelivery::class,
-        RecommendationFeedback::class,
+        RecommendationFeedback::class, RecommendationExposure::class,
     ],
-    version = 7,
+    version = 8,
 )
 @TypeConverters(IntentionListConverters::class)
 abstract class IntentionDatabase : RoomDatabase() {
@@ -357,13 +369,17 @@ abstract class IntentionDatabase : RoomDatabase() {
             }
         }
 
+        internal val migration7To8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) = SchemaV8.migrationFrom7.forEach(db::execSQL)
+        }
+
         @Synchronized
         fun get(context: Context): IntentionDatabase {
             return instance ?: Room.databaseBuilder(
                 context.applicationContext,
                 IntentionDatabase::class.java,
                 "orbit.db",
-            ).addMigrations(migration1To2, migration2To3, migration3To4, migration4To5, migration5To6, migration6To7)
+            ).addMigrations(migration1To2, migration2To3, migration3To4, migration4To5, migration5To6, migration6To7, migration7To8)
                 .build().also { instance = it }
         }
     }

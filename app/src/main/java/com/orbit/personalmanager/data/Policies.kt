@@ -39,6 +39,8 @@ data class PolicyEntity(
     @ColumnInfo(name = "recommendation_enabled") val recommendationEnabled: Boolean = true,
     @ColumnInfo(name = "recommendation_snoozed_through") val recommendationSnoozedThrough: String? = null,
     @ColumnInfo(name = "recommendation_importance") val recommendationImportance: Int? = null,
+    /** Days before the deadline to remind (0 = on the day). Null keeps the deadline reminder off. */
+    @ColumnInfo(name = "deadline_reminder_days") val deadlineReminderDays: Int? = null,
 )
 
 @Entity(

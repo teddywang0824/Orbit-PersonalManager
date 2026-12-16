@@ -44,6 +44,8 @@ dependencies {
     implementation("androidx.room:room-runtime:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
     testImplementation("junit:junit:4.13.2")
+    // Runs the real migration SQL against SQLite in JVM tests; already used by the Room compiler.
+    testImplementation("org.xerial:sqlite-jdbc:3.41.2.2")
 }
 
 ksp {

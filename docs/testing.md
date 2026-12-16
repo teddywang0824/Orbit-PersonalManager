@@ -1,5 +1,13 @@
 # Android 測試紀錄
 
+## 資料庫 v8：期限、最後修改、期限提醒與推薦曝光的欄位｜2026-12-16
+
+參見[決策 0014](decisions/0014-deadline-modified-exposure-data.md)。這一片只改資料結構，介面沒有變。
+
+- 建置與測試：144/144 通過，Lint 0 errors、8 warnings、3 hints，和上一片相同。新增 `Migration7To8Test`（4 項）：從 Room 的 `7.json` 建出合成 v7 資料庫，遷移後舊值全部不變、新欄位是 NULL、`updated_at` 沒有回填，結構和 `8.json` 一致，曝光每天一筆並受外鍵保護。`BackupFormatTest` 加 2 項：v7 備份能在 v8 讀取、曝光必須屬於備份裡的事項。`IntentionDeletionTest` 更新：永久刪除與清除全部會刪曝光。新增測試相依 `sqlite-jdbc`（只用於測試，已在離線快取）。
+- 模擬器（Android 15）：在 v7 的測試資料上覆蓋安裝。升級前後比對所有事項、策略、活動、今日決定的原欄位和各表筆數，完全相同；`user_version` 8、`integrity_check` ok、`foreign_key_check` 無問題，新欄位全是 NULL、曝光表是空的。App 開啟正常，沒有當機。
+- 沒有驗證：從 v6 以前連續升級到 v8（各段遷移沒有改動）、實機升級。
+
 ## 本地備份、恢復與系統備份規則｜2026-12-16
 
 參見[決策 0013](decisions/0013-backup-restore.md)，DAT-02、T31、NFR-06。
