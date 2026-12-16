@@ -100,6 +100,9 @@ internal fun IntentionScreen(
     val change = state.management
     val all = state.intentions.orEmpty()
     val showDock = !settings && detailId == null && !WindowInsets.isImeVisible
+    // Shared by the pages and the dock, so the dock indicator moves with the finger instead of after the
+    // swipe settles. Kept here so returning from a detail or Settings finds the pager where it was.
+    val mainPager = rememberPagerState(initialPage = page.ordinal) { OrbitPage.entries.size }
     LaunchedEffect(state.createdId) {
         val id = state.createdId ?: return@LaunchedEffect
         onCapture(false)
@@ -171,7 +174,7 @@ internal fun IntentionScreen(
                         activityCount = state.sessions.size, itemCount = all.size, timerRunning = timer != null,
                         clear = manager::clearData, afterRestore = manager::refreshSummaries) { settingsPage = SETTINGS_REMINDERS }
                     // The four main pages turn by swiping as well as from the dock (ADR 0012).
-                    else -> MainPages(page, onTab) { current -> holder.SaveableStateProvider(current.name) {
+                    else -> MainPages(mainPager, page, onTab) { current -> holder.SaveableStateProvider(current.name) {
                         when (current) {
                             OrbitPage.TODAY -> TodayPage(state, today, manager, logModel, onTimer, play, playRecommendation, onOpen, changeMembership,
                                 { onSettings(true) }, { onTab(OrbitPage.INTENTIONS) }, { onTab(OrbitPage.ACTIVITY) })
@@ -222,7 +225,7 @@ internal fun IntentionScreen(
                             .55f to colors.background,
                         )))
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 16.dp)) {
-                        OrbitDock(page, onTab) {
+                        OrbitDock(page, onTab, position = { mainPager.currentPage + mainPager.currentPageOffsetFraction }) {
                             manager.clearCaptureResult()
                             onCapture(true)
                         }
@@ -1074,9 +1077,13 @@ private const val SETTINGS_TAGS = "tags"
  * follows; a dock tap or a link from Today turns the pager. Each page keeps its own saved state.
  */
 @Composable
-private fun MainPages(page: OrbitPage, onTab: (OrbitPage) -> Unit, content: @Composable (OrbitPage) -> Unit) {
+private fun MainPages(
+    pager: androidx.compose.foundation.pager.PagerState,
+    page: OrbitPage,
+    onTab: (OrbitPage) -> Unit,
+    content: @Composable (OrbitPage) -> Unit,
+) {
     val pages = OrbitPage.entries
-    val pager = rememberPagerState(initialPage = page.ordinal) { pages.size }
     val shown by rememberUpdatedState(page)
     val select by rememberUpdatedState(onTab)
     LaunchedEffect(page) { if (pager.settledPage != page.ordinal) pager.animateScrollToPage(page.ordinal) }
@@ -1088,7 +1095,9 @@ private fun MainPages(page: OrbitPage, onTab: (OrbitPage) -> Unit, content: @Com
             if (it != null && it != shown.ordinal) select(pages[it])
         }
     }
-    HorizontalPager(pager, Modifier.fillMaxSize(), key = { pages[it].name }, verticalAlignment = Alignment.Top) {
+    // The neighbouring page is composed ahead of time, so a swipe does not build it in its first frames.
+    HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { pages[it].name },
+        verticalAlignment = Alignment.Top) {
         content(pages[it])
     }
 }

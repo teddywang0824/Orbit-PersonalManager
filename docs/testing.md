@@ -1,5 +1,17 @@
 # Android 測試紀錄
 
+## 翻頁效能與正式版建置｜2026-12-16
+
+參見[決策 0015](decisions/0015-release-build-and-paging.md)，量測表也在那裡。實機項目記在 [device-checklist.md](device-checklist.md) 第 6 節。
+
+- 建置與測試：154/154 通過，Lint 0 errors、8 warnings、3 hints。`assembleRelease` 成功，APK 2.2 MB（debug 12.4 MB）。
+- 手機（Redmi Note 9 Pro）：
+  - 安裝本次 debug 版前，先把資料庫（v7，2 個事項、2 筆活動）完整複製到電腦暫存資料夾，未納入版控；升級到 v8 後資料都在。
+  - 第一次量測在列表高度滑動，一次手勢落在「深度學習詳解」那列，打開了它的管理策略頁。按取消離開，沒有儲存；拉回資料庫確認沒有新的今日決定，修改時間也是空的。之後改在標題區滑動。
+  - 正式版還沒在手機上量（手機已拔除）。
+- 模擬器：正式版覆蓋 debug 版後資料保留，今日推薦、事項清單、詳情、策略頁都正常，logcat 沒有錯誤。
+- 沒有驗證：正式版上的備份、計時、提醒、Widget；手機上的正式版；TalkBack 朗讀導覽列的選取狀態。
+
 ## 事項依重要程度排序與最後修改｜2026-12-16
 
 參見[決策 0014](decisions/0014-deadline-modified-exposure-data.md)「事項依重要程度排序與最後修改」。實機項目記在 [device-checklist.md](device-checklist.md) 第 5 節。

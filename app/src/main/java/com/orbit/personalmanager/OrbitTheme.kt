@@ -168,7 +168,13 @@ internal fun OrbitIcon(symbol: Symbol, tint: Color = LocalContentColor.current, 
  * is also bold, so the choice does not rely on colour alone.
  */
 @Composable
-internal fun OrbitDock(page: OrbitPage, navigate: (OrbitPage) -> Unit, capture: () -> Unit) {
+internal fun OrbitDock(
+    page: OrbitPage,
+    navigate: (OrbitPage) -> Unit,
+    /** The pager's position in pages (2.5 is halfway between the third and fourth); read only while laying out. */
+    position: (() -> Float)? = null,
+    capture: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -176,10 +182,15 @@ internal fun OrbitDock(page: OrbitPage, navigate: (OrbitPage) -> Unit, capture: 
             border = BorderStroke(1.dp, colors.outlineVariant), shadowElevation = 2.dp) {
             BoxWithConstraints(Modifier.padding(horizontal = 8.dp)) {
                 val tab = maxWidth / OrbitPage.entries.size
-                val center by animateDpAsState(tab * page.ordinal + tab / 2, tween(240), label = "tab")
+                val animated by animateDpAsState(tab * page.ordinal + tab / 2, tween(240), label = "tab")
+                // Bold follows whichever page fills most of the screen, so it changes halfway through a swipe.
+                val nearest by remember(position) {
+                    derivedStateOf { position?.let { OrbitPage.entries.getOrNull(kotlin.math.round(it()).toInt()) } }
+                }
+                val shownPage = nearest ?: page
                 Row(Modifier.fillMaxSize().selectableGroup()) {
                     OrbitPage.entries.forEach { option ->
-                        val chosen = option == page
+                        val chosen = option == shownPage
                         Box(Modifier.weight(1f).fillMaxHeight().selectable(chosen, role = Role.Tab) { navigate(option) },
                             contentAlignment = Alignment.Center) {
                             Text(stringResource(option.label), style = MaterialTheme.typography.bodyMedium,
@@ -189,7 +200,11 @@ internal fun OrbitDock(page: OrbitPage, navigate: (OrbitPage) -> Unit, capture: 
                     }
                 }
                 Box(Modifier.align(Alignment.BottomStart).padding(bottom = 10.dp)
-                    .offset { IntOffset((center - 8.dp).roundToPx(), 0) }
+                    // Following the pager is read in the layout phase only: no recomposition per frame.
+                    .offset {
+                        val center = position?.let { tab * it() + tab / 2 } ?: animated
+                        IntOffset((center - 8.dp).roundToPx(), 0)
+                    }
                     .size(16.dp, 2.dp).background(colors.primary, RoundedCornerShape(2.dp)))
             }
         }

@@ -72,6 +72,8 @@ $env:ANDROID_HOME = 'D:\androidDeveloper\Android\SDK'
 
 首次建置可能需要下載 Gradle 與 Android 套件。成功後，APK 位於 `app\build\outputs\apk\debug\app-debug.apk`。
 
+日常在手機上使用時，建議改裝正式版：`.\gradlew.bat assembleRelease`，APK 位於 `app\build\outputs\apk\release\app-release.apk`。debug 版的介面明顯較慢（翻頁、冷啟動）。正式版用本機 debug 金鑰簽名，可以直接覆蓋 debug 版並保留資料，但不能用 `run-as` 讀資料庫，也不是上架用的簽名。見[決策 0015](docs/decisions/0015-release-build-and-paging.md)。
+
 ## 安裝與離線冷啟動
 
 1. 在 Android Studio 的 Device Manager 啟動 `New_Device_API_35`，等待桌面出現。

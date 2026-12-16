@@ -19,6 +19,17 @@ android {
         versionName = "1.0.0"
     }
 
+    buildTypes {
+        // A non-debuggable build: Compose runs several times slower in a debuggable app (ADR 0015). Signed
+        // with the local debug key so it installs over the debug build and keeps the data; no store upload.
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     buildFeatures {
         compose = true
     }
