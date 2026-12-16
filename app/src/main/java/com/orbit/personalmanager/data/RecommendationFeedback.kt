@@ -6,6 +6,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.withTransaction
@@ -62,7 +63,29 @@ interface RecommendationDao {
 
     @Insert
     suspend fun insert(feedback: RecommendationFeedback)
+
+    /** A second exposure for the same item and day is ignored: the table keeps one row per item per day. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertExposure(exposure: RecommendationExposure): Long
+
+    @Query("DELETE FROM recommendation_exposures WHERE local_date < :before")
+    suspend fun pruneExposures(before: String)
+
+    @Query("SELECT * FROM recommendation_exposures")
+    fun observeExposures(): Flow<List<RecommendationExposure>>
+
+    /** The latest recommendation interaction per item: reviewing, starting, logging, adding or snoozing. */
+    @Query("SELECT intention_id, MAX(occurred_at) AS occurred_at FROM recommendation_feedback GROUP BY intention_id")
+    fun observeLastFeedback(): Flow<List<RecommendationTouch>>
 }
+
+data class RecommendationTouch(
+    @ColumnInfo(name = "intention_id") val intentionId: Long,
+    @ColumnInfo(name = "occurred_at") val occurredAtMillis: Long,
+)
+
+/** Exposures older than this are deleted; the penalty only looks at the last 7 days. */
+internal const val EXPOSURE_KEEP_DAYS = 30L
 
 internal class RecommendationFeedbackRepository(
     private val db: IntentionDatabase,
@@ -110,6 +133,17 @@ internal class RecommendationFeedbackRepository(
         policies.save(policy.copy(recommendationSnoozedThrough = throughKey), today = date)
         save(intentionId, RecommendationAction.SNOOZED, reasonCodes, throughKey)
         true
+    }
+
+    /**
+     * Notes that a recommendation card for [intentionId] was on screen today. Only for today's date and an
+     * active item; repeated calls on the same day change nothing. Old rows are pruned at the same time.
+     */
+    suspend fun recordExposure(date: LocalDate, intentionId: Long): Boolean = db.withTransaction {
+        if (date != today.date() || intentionId !in db.today().activeIds()) return@withTransaction false
+        val inserted = feedback.insertExposure(RecommendationExposure(intentionId, date.toString(), clock.millis())) != -1L
+        feedback.pruneExposures(date.minusDays(EXPOSURE_KEEP_DAYS).toString())
+        inserted
     }
 
     private suspend fun save(

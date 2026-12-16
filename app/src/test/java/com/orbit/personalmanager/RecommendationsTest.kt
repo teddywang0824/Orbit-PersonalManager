@@ -171,6 +171,37 @@ class RecommendationsTest {
         assertFalse(called)
     }
 
+    @Test fun exposurePenaltyCountsPastWeekDaysWithoutInteractionAndIsCapped() {
+        val days = (1L..9L).map { date.minusDays(it) }.toSet()
+        // Today and anything older than a week never count; five or more days reach the 0.10 cap.
+        assertEquals(0.0, exposurePenalty(date, setOf(date), null), 1e-12)
+        assertEquals(0.0, exposurePenalty(date, setOf(date.minusDays(8)), null), 1e-12)
+        assertEquals(0.02, exposurePenalty(date, setOf(date.minusDays(7)), null), 1e-12)
+        assertEquals(0.06, exposurePenalty(date, setOf(date.minusDays(1), date.minusDays(2), date.minusDays(3)), null), 1e-12)
+        assertEquals(0.10, exposurePenalty(date, days, null), 1e-12)
+        // An interaction clears the days up to and including it.
+        assertEquals(0.04, exposurePenalty(date, days, date.minusDays(3)), 1e-12)
+        assertEquals(0.0, exposurePenalty(date, days, date.minusDays(1)), 1e-12)
+    }
+
+    @Test fun repeatedlyShownItemGivesWayUntilTheUserInteracts() {
+        val shown = (1L..5L).map { date.minusDays(it) }.toSet()
+        // Equal items: the one shown all week with nothing done drops below the other.
+        val ignored = candidate(1L, date.minusDays(3)).copy(shownOn = shown)
+        val other = candidate(2L, date.minusDays(3))
+        val ranked = results(listOf(ignored, other))
+        assertEquals(listOf(2L, 1L), ranked.ids())
+        assertEquals(0.10, ranked[1].exposurePenalty, 1e-12)
+        assertEquals(ranked[0].score - 0.10, ranked[1].score, 1e-12)
+        // Reviewing it yesterday, or an activity yesterday, resets the penalty.
+        assertEquals(0.0, results(listOf(ignored.copy(lastFeedback = date.minusDays(1)))).single().exposurePenalty, 1e-12)
+        val active = results(listOf(ignored), listOf(activity("a", ignored, date.minusDays(1)))).single()
+        assertEquals(0.0, active.exposurePenalty, 1e-12)
+        // The penalty never pushes a score below zero and does not change the longest-inactive order.
+        assertTrue(results(listOf(candidate(3L).copy(shownOn = shown, importance = 1))).single().score >= 0.0)
+        assertEquals(listOf(1L, 2L), results(listOf(ignored, other), sort = RecommendationSort.LONGEST_INACTIVE).ids())
+    }
+
     private fun candidate(
         id: Long,
         created: LocalDate = date,

@@ -1,5 +1,10 @@
 package com.orbit.personalmanager
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+
+import androidx.compose.runtime.LaunchedEffect
+
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,6 +69,8 @@ internal fun rememberSuggestions(
     manager: IntentionViewModel,
 ): Suggestions {
     val prefs = observeRows(manager.recommendationPolicies)
+    // Waited for, so the list is not drawn once without the penalty and then reordered.
+    val history by manager.exposureHistory.collectAsStateWithLifecycle(initialValue = null)
     var sort by rememberSaveable { mutableStateOf(RecommendationSort.SMART) }
     var minutes by rememberSaveable { mutableStateOf<Int?>(null) }
     var expanded by rememberSaveable(today.date) { mutableStateOf(false) }
@@ -73,10 +80,11 @@ internal fun rememberSuggestions(
     val zone = ZoneId.systemDefault()
     val ready = screen.activitiesLoaded && !screen.activitiesFailed && !screen.readFailed && !today.readFailed
     val results by produceState<List<Recommendation>?>(
-        null, items, days, screen.sessions, prefs.rows, date, zone, ready, sort, minutes,
+        null, items, days, screen.sessions, prefs.rows, date, zone, ready, sort, minutes, history,
     ) {
         val policies = prefs.rows
-        if (!ready || items == null || days == null || policies == null) {
+        val exposures = history
+        if (!ready || items == null || days == null || policies == null || exposures == null) {
             value = null
             return@produceState
         }
@@ -89,6 +97,8 @@ internal fun rememberSuggestions(
                     policy?.recommendationSnoozedThrough?.let { LocalDate.parse(it) },
                     importance = policy?.recommendationImportance,
                     deadline = Deadline.parse(item.deadlineDate),
+                    shownOn = exposures.shownOn[item.id].orEmpty(),
+                    lastFeedback = exposures.lastFeedback[item.id],
                 )
             }
             recommend(
@@ -125,7 +135,7 @@ internal fun LazyListScope.suggestionsSection(
     val rows = suggestions.rows ?: return
     val shownRows = if (suggestions.expanded) rows else rows.take(5)
     itemsIndexed(shownRows, key = { _, it -> "suggest-${it.intention.id}" }) { index, row ->
-        Box(Modifier.animateItem().blockSegment(index == 0, index == shownRows.lastIndex, MaterialTheme.colorScheme)) { SuggestionRow(row, today.date, today.writing, suggestions.minutes != null,
+        Box(Modifier.animateItem().trackExposure(row.intention.id, today.date, manager::recordExposure).blockSegment(index == 0, index == shownRows.lastIndex, MaterialTheme.colorScheme)) { SuggestionRow(row, today.date, today.writing, suggestions.minutes != null,
             review = { manager.review(row); open(row.intention.id) },
             play = { play(row) },
             log = { logModel.log(row.intention, today.date, row.codes()) },
@@ -235,5 +245,24 @@ private fun SuggestionRow(
                 DropdownMenuItem(text = { Text("管理策略") }, onClick = { menu = false; policy() })
             }
         }
+    }
+}
+
+/**
+ * Records an exposure once the card has been at least half visible for a second (ADR 0014). A card that is
+ * only composed ahead of scrolling, or swiped past, is not counted. Being shown is not a decision by the user.
+ */
+@Composable
+private fun Modifier.trackExposure(id: Long, date: java.time.LocalDate, record: (java.time.LocalDate, Long) -> Unit): Modifier {
+    var visible by remember(id, date) { mutableStateOf(false) }
+    LaunchedEffect(id, date, visible) {
+        if (!visible) return@LaunchedEffect
+        kotlinx.coroutines.delay(1_000)
+        record(date, id)
+    }
+    return onGloballyPositioned { coordinates ->
+        val height = coordinates.size.height
+        val shown = coordinates.boundsInWindow().height
+        visible = height > 0 && coordinates.isAttached && shown >= height / 2f
     }
 }

@@ -76,6 +76,35 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
     internal val recommendationPolicies = recommendationDao.observePolicies()
 
     /**
+     * Exposure days and the latest recommendation action per item, for the exposure penalty. Best effort:
+     * if either cannot be read, recommendations are ranked without a penalty instead of failing.
+     */
+    internal val exposureHistory: kotlinx.coroutines.flow.Flow<ExposureHistory> = kotlinx.coroutines.flow.combine(
+        recommendationDao.observeExposures(), recommendationDao.observeLastFeedback(),
+    ) { exposures, touches ->
+        val zone = java.time.ZoneId.systemDefault()
+        ExposureHistory(
+            exposures.groupBy({ it.intentionId }, { java.time.LocalDate.parse(it.localDate) }).mapValues { it.value.toSet() },
+            touches.associate { it.intentionId to com.orbit.personalmanager.data.logicalDate(it.occurredAtMillis, zone) },
+        )
+    }.catch { emit(ExposureHistory()) }
+
+    private val recordedExposures = java.util.Collections.synchronizedSet(HashSet<Pair<java.time.LocalDate, Long>>())
+
+    /** A recommendation card stayed on screen; stored once per item and day, never shown as an error. */
+    internal fun recordExposure(date: java.time.LocalDate, id: Long) {
+        if (!recordedExposures.add(date to id)) return
+        viewModelScope.launch {
+            try {
+                feedback.recordExposure(date, id)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                recordedExposures.remove(date to id)
+            }
+        }
+    }
+
+    /**
      * IDs whose current tracking mode is Completion. Checking off is a lifecycle action, so it follows the
      * saved setting at once rather than the daily version, which only changes tomorrow.
      */
@@ -511,4 +540,9 @@ data class TodayScreenState(
     val readFailed: Boolean = false,
     val writing: Boolean = false,
     @param:StringRes val message: Int? = null,
+)
+
+internal data class ExposureHistory(
+    val shownOn: Map<Long, Set<java.time.LocalDate>> = emptyMap(),
+    val lastFeedback: Map<Long, java.time.LocalDate> = emptyMap(),
 )

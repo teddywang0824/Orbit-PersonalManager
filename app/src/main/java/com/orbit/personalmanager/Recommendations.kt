@@ -16,6 +16,24 @@ import java.util.concurrent.CancellationException
 internal const val RECOMMENDATION_ALGORITHM_VERSION = "rules-v1"
 private const val DEADLINE_WINDOW_DAYS = 14
 
+/** Exposure penalty (ADR 0014, SPEC §6.2): days in the past week a card was shown with no interaction since. */
+internal const val EXPOSURE_WINDOW_DAYS = 7L
+internal const val EXPOSURE_PENALTY_PER_DAY = 0.02
+internal const val EXPOSURE_PENALTY_MAX = 0.10
+
+/**
+ * Lowers the score of an item that keeps being suggested without the user doing anything with it, so other
+ * items get a turn. Counts the past [EXPOSURE_WINDOW_DAYS] days, not today, so the order never moves while the
+ * list is on screen. Any interaction ([lastInteraction]: an activity or a recommendation action) clears the
+ * days up to and including it. 0.02 a day, at most 0.10.
+ */
+internal fun exposurePenalty(date: LocalDate, shownOn: Collection<LocalDate>, lastInteraction: LocalDate?): Double {
+    val days = shownOn.asSequence().distinct().count { day ->
+        day < date && day >= date.minusDays(EXPOSURE_WINDOW_DAYS) && (lastInteraction == null || day > lastInteraction)
+    }
+    return (days * EXPOSURE_PENALTY_PER_DAY).coerceAtMost(EXPOSURE_PENALTY_MAX)
+}
+
 internal enum class RecommendationSort { SMART, LONGEST_INACTIVE }
 
 internal enum class RecommendationReason {
@@ -29,6 +47,10 @@ internal data class RecommendationInput(
     val importance: Int? = null,
     val reviewIntervalDays: Int = 7,
     val deadline: LocalDate? = null,
+    /** Local days a recommendation card for this item was on screen. */
+    val shownOn: Set<LocalDate> = emptySet(),
+    /** Local day of the latest recommendation action (review, start, log, add, snooze). */
+    val lastFeedback: LocalDate? = null,
 )
 
 internal data class Recommendation(
@@ -39,6 +61,8 @@ internal data class Recommendation(
     val reasons: List<RecommendationReason>,
     val score: Double,
     val typicalDurationSeconds: Long?,
+    /** Already subtracted from [score]; kept so tests and diagnostics can see it. */
+    val exposurePenalty: Double = 0.0,
 )
 
 internal data class RecommendationRankCandidate(
@@ -114,14 +138,17 @@ private fun RecommendationInput.evaluate(
         })
         if (importanceWeight > 0.5) add(RecommendationReason.PRIORITY)
     }
+    val lastInteraction = listOfNotNull(latest?.date, lastFeedback).maxOrNull()
+    val penalty = exposurePenalty(date, shownOn, lastInteraction)
     return Recommendation(
         intention = intention,
         latestActivity = latest?.session,
         lastActivityDate = latest?.date,
         daysSinceReference = daysSinceReference,
         reasons = reasons,
-        score = 0.50 * staleness + 0.30 * importanceWeight + 0.20 * urgency,
+        score = (0.50 * staleness + 0.30 * importanceWeight + 0.20 * urgency - penalty).coerceAtLeast(0.0),
         typicalDurationSeconds = occurrences.mapNotNull { it.session.durationSeconds }.durationMedian(),
+        exposurePenalty = penalty,
     )
 }
 
