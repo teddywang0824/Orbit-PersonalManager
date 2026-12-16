@@ -44,6 +44,7 @@
     <string name="recent_title">最近記下</string>
     <string name="see_all">所有事項</string>
     <string name="created_date">建立於 %1$s</string>
+    <string name="modified_date">最後修改 %1$s</string>
     <string name="short_created">%1$s 記下</string>
     <string name="back">返回</string>
     <string name="archive_hint">封存後仍能搜尋、查看和恢復。</string>

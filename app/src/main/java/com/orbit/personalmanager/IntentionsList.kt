@@ -108,6 +108,7 @@ internal fun IntentionsList(
     onPlay: (Intention) -> Unit,
     onLog: (Intention) -> Unit,
     today: LocalDate? = null,
+    importance: Map<Long, Int> = emptyMap(),
 ) {
     val context = LocalContext.current
     var compact by remember { mutableStateOf(listCompact(context)) }
@@ -121,9 +122,9 @@ internal fun IntentionsList(
     var withoutActivityOnly by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val tags = remember(current) { current.flatMap { it.tags }.distinct().sorted() }
-    val results = remember(current, summaries, query, status, tag, sort, recurringOnly, withoutActivityOnly) {
+    val results = remember(current, summaries, query, status, tag, sort, recurringOnly, withoutActivityOnly, importance) {
         sortIntentions(filterIntentions(current, query, status, tag, summaries, recurringOnly, withoutActivityOnly),
-            summaries, sort)
+            summaries, sort, importance)
     }
     val zone = remember { ZoneId.systemDefault() }
     val date = today ?: logicalDate(System.currentTimeMillis(), zone)
@@ -705,16 +706,21 @@ internal fun filterIntentions(
 
 internal enum class IntentionSort(@param:StringRes val label: Int) {
     DISTANCE(R.string.intentions_list_distance),
+    IMPORTANCE(R.string.intentions_list_importance),
     RECENT_ACTIVITY(R.string.intentions_list_recent_activity),
     OLDEST_ACTIVITY(R.string.intentions_list_oldest_activity),
     CREATED_AT(R.string.intentions_list_created_at),
     NAME(R.string.intentions_list_name),
 }
 
+/** Between low (1) and high (5); what an unset importance means everywhere (SPEC §6.2). */
+private const val NEUTRAL_IMPORTANCE = 3
+
 internal fun sortIntentions(
     intentions: List<Intention>,
     summaries: Map<Long, IntentionSummary>,
     sort: IntentionSort,
+    importance: Map<Long, Int> = emptyMap(),
 ): List<Intention> {
     val newestFirst = compareByDescending<Intention> { it.createdAtMillis }.thenByDescending { it.id }
     val order = when (sort) {
@@ -724,6 +730,11 @@ internal fun sortIntentions(
         IntentionSort.OLDEST_ACTIVITY -> compareBy<Intention> { summaries[it.id]?.lastMillis == null }
             .thenBy { summaries[it.id]?.lastMillis }
             .then(newestFirst)
+        // High to low. Unset reads as "中性" in the editor, so it sits between high and low, as in
+        // recommendations. Ties go to the more recently active item, then to the newer id.
+        IntentionSort.IMPORTANCE -> compareByDescending<Intention> { importance[it.id] ?: NEUTRAL_IMPORTANCE }
+            .thenByDescending { summaries[it.id]?.lastMillis }
+            .thenByDescending { it.id }
         IntentionSort.CREATED_AT -> newestFirst
         IntentionSort.NAME -> compareBy<Intention, String>(java.text.Collator.getInstance(Locale.TAIWAN)) { it.title }
             .then(newestFirst)

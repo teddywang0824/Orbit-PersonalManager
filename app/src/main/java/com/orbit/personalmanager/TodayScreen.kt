@@ -110,6 +110,7 @@ internal fun IntentionScreen(
     }
     val checked by manager.quickCompleted.collectAsStateWithLifecycle()
     val oneOffIds by manager.oneOffIds.collectAsStateWithLifecycle()
+    val importance by manager.importanceById.collectAsStateWithLifecycle()
     val checkedText = checked?.let { stringResource(R.string.checked_off, it.title) }
     val undo = stringResource(R.string.undo)
     LaunchedEffect(checked) {
@@ -185,7 +186,8 @@ internal fun IntentionScreen(
                                         onAdd = { changeMembership(it, true) },
                                         onPlay = play,
                                         onLog = { logModel.log(it, today.date) },
-                                        today = today.date)
+                                        today = today.date,
+                                        importance = importance)
                                 }
                             }
                             OrbitPage.ACTIVITY -> when {
@@ -562,9 +564,14 @@ private fun DetailPage(
                                     .onPlaced { titleBottom = it.boundsInParent().bottom.toInt() },
                                     style = MaterialTheme.typography.titleLarge)
                                 val created = stringResource(R.string.created_date, item.created(MonthDay))
+                                // Items edited before database v8, or never edited, have no time and show nothing.
+                                val modified = item.updatedAtMillis?.let { millis ->
+                                    stringResource(R.string.modified_date,
+                                        Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(MonthDay))
+                                }
                                 val schedule = summary?.schedule?.let { stringResource(R.string.policy_sum_schedule_days, it) }
                                 Text(listOfNotNull(statusLabel(item.status).takeIf { item.status != IntentionStatus.ACTIVE },
-                                    schedule, created).joinToString(" · "),
+                                    schedule, created, modified).joinToString(" · "),
                                     style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                                 if (item.tags.isNotEmpty()) Text(item.tags.joinToString("   ") { "#$it" }, color = colors.primary)
                                 // A plain fact, the same color as the other details: a passed date is not a warning.

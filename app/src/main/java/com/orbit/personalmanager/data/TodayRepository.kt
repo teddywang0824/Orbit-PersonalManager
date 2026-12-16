@@ -49,6 +49,10 @@ interface TodayDao {
     @Query("SELECT id FROM intentions WHERE status = 'ACTIVE'")
     suspend fun activeIds(): List<Long>
 
+    /** Saving an item's policy counts as editing the item (its last-modified time). */
+    @Query("UPDATE intentions SET updated_at = :now WHERE id = :id")
+    suspend fun touch(id: Long, now: Long): Int
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(membership: TodayMembership)
 
@@ -146,6 +150,7 @@ internal class TodayRepository(
     suspend fun savePolicy(policy: PolicyEntity, applyToday: Boolean) = db.withTransaction {
         val date = date()
         policies.save(policy, date, applyToday)
+        dao.touch(policy.intentionId, clock.millis())
         if (applyToday && policy.intentionId in dao.activeIds()) {
             val prior = daily.forDate(date.toString()).firstOrNull { it.intentionId == policy.intentionId }
             revisedTodaySnapshot(prior, policy.dailyVersion(date), date, zone())?.let { daily.upsert(it) }

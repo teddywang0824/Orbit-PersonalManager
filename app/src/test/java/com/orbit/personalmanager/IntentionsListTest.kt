@@ -94,6 +94,20 @@ class IntentionsListTest {
     }
 
     @Test
+    fun importanceSortsHighToLowWithUnsetAsNeutralThenRecentActivityThenNewerId() {
+        val items = (1L..6L).map { Intention(id = it, title = "事項 $it", createdAtMillis = it) }
+        // 1 high, 2 low, 3 and 4 unset (neutral) with 3 more recently active, 5 and 6 high with no activity.
+        val importance = mapOf(1L to 5, 2L to 1, 5L to 5, 6L to 5)
+        val summaries = mapOf(1L to summary(lastMillis = 50), 3L to summary(lastMillis = 300), 4L to summary(lastMillis = 100))
+
+        assertEquals(listOf(1L, 6L, 5L, 3L, 4L, 2L),
+            sortIntentions(items, summaries, IntentionSort.IMPORTANCE, importance).map { it.id })
+        // No importance anywhere: everything is neutral, so the order falls back to activity, then id.
+        assertEquals(listOf(3L, 4L, 1L, 6L, 5L, 2L),
+            sortIntentions(items, summaries, IntentionSort.IMPORTANCE).map { it.id })
+    }
+
+    @Test
     fun recurringAndNoActivityFiltersCanBeCombinedWithSearchAndTags() {
         val summaries = mapOf(
             duplicate.id to summary(lastMillis = null, schedule = "每週二"),

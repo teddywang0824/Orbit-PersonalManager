@@ -39,6 +39,7 @@
     <string name="intentions_list_created_at">建立時間</string>
     <string name="intentions_list_distance">遠近（分組）</string>
     <string name="intentions_list_name">名稱</string>
+    <string name="intentions_list_importance">重要程度</string>
     <string name="intentions_list_reset">重設</string>
     <string name="intentions_list_counts">進行中 %1$d · 暫停 %2$d</string>
     <string name="intentions_list_by_distance">依最近活動的遠近分組</string>

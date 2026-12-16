@@ -55,6 +55,7 @@ data class IntentionDetails(
     val tags: List<String>,
     @ColumnInfo(name = "related_ids") val relatedIds: List<Long>,
     @ColumnInfo(name = "deadline_date") val deadlineDate: String? = null,
+    @ColumnInfo(name = "updated_at") val updatedAtMillis: Long? = null,
 )
 
 data class IntentionRelations(
@@ -102,20 +103,20 @@ interface IntentionDao {
     @Insert
     suspend fun insert(intention: Intention): Long
 
-    @Query("UPDATE intentions SET title = :title WHERE id = :id")
-    suspend fun rename(id: Long, title: String): Int
+    @Query("UPDATE intentions SET title = :title, updated_at = :now WHERE id = :id")
+    suspend fun rename(id: Long, title: String, now: Long): Int
 
     /** Reopening clears the completion time; archiving a completed item keeps it. */
     @Query(
-        """UPDATE intentions SET status = :to,
+        """UPDATE intentions SET status = :to, updated_at = :now,
            completed_at = CASE WHEN :to = 'ACTIVE' THEN NULL ELSE completed_at END
            WHERE id = :id AND status = :from""",
     )
-    suspend fun changeStatus(id: Long, from: IntentionStatus, to: IntentionStatus): Int
+    suspend fun changeStatus(id: Long, from: IntentionStatus, to: IntentionStatus, now: Long): Int
 
     @Query(
-        """UPDATE intentions SET status = 'COMPLETED', outcome = :outcome, completed_at = :completedAt
-           WHERE id = :id AND status = :from""",
+        """UPDATE intentions SET status = 'COMPLETED', outcome = :outcome, completed_at = :completedAt,
+           updated_at = :completedAt WHERE id = :id AND status = :from""",
     )
     suspend fun complete(id: Long, from: IntentionStatus, outcome: String, completedAt: Long): Int
 

@@ -1,5 +1,19 @@
 # Android 測試紀錄
 
+## 事項依重要程度排序與最後修改｜2026-12-16
+
+參見[決策 0014](decisions/0014-deadline-modified-exposure-data.md)「事項依重要程度排序與最後修改」。實機項目記在 [device-checklist.md](device-checklist.md) 第 5 節。
+
+- 建置與測試：154/154 通過，Lint 0 errors、8 warnings、3 hints，和上一片相同。
+  - `IntentionsListTest` 加 1 項：重要程度高到低、未設定在中間、同分看最近活動再看 ID；全部未設定時退回最近活動順序。
+  - `IntentionRepositoryTest` 加 1 項：建立不寫修改時間；改標題、存詳情（含期限）、暫停、繼續、完成各自寫入當下時間；被拒絕的狀態變更不改時間。另外更新 3 項舊測試的預期值（整筆比對時多了修改時間）。
+- 模擬器（Android 15）：
+  - 開啟 OrbitM26Book 詳情：只有「建立於 12 月 13 日」。
+  - 在策略把重要程度改成高並儲存：資料庫 `updated_at` 寫入當下時間，詳情變成「建立於 12 月 13 日 · 最後修改 12 月 16 日」，策略摘要顯示「重要程度高」。
+  - 事項頁選「重要程度」排序：OrbitM26Book 排第一，其餘中性事項依最近活動（2 天前、3 天前…）排列。
+  - 測試後把重要程度和 `updated_at` 改回 NULL，`foreign_key_check` 無輸出、`integrity_check` 為 ok。
+- 沒有驗證：在介面上改標題、狀態、描述的修改時間（由單元測試涵蓋）、設為低的事項排在最下面、實機。
+
 ## 推薦曝光扣分｜2026-12-16
 
 參見[決策 0014](decisions/0014-deadline-modified-exposure-data.md)「推薦曝光扣分」、SPEC §6.2。實機項目記在 [device-checklist.md](device-checklist.md) 第 4 節。

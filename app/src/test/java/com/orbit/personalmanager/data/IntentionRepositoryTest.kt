@@ -73,7 +73,7 @@ class IntentionRepositoryTest {
 
         assertTrue(repository.rename(firstId, "　讀書 \t"))
         assertEquals(
-            listOf(original[0], original[1].copy(title = "讀書")),
+            listOf(original[0], original[1].copy(title = "讀書", updatedAtMillis = clock.millis())),
             repository.observeAll().first(),
         )
     }
@@ -143,7 +143,10 @@ class IntentionRepositoryTest {
                 val completedAt = clock.millis().takeIf {
                     expected == IntentionStatus.COMPLETED || (expected == IntentionStatus.ARCHIVED && from == IntentionStatus.COMPLETED)
                 }
-                assertEquals(Intention(id, "Reading", clock.millis(), expected, completedAtMillis = completedAt),
+                // Only a change that happened counts as an edit (moving into `from` above is one too).
+                val modified = clock.millis().takeIf { canChange || from != IntentionStatus.ACTIVE }
+                assertEquals(Intention(id, "Reading", clock.millis(), expected, completedAtMillis = completedAt,
+                    updatedAtMillis = modified),
                     repository.observeAll().first().first())
             }
         }
@@ -206,7 +209,8 @@ class IntentionRepositoryTest {
 
         assertTrue(repository.updateDetails(id, "New details", tags, listOf(relatedId, relatedId)))
         assertEquals(
-            listOf(original[0], original[1].copy(description = "New details", tags = tags, relatedIds = listOf(relatedId))),
+            listOf(original[0], original[1].copy(description = "New details", tags = tags, relatedIds = listOf(relatedId),
+                updatedAtMillis = clock.millis())),
             repository.observeAll().first(),
         )
     }
@@ -224,6 +228,38 @@ class IntentionRepositoryTest {
         assertEquals(original, repository.observeAll().first())
     }
 
+    @Test
+    fun everyEditRecordsTheLastModifiedTimeButCreationDoesNot() = runBlocking {
+        var now = Instant.parse("2026-12-11T12:00:00Z")
+        val ticking = object : Clock() {
+            override fun getZone() = ZoneOffset.UTC
+            override fun withZone(zone: java.time.ZoneId?) = this
+            override fun instant() = now
+        }
+        val repository = IntentionRepository(FakeIntentionDao(), ticking)
+        val id = repository.create("Reading")
+        fun modified() = runBlocking { repository.observeAll().first().single { it.id == id }.updatedAtMillis }
+        assertEquals(null, modified())
+
+        val steps = listOf<suspend () -> Boolean>(
+            { repository.rename(id, "Reading more") },
+            { repository.updateDetails(id, "Chapter 3", listOf("書"), emptyList(), java.time.LocalDate.of(2026, 12, 20)) },
+            { repository.changeStatus(id, IntentionStatus.ACTIVE, IntentionStatus.PAUSED) },
+            { repository.changeStatus(id, IntentionStatus.PAUSED, IntentionStatus.ACTIVE) },
+            { repository.complete(id, IntentionStatus.ACTIVE, "") },
+        )
+        for (step in steps) {
+            now = now.plusSeconds(60)
+            assertTrue(step())
+            assertEquals(now.toEpochMilli(), modified())
+        }
+        // A refused change leaves the time alone.
+        val before = modified()
+        now = now.plusSeconds(60)
+        assertFalse(repository.changeStatus(id, IntentionStatus.ACTIVE, IntentionStatus.PAUSED))
+        assertEquals(before, modified())
+    }
+
     private class FakeIntentionDao(
         private val insertFailure: IllegalStateException? = null,
         private val renameFailure: IllegalStateException? = null,
@@ -238,21 +274,21 @@ class IntentionRepositoryTest {
             return saved.id
         }
 
-        override suspend fun rename(id: Long, title: String): Int {
+        override suspend fun rename(id: Long, title: String, now: Long): Int {
             renameFailure?.let { throw it }
             val current = rows.value
             if (current.none { it.id == id }) return 0
             rows.value = current.map { intention ->
-                if (intention.id == id) intention.copy(title = title) else intention
+                if (intention.id == id) intention.copy(title = title, updatedAtMillis = now) else intention
             }
             return 1
         }
 
-        override suspend fun changeStatus(id: Long, from: IntentionStatus, to: IntentionStatus): Int {
+        override suspend fun changeStatus(id: Long, from: IntentionStatus, to: IntentionStatus, now: Long): Int {
             val current = rows.value
             val target = current.find { it.id == id && it.status == from } ?: return 0
             val completedAt = if (to == IntentionStatus.ACTIVE) null else target.completedAtMillis
-            rows.value = current.map { if (it.id == id) target.copy(status = to, completedAtMillis = completedAt) else it }
+            rows.value = current.map { if (it.id == id) target.copy(status = to, completedAtMillis = completedAt, updatedAtMillis = now) else it }
             return 1
         }
 
@@ -261,7 +297,7 @@ class IntentionRepositoryTest {
             val target = current.find { it.id == id && it.status == from } ?: return 0
             rows.value = current.map {
                 if (it.id == id) target.copy(status = IntentionStatus.COMPLETED, outcome = outcome,
-                    completedAtMillis = completedAt) else it
+                    completedAtMillis = completedAt, updatedAtMillis = completedAt) else it
             }
             return 1
         }
@@ -275,6 +311,8 @@ class IntentionRepositoryTest {
                 description = details.description,
                 tags = details.tags,
                 relatedIds = details.relatedIds,
+                deadlineDate = details.deadlineDate,
+                updatedAtMillis = details.updatedAtMillis,
             )
             rows.value = current.map { if (it.id == details.id) updated else it }
             return 1

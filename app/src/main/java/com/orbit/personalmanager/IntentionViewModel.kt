@@ -116,6 +116,15 @@ class IntentionViewModel(application: Application) : AndroidViewModel(applicatio
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    /** Importance set in each item's recommendation settings, for sorting the item list; unset items are absent. */
+    internal val importanceById = recommendationPolicies
+        .map { list -> list.mapNotNull { policy -> policy.recommendationImportance?.let { policy.intentionId to it } }.toMap() }
+        .catch { failure ->
+            if (failure !is SQLiteException && failure !is IllegalStateException) throw failure
+            emit(emptyMap())
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
     internal fun addRecommendation(date: LocalDate, item: Recommendation) = writeToday(date) {
         feedback.addToToday(date, item.intention.id, item.codes())
     }

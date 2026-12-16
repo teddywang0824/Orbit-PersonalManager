@@ -13,13 +13,13 @@ class IntentionRepository(
     }
 
     suspend fun rename(id: Long, title: String): Boolean {
-        return dao.rename(id, validatedTitle(title)) == 1
+        return dao.rename(id, validatedTitle(title), clock.millis()) == 1
     }
 
     suspend fun changeStatus(id: Long, from: IntentionStatus, to: IntentionStatus): Boolean {
         // Completion also records time and outcome, so it only goes through complete().
         if (to == IntentionStatus.COMPLETED) return false
-        return from.canTransitionTo(to) && dao.changeStatus(id, from, to) == 1
+        return from.canTransitionTo(to) && dao.changeStatus(id, from, to, clock.millis()) == 1
     }
 
     /** Marks complete with an optional outcome; blank text is stored as empty, never required. */
@@ -36,7 +36,7 @@ class IntentionRepository(
         deadline: java.time.LocalDate? = null,
     ): Boolean {
         if (id in relatedIds) return false
-        return dao.updateDetails(IntentionDetails(id, description, tags.toList(), relatedIds.distinct(), deadline?.toString()))
+        return dao.updateDetails(IntentionDetails(id, description, tags.toList(), relatedIds.distinct(), deadline?.toString(), clock.millis()))
     }
 
     private fun validatedTitle(title: String): String {
