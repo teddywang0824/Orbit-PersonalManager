@@ -1,7 +1,7 @@
-# 備份、恢復與自動化（規劃中）
+# 備份、恢復與自動化
 
-> 狀態：**只有設定頁介面**（設定 → 資料 → 本地備份與恢復／自動化，選項標示「規劃中」）。
-> 下面的格式是提案，實作時可以調整，但要更新本文件與 ADR。對應 SPEC DAT-02、T31、NFR-06、NFR-08、§9「備份與匯出格式」。
+> 狀態：**本地備份與恢復已實作**（設定 → 資料 → 本地備份與恢復，見 [決策 0013](decisions/0013-backup-restore.md)）。
+> 自動化（第 2、3 節）仍然只有介面，選項標示「規劃中」，格式是提案。對應 SPEC DAT-02、T31、NFR-06、NFR-08、§9「備份與匯出格式」。
 
 ## 原則
 
@@ -13,39 +13,49 @@
 
 ## 1. 本地備份與恢復
 
-**建立備份**：產生 `orbit-backup-YYYYMMDD-HHMM.json`，透過 Android 分享頁（`ACTION_SEND`，FileProvider）讓使用者存到檔案、雲端硬碟或傳給自己。暫存檔分享完就刪除。
+**建立備份**：用系統的「建立文件」選位置（`ACTION_CREATE_DOCUMENT`），預設檔名 `orbit-backup-YYYYMMDD-HHMM.json`。
 
-**從備份恢復**：用 `ACTION_OPEN_DOCUMENT` 選檔 → 驗證 → 顯示摘要（幾個事項、幾筆活動、備份時間）→ 使用者確認 →
-在一個交易裡整批取代。任一步驟失敗都不動原資料（T31）。計時器正在跑時不恢復。
+**從備份恢復**：用 `ACTION_OPEN_DOCUMENT` 選檔 → 驗證 → 顯示摘要（備份時間、事項與活動數、目前會被取代的數量）→ 使用者確認 → 在一個交易裡整批取代。任一步驟失敗都不動原資料（T31）。計時進行中時不恢復。恢復前會在 App 私有儲存留一份目前資料（`files/backups/pre-restore-*.json`，保留三份）。
 
-### 檔案格式（提案，version 1）
+### 檔案格式（version 1）
+
+資料表的直接傾印：欄位名稱和值都和 Room 資料庫一致（時間是 epoch 毫秒、日期是 `YYYY-MM-DD`、列舉是名稱字串、`tags`／`related_ids` 是 JSON 字串）。
 
 ```json
 {
   "format": "orbit-backup",
   "version": 1,
   "schema": 7,
-  "exportedAt": "2026-12-16T09:41:00+08:00",
+  "exportedAt": 1797388247147,
   "zone": "Asia/Taipei",
-  "intentions": [
-    { "id": 1, "title": "閱讀", "status": "ACTIVE", "description": "", "tags": ["學習"], "relatedIds": [],
-      "createdAt": "2026-12-01T08:00:00Z" }
-  ],
-  "policies": [],
-  "activities": [
-    { "id": 10, "intentionId": 1, "title": "閱讀", "date": "2026-12-15",
-      "start": "2026-12-15T13:00:00Z", "end": "2026-12-15T13:25:00Z", "durationSeconds": 1500,
-      "note": "", "createdAt": "2026-12-15T13:25:03Z" }
-  ],
-  "daily": { "memberships": [], "decisions": [], "snapshots": [] },
-  "reminders": { "settings": {}, "deliveries": [] },
-  "settings": { "appearance": "AUTO", "dayStartMinutes": 0, "tagCatalog": [] }
+  "app": "1.0.0",
+  "tables": {
+    "intentions": [
+      { "id": 1, "title": "閱讀", "created_at": 1796000000000, "status": "ACTIVE", "description": "",
+        "tags": "[\"學習\"]", "related_ids": "[]", "outcome": "", "completed_at": null }
+    ],
+    "activity_sessions": [
+      { "id": "31e1…", "intention_id": 1, "title": "閱讀", "local_date": "2026-12-15", "zone_id": "Asia/Taipei",
+        "duration_seconds": null, "start_millis": null, "end_millis": null, "note": "時長未知", "source": "MANUAL", "…": "…" }
+    ]
+  },
+  "preferences": {
+    "appearance": { "theme": { "type": "string", "value": "DARK" } },
+    "orbit_settings": { "day_start_minutes": { "type": "int", "value": 180 } },
+    "tags": { "catalog": { "type": "stringSet", "value": ["學習", "運動"] } }
+  }
 }
 ```
 
-- 時間一律 ISO-8601；`durationSeconds` 可為 `null`（時長未知）。
-- 驗證：`format`、`version` 認得；ID 唯一；`intentionId`／`relatedIds` 指向存在的事項；數量上限（例如 10 萬筆活動）；檔案大小上限。
-- 讀到較新的 `version` 時拒絕並說明，不猜測欄位。
+- 資料表依父到子的順序：`intentions`、`intention_policies`、`daily_policy_versions`、`today_memberships`、`daily_snapshots`、`daily_decisions`、`activity_sessions`、`reminder_activations`、`reminder_day_states`、`reminder_deliveries`、`recommendation_feedback`。`active_timer` 不備份。
+- 設定只包含允許清單：外觀、一天的開始、事項清單的緊湊模式、提醒的安靜時段／每日上限／間隔、標籤目錄。
+- `duration_seconds` 可為 `null`（時長未知）。
+- **相容性**：之後的版本必須能讀 version 1。資料庫升級新增欄位時，舊備份缺少的欄位用預設值；讀到較新的 `version` 或 `schema` 時拒絕，請使用者先更新 App。
+- 驗證規則見 [決策 0013](decisions/0013-backup-restore.md)。
+
+### Android 系統備份
+
+Android 12 以上換機時的裝置轉移會帶走資料庫與設定；Google 雲端備份目前排除，之後開啟的方法寫在決策 0013。
 
 ## 2. 用連結呼叫（URL）
 

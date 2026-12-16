@@ -48,6 +48,11 @@ Orbit 幫你記得自己想做什麼，並在中斷後找回上次的進度。�
 
 使用瀏覽器開啟[開發流程與進度](docs/progress.html)，即可離線查看各切片的驗收狀態。
 
+## 備份與恢復
+
+- 設定 → 資料 → 本地備份與恢復：「建立備份」選擇存放位置，產生 `orbit-backup-YYYYMMDD-HHMM.json`；「從備份恢復」會先檢查檔案，顯示備份內和手機上目前的事項與活動數，確認後才整批取代。檔案有問題時不會改動任何資料；計時進行中時不能恢復。
+- App 不會自動上傳。Android 12 以上換新手機時的裝置轉移會帶走資料；Google 雲端備份目前關閉。格式與相容規則見 [docs/automation.md](docs/automation.md)，決策見 [0013](docs/decisions/0013-backup-restore.md)。
+
 ## 在 Windows 建置
 
 在 PowerShell 開啟專案根目錄。以下路徑對應本機 Android Studio 安裝位置，可依電腦調整。環境變數只套用到目前的 PowerShell 工作階段。

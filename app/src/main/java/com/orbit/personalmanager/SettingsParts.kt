@@ -133,12 +133,12 @@ private fun SettingsEntry(title: String, note: String, onClick: () -> Unit) {
 }
 
 /**
- * The options behind 本地備份與恢復 and 自動化. Only the interface exists so far: each option says what
- * it will do and is marked 規劃中; nothing here reads, writes or sends data yet (DAT-02, docs/automation.md).
+ * The options behind 本地備份與恢復 and 自動化. Backup and restore work (DAT-02, [BackupOptions]);
+ * automation is still interface only, each option marked 規劃中 (docs/automation.md).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DataOptionsSheet(sheet: DataSheet, dismiss: () -> Unit) {
+internal fun DataOptionsSheet(sheet: DataSheet, current: DataCounts, dismiss: () -> Unit, restored: () -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = dismiss, sheetState = state, containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)) {
@@ -150,18 +150,13 @@ internal fun DataOptionsSheet(sheet: DataSheet, dismiss: () -> Unit) {
             }
             Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             Text(stringResource(note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OrbitBlock(spacing = 0.dp) {
-                val options = when (sheet) {
-                    DataSheet.BACKUP -> listOf(
-                        R.string.backup_create to R.string.backup_create_note,
-                        R.string.backup_restore to R.string.backup_restore_note,
-                    )
-                    DataSheet.AUTOMATION -> listOf(
-                        R.string.automation_links to R.string.automation_links_note,
-                        R.string.automation_send to R.string.automation_send_note,
-                        R.string.automation_format to R.string.automation_format_note,
-                    )
-                }
+            if (sheet == DataSheet.BACKUP) BackupOptions(current, restored)
+            if (sheet == DataSheet.AUTOMATION) OrbitBlock(spacing = 0.dp) {
+                val options = listOf(
+                    R.string.automation_links to R.string.automation_links_note,
+                    R.string.automation_send to R.string.automation_send_note,
+                    R.string.automation_format to R.string.automation_format_note,
+                )
                 options.forEachIndexed { index, (label, detail) ->
                     if (index > 0) SettingsRule()
                     PlannedOption(label, detail)

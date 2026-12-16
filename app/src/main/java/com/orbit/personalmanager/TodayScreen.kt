@@ -168,7 +168,7 @@ internal fun IntentionScreen(
                         all.count { it.status.ended }, { settingsPage = SETTINGS_ENDED },
                         tagCount = allTags(LocalContext.current, all).size, openTags = { settingsPage = SETTINGS_TAGS },
                         activityCount = state.sessions.size, itemCount = all.size, timerRunning = timer != null,
-                        clear = manager::clearData) { settingsPage = SETTINGS_REMINDERS }
+                        clear = manager::clearData, afterRestore = manager::refreshSummaries) { settingsPage = SETTINGS_REMINDERS }
                     // The four main pages turn by swiping as well as from the dock (ADR 0012).
                     else -> MainPages(page, onTab) { current -> holder.SaveableStateProvider(current.name) {
                         when (current) {
@@ -817,6 +817,7 @@ private fun SettingsPage(
     itemCount: Int,
     timerRunning: Boolean,
     clear: (ClearScope) -> Unit,
+    afterRestore: () -> Unit,
     openReminders: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -848,7 +849,16 @@ private fun SettingsPage(
             SettingsRule()
             ClearDataRows(activityCount, itemCount) { clearing = it }
         }
-        dataSheet?.let { DataOptionsSheet(it) { dataSheet = null } }
+        dataSheet?.let { sheet ->
+            DataOptionsSheet(sheet, DataCounts(itemCount, activityCount, timerRunning), { dataSheet = null }) {
+                // Settings kept outside the database came back with the backup: apply them like a user change.
+                val theme = context.getSharedPreferences("appearance", android.content.Context.MODE_PRIVATE).getString("theme", null)
+                onAppearance(Appearance.entries.find { it.name == theme } ?: Appearance.AUTO)
+                com.orbit.personalmanager.data.DayStart.load(context)
+                onDayStart(com.orbit.personalmanager.data.DayStart.minutes)
+                afterRestore()
+            }
+        }
         SettingsGroup(stringResource(R.string.widget_title)) {
             WidgetPreview()
             Text(stringResource(R.string.widget_help), Modifier.padding(vertical = 8.dp),
