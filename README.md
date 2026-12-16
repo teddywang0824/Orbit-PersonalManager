@@ -1,10 +1,57 @@
-# Orbit
+<p align="center">
+  <img src="docs/assets/orbit-icon.svg" width="112" alt="Orbit 圖示">
+</p>
 
-**Orbit · Your goals. Your pace. Your orbit.**
+<h1 align="center">Orbit</h1>
 
-Orbit 幫你記得自己想做什麼，並在中斷後找回上次的進度。**第一次使用請看[使用說明與已知限制](docs/USER_GUIDE.md)。** 從[產品願景與五個日常情境](docs/PRODUCT_VISION.md)了解設計原則。功能與驗收基準見[產品規格](docs/SPEC.md)。
+<p align="center">
+  <b>Your goals. Your pace. Your orbit.</b><br>
+  記得自己想做什麼，中斷之後也能找回上次的進度。
+</p>
 
-可離線新增事項、編輯標題、手動加入今日清單，並從桌面 Widget 開啟事項。資料保存在本機 Room 資料庫。可選擇開啟本機事項提醒。
+<p align="center">
+  <a href="https://github.com/teddywang0824/Orbit-PersonalManager/releases/latest"><img src="https://img.shields.io/github/v/release/teddywang0824/Orbit-PersonalManager?label=%E4%B8%8B%E8%BC%89&color=3a9b84" alt="最新版本"></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 8.0 以上">
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 與 Jetpack Compose">
+  <img src="https://img.shields.io/badge/%E9%9B%A2%E7%B7%9A-%E7%84%A1%E5%B8%B3%E8%99%9F%E3%80%81%E7%84%A1%E9%9B%B2%E7%AB%AF-172A3A" alt="離線、無帳號、無雲端">
+</p>
+
+<p align="center">
+  <img src="docs/assets/screenshot-today.png" width="24%" alt="今日頁">
+  <img src="docs/assets/screenshot-items.png" width="24%" alt="事項頁">
+  <img src="docs/assets/screenshot-detail.png" width="24%" alt="事項詳情">
+  <img src="docs/assets/screenshot-timer.png" width="24%" alt="計時畫面">
+</p>
+
+Orbit 是一個離線的個人管理 App。只要輸入名稱就能記下想做的事，每天自己決定要做哪些；沒做完不會累積成欠帳，略過也不算失敗。資料只存在手機上，不需要帳號、網路或 AI 模型。
+
+- **下載**：到 [Releases](https://github.com/teddywang0824/Orbit-PersonalManager/releases/latest) 下載 APK。
+- **第一次使用**：請看[使用說明與已知限制](docs/USER_GUIDE.md)。
+- **設計原則**：[產品願景與五個日常情境](docs/PRODUCT_VISION.md)；功能與驗收基準見[產品規格](docs/SPEC.md)。
+
+## 功能一覽
+
+| | |
+| --- | --- |
+| **今日清單** | 每天或每週幾天自動加入，也能手動加入。可以「今天先不做」，已做的進度會保留，明天重新開始。 |
+| **計時與補登** | 正向計時、倒數、事後補登。時長不知道就留空，不會被當成 0 分鐘。 |
+| **推薦** | 依多久沒碰、最近進度和重要程度，提醒你有哪些事可以回來看看。推薦不會自己變成今日事項。 |
+| **提醒** | 固定時間或很久沒活動時提醒，可以只在還沒達到期望時才提醒，也有安靜時段和每日上限。 |
+| **回顧** | 依日、週、月、年查看投入時間，「主動略過」、「部分達成」和「沒有紀錄」分開顯示。 |
+| **桌面小工具** | 直接看今天待進行的事項，開始計時或略過。 |
+| **備份與恢復** | 存成一個 JSON 檔，可以放在手機或 Google 雲端硬碟。 |
+
+<p align="center">
+  <img src="docs/assets/screenshot-insights.png" width="24%" alt="回顧頁">
+  <img src="docs/assets/screenshot-activity.png" width="24%" alt="活動頁">
+  <img src="docs/assets/screenshot-widget.png" width="22%" alt="桌面小工具">
+</p>
+
+<p align="center"><sub>畫面中的事項與紀錄都是示範資料。</sub></p>
+
+## 開發說明
+
+以下各節記錄每個階段的功能細節與驗證方式。
 
 ## 管理事項
 
