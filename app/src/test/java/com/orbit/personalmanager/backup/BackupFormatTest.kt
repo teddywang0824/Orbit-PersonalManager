@@ -52,6 +52,15 @@ class BackupFormatTest {
     private fun decode(text: String, schema: Int = 7) = BackupFormat.decode(text, schema, columns)
 
     @Test
+    fun restoreResetsSettingsFilesTheBackupLeftOut() {
+        val restored = BackupFormat.restoredPreferences(document())
+        assertEquals(BackupFormat.PREFERENCES.keys, restored.keys)
+        assertEquals(emptyMap<String, BackupPreference>(), restored["reminder_settings"])
+        assertEquals(mapOf("day_start_minutes" to BackupPreference(PreferenceType.INT, 180)), restored["orbit_settings"])
+        assertEquals(document().preferences["tags"], restored["tags"])
+    }
+
+    @Test
     fun roundTripKeepsRowsSettingsAndUnknownDurations() {
         val original = document()
         val restored = decode(BackupFormat.encode(original))

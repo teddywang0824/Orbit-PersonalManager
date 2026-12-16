@@ -99,10 +99,9 @@ internal class BackupStore(private val context: Context, private val clock: Cloc
             db.query("PRAGMA foreign_key_check").use { if (it.moveToFirst()) throw BackupFormatException("broken reference in ${it.getString(0)}") }
         }
         if (refused) return RestoreResult.TIMER_RUNNING
-        document.preferences.forEach { (file, values) ->
-            val known = BackupFormat.PREFERENCES[file] ?: return@forEach
+        BackupFormat.restoredPreferences(document).forEach { (file, values) ->
             context.getSharedPreferences(file, Context.MODE_PRIVATE).edit(commit = true) {
-                known.keys.forEach { remove(it) }
+                BackupFormat.PREFERENCES.getValue(file).keys.forEach { remove(it) }
                 values.forEach { (key, preference) -> put(key, preference) }
             }
         }

@@ -70,6 +70,13 @@ internal object BackupFormat {
         "tags" to mapOf("catalog" to PreferenceType.STRING_SET),
     )
 
+    /**
+     * The settings a restore writes: every known file, each with only [document]'s values for it. Export leaves out
+     * files that held nothing, so a file missing from the backup means its defaults, not "keep the current values".
+     */
+    fun restoredPreferences(document: BackupDocument): Map<String, Map<String, BackupPreference>> =
+        PREFERENCES.mapValues { (file, keys) -> document.preferences[file].orEmpty().filterKeys { it in keys } }
+
     /** Rows whose intention_id must name an item in the same backup; only activities may have none. */
     private val INTENTION_CHILDREN = TABLES - "intentions"
     private const val OPTIONAL_INTENTION_TABLE = "activity_sessions"
