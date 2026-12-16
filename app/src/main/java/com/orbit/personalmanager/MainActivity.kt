@@ -11,6 +11,7 @@ import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Box
@@ -119,6 +120,7 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
             }
             val tapOrigin = remember { TapOrigin() }
             OrbitTheme(dark) {
+              CompositionLocalProvider(LocalTapOrigin provides tapOrigin) {
               Box(Modifier.fillMaxSize().trackTaps(tapOrigin)) {
                 IntentionScreen(
                     state, today, selectedId, widgetOpenCount, viewModel, page, settings, capture, appearance,
@@ -166,6 +168,7 @@ class MainActivity : ComponentActivity() { // kolin表示繼承的語法
                 }
                 ActivityLogHost(logModel, state.intentions.orEmpty(), state.sessions)
                 TimerHost(timerModel, tapOrigin, state.intentions.orEmpty()) { id -> today.days?.firstOrNull { it.intention.id == id } }
+              }
               }
             }
         }

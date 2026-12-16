@@ -30,7 +30,17 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.node.LayoutAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -125,7 +135,10 @@ internal fun TimerBanner(timer: TimerEntity, onOpen: () -> Unit) {
     }
 }
 
-/** Where the last tap landed, in root coordinates, so the timer can open from that button (ADR 0012). */
+/**
+ * Where the last tap landed, on screen, so the timer can open from that button (ADR 0012). Screen coordinates
+ * because sheets are windows of their own: a tap in the capture sheet must count as well.
+ */
 internal class TapOrigin {
     var position by mutableStateOf<Offset?>(null)
     var atMillis = 0L
@@ -134,16 +147,40 @@ internal class TapOrigin {
     fun recent(now: Long = SystemClock.uptimeMillis()): Offset? = position.takeIf { now - atMillis < 1_000 }
 }
 
-internal fun Modifier.trackTaps(origin: TapOrigin): Modifier = pointerInput(origin) {
-    awaitPointerEventScope {
-        while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (event.type == PointerEventType.Press) {
-                origin.position = event.changes.first().position
-                origin.atMillis = SystemClock.uptimeMillis()
-            }
-        }
+/** The tap origin of the window being drawn; null where no screen tracks taps (previews, tests). */
+internal val LocalTapOrigin = staticCompositionLocalOf<TapOrigin?> { null }
+
+/** Records every press inside this element into [origin], before children handle it. */
+internal fun Modifier.trackTaps(origin: TapOrigin?): Modifier = this.then(if (origin == null) Modifier else TrackTaps(origin))
+
+// Not a data class: its generated copy() returns a Modifier, which crashes the Compose lint check.
+private class TrackTaps(val origin: TapOrigin) : ModifierNodeElement<TrackTapsNode>() {
+    override fun create() = TrackTapsNode(origin)
+    override fun update(node: TrackTapsNode) {
+        node.origin = origin
     }
+    override fun InspectorInfo.inspectableProperties() {
+        name = "trackTaps"
+    }
+    override fun equals(other: Any?) = other is TrackTaps && other.origin === origin
+    override fun hashCode() = System.identityHashCode(origin)
+}
+
+private class TrackTapsNode(var origin: TapOrigin) : Modifier.Node(), PointerInputModifierNode, LayoutAwareModifierNode {
+    private var coordinates: LayoutCoordinates? = null
+
+    override fun onPlaced(coordinates: LayoutCoordinates) {
+        this.coordinates = coordinates
+    }
+
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+        if (pass != PointerEventPass.Initial || pointerEvent.type != PointerEventType.Press) return
+        val corner = coordinates?.takeIf { it.isAttached }?.positionOnScreen() ?: return
+        origin.position = corner + pointerEvent.changes.first().position
+        origin.atMillis = SystemClock.uptimeMillis()
+    }
+
+    override fun onCancelPointerInput() = Unit
 }
 
 /**
@@ -193,15 +230,21 @@ internal fun TimerHost(
     // Keep the last panel while the screen shrinks away, then drop it.
     var shown by remember { mutableStateOf<TimerPanel?>(null) }
     var center by remember { mutableStateOf<Offset?>(null) }
+    // Where this host sits on screen, to turn the on-screen tap into a point on the timer surface.
+    var corner by remember { mutableStateOf(Offset.Zero) }
+    Spacer(Modifier.onGloballyPositioned { corner = it.positionOnScreen() })
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(panel) {
         val opening = panel
         if (opening != null) {
             if (shown == null) {
-                center = origin.recent()
+                center = origin.recent()?.minus(corner)
                 reveal.snapTo(0f)
             }
             shown = opening
+            // The first frame builds the whole timer screen and can be slow; start the clock after it so the
+            // circle grows on screen instead of being nearly done by the time it first shows.
+            withFrameNanos { }
             reveal.animateTo(1f, tween(360, easing = FastOutSlowInEasing))
         } else if (shown != null) {
             reveal.animateTo(0f, tween(240, easing = FastOutSlowInEasing))

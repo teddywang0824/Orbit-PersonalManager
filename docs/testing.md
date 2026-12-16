@@ -1,5 +1,19 @@
 # Android 測試紀錄
 
+## 頁面轉場｜2026-12-16
+
+參見[決策 0016](decisions/0016-page-transitions.md)。
+
+- 建置與測試：158/158 通過（新增 `PageMotionTest` 3 個），Lint 0 errors、8 warnings、3 hints。`assembleRelease` 成功，APK 2.2 MB。
+- Lint 的 `ModifierDeclarationDetector` 遇到 `data class` 形式的 `ModifierNodeElement` 會當掉（它產生的 `copy()` 回傳 Modifier）；改成一般類別並自己寫 `equals`／`hashCode`。
+- 手機（Redmi Note 9 Pro，正式版）用 `screenrecord` 錄影逐格檢查：
+  - 設定 → 意圖提醒：新頁從右邊滑入，約 350ms；返回時從左邊滑入，約 370ms。
+  - 事項 → 詳情：詳情滑入，導覽列往下滑走；返回時兩者相反，約 350ms。
+  - 「＋」→ 開始計時：修正前只有淡入（選單視窗收不到點擊位置）。修正後選單和鍵盤先滑下，約 450ms 後計時畫面從按下的位置展開，看得到圓的邊緣。debug 版第一幀太慢，圓幾乎在長滿時才出現；改成第一幀之後才開始計時。
+  - 補登 → 展開其他欄位：面板高度平順變大，欄位淡入。第一次錄影發現兩個問題，已修正：開始與結束的標題壓在說明文字上（包裝用了 `Box`，改成 `Column`）；摘要列淡出時和往上移的欄位疊在一起（改成直接消失）。
+  - 從詳情的「開始計時」展開沒有錄：那會在真實事項上建立計時。它和「＋」選單共用同一個展開動畫。
+  - 錄影時只打開過計時設定和補登面板，都按取消離開，沒有建立計時或紀錄。
+
 ## 1.0.0 之後五個切片的實機驗證｜2026-12-16
 
 手機：Redmi Note 9 Pro（Android 12、MIUI V140），正式版。依 [device-checklist.md](device-checklist.md) 第 0～6 節進行，測試只動「verify deadline」「verify sort」兩個暫時事項，最後用驗證前的備份恢復。

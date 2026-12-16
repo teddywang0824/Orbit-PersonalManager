@@ -3,12 +3,19 @@ package com.orbit.personalmanager
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -155,20 +162,30 @@ internal fun IntentionScreen(
                 TimerBanner(timer) { onTimer(null) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
+                // Detail comes first so an item opened from the ended page returns there on back.
+                val stack = when {
+                    detailId != null -> StackPage(3, detailId)
+                    settings && settingsPage != null -> StackPage(2, settingsPage)
+                    settings -> StackPage(1)
+                    else -> StackPage(0)
+                }
+                // Each branch reads the page it was given, not the current state, so a page sliding out keeps
+                // what it showed instead of jumping to the page that replaces it (ADR 0016).
+                AnimatedContent(stack, Modifier.fillMaxSize(), transitionSpec = { stackTransition() }, label = "page") { shown ->
                 when {
-                    // Detail comes first so an item opened from the ended page returns there on back.
-                    detailId != null -> key(detailId) {
-                        DetailPage(state, today, detailId, manager, logModel, onTimer, play, onOpen, changeMembership, summaries,
-                            timing = timer?.intentionId == detailId)
+                    shown.depth == 3 -> key(shown.key) {
+                        val id = shown.key as Long
+                        DetailPage(state, today, id, manager, logModel, onTimer, play, onOpen, changeMembership, summaries,
+                            timing = timer?.intentionId == id)
                     }
-                    settings && settingsPage == SETTINGS_REMINDERS ->
+                    shown.key == SETTINGS_REMINDERS ->
                         ReminderSettingsPage({ settingsPage = null }, reminderControls)
-                    settings && settingsPage == SETTINGS_ENDED -> EndedIntentions(all, summaries.orEmpty(), oneOffIds,
+                    shown.key == SETTINGS_ENDED -> EndedIntentions(all, summaries.orEmpty(), oneOffIds,
                         state.sessions.mapNotNull { it.intentionId }.toSet()
                             .takeIf { state.activitiesLoaded && !state.activitiesFailed },
                         change.busy, { settingsPage = null }, onOpen, manager::openPolicies, manager::deleteFinished)
-                    settings && settingsPage == SETTINGS_TAGS -> TagsPage(all, manager) { settingsPage = null }
-                    settings -> SettingsPage(appearance, onAppearance, dayStart, onDayStart, { onSettings(false) },
+                    shown.key == SETTINGS_TAGS -> TagsPage(all, manager) { settingsPage = null }
+                    shown.depth == 1 -> SettingsPage(appearance, onAppearance, dayStart, onDayStart, { onSettings(false) },
                         all.count { it.status.ended }, { settingsPage = SETTINGS_ENDED },
                         tagCount = allTags(LocalContext.current, all).size, openTags = { settingsPage = SETTINGS_TAGS },
                         activityCount = state.sessions.size, itemCount = all.size, timerRunning = timer != null,
@@ -217,7 +234,13 @@ internal fun IntentionScreen(
                         }
                     } }
                 }
-                if (showDock) {
+                }
+                // The dock belongs to the main pages: it slides away under a page that covers them and back up after.
+                androidx.compose.animation.AnimatedVisibility(showDock, Modifier.align(Alignment.BottomCenter),
+                    enter = slideInVertically(tween(PAGE_SLIDE_MS, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(240)),
+                    exit = slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(120)),
+                ) {
+                  Box(Modifier.fillMaxWidth()) {
                     // Fade scrolling content into the floating dock, keeping the last row reachable.
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(98.dp)
                         .background(Brush.verticalGradient(
@@ -230,6 +253,7 @@ internal fun IntentionScreen(
                             onCapture(true)
                         }
                     }
+                  }
                 }
                 SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = if (showDock) 84.dp else 8.dp))
             }
@@ -899,16 +923,27 @@ private fun CaptureSheet(
     val focus = remember { FocusRequester() }
     val canSave = !busy && state.title.isNotBlank()
     var oneOff by rememberSaveable { mutableStateOf(false) }
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true) { it != SheetValue.Hidden || !busy }
+    val scope = rememberCoroutineScope()
+    // The sheet slides away before the timer grows from the tapped button: the sheet's window sits above the
+    // timer, so opening both at once hides the reveal behind the sheet fading out (ADR 0016).
+    val focusManager = LocalFocusManager.current
+    val startAfterSheet: () -> Unit = {
+        // Releasing the name field closes the keyboard, which would otherwise stay over the timer.
+        focusManager.clearFocus(force = true)
+        scope.launch { sheet.hide() }.invokeOnCompletion { startTimer() }
+    }
     ModalBottomSheet(
         onDismissRequest = dismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true) { it != SheetValue.Hidden || !busy },
+        sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+        // The sheet is a window of its own; its taps tell the timer where to grow from.
+        Column(Modifier.fillMaxWidth().trackTaps(LocalTapOrigin.current).verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CaptureShortcut(Symbol.CLOCK, R.string.activity_start_timer, !busy, startTimer, Modifier.weight(1f))
+                CaptureShortcut(Symbol.CLOCK, R.string.activity_start_timer, !busy, startAfterSheet, Modifier.weight(1f))
                 CaptureShortcut(Symbol.LOG, R.string.log_general, !busy, logActivity, Modifier.weight(1f))
             }
             // Prototype: the two shortcuts, a rule, then capture; no extra line about general activities.

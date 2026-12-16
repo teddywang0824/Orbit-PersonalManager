@@ -2,7 +2,11 @@ package com.orbit.personalmanager
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -177,7 +181,8 @@ private fun ActivityLogSheet(
                 style = MaterialTheme.typography.titleLarge,
             )
             LazyColumn(
-                Modifier.weight(1f, fill = false),
+                // The sheet grows and shrinks with the fields instead of jumping (ADR 0016).
+                Modifier.weight(1f, fill = false).animateContentSize(tween(240, easing = FastOutSlowInEasing)),
                 contentPadding = PaddingValues(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -185,7 +190,10 @@ private fun ActivityLogSheet(
                 if (newRecord) {
                     item(key = "relation-top") { relationField() }
                     if (draft.intentionId == null) item(key = "name") { nameField() }
-                    if (!expandedDetails) item(key = "quick-summary") { ActivityQuickSummary(editor) }
+                    if (!expandedDetails) item(key = "quick-summary") {
+                        // Gone at once: fading, it would show through the fields moving up into its place.
+                        Column(Modifier.animateItem(FieldFadeIn, FieldPlacement, fadeOutSpec = null)) { ActivityQuickSummary(editor) }
+                    }
                 } else {
                     item(key = "name") { nameField() }
                     item(key = "relation") { relationField() }
@@ -278,8 +286,12 @@ private fun ActivityLogSheet(
                         }
                     }
                     if (expandedDetails) {
-                        item(key = "detail-date") { dateField() }
-                        item(key = "detail-interval") { intervalFields() }
+                        item(key = "detail-date") {
+                            Column(Modifier.animateItem(FieldFadeIn, FieldPlacement, FieldFadeOut)) { dateField() }
+                        }
+                        item(key = "detail-interval") {
+                            Column(Modifier.animateItem(FieldFadeIn, FieldPlacement, FieldFadeOut)) { intervalFields() }
+                        }
                     }
                 }
                 if (overlap) {
@@ -480,3 +492,8 @@ internal fun ActivityInputIssue.message(): Int = when (this) {
     ActivityInputIssue.DURATION_MISMATCH -> R.string.activity_duration_mismatch
     ActivityInputIssue.PROGRESS -> R.string.activity_progress_invalid
 }
+
+// The extra fields fade in after the rows below have moved aside, and fade out before they close up.
+private val FieldFadeIn = tween<Float>(240, delayMillis = 120)
+private val FieldFadeOut = tween<Float>(90)
+private val FieldPlacement = tween<IntOffset>(240, easing = FastOutSlowInEasing)
